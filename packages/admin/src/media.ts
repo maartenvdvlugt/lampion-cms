@@ -1,5 +1,5 @@
 /** Uploaded photos and files, and the settings that go with them. No screens in here. */
-import { COLLECTIONS, contentIn, languagesOf, parseFields, uploadsIn, type Config, type Content, type Draft, type Image, type WebsitePhoto } from '@lampion-cms/core';
+import { allTranslations, COLLECTIONS, contentIn, languagesOf, parseFields, uploadsIn, type Config, type Content, type Draft, type Image, type WebsitePhoto } from '@lampion-cms/core';
 import {
   collection,
   deleteDoc,
@@ -217,10 +217,10 @@ export const describeUpload = (db: Firestore, id: string, words: Partial<Words>)
  * The uploaded files that a page really shows, in every language. Not from the list in `files`: who
  * writes around the admin can put anything in there, and then a photo in use would be deleted.
  */
-function filesIn(config: Config, item: Content): string[] {
+function filesIn(config: Config, item: Content & Partial<Pick<Draft, 'resting'>>): string[] {
   const type = Object.hasOwn(config.types, item.type) ? config.types[item.type] : undefined;
   // The developer removed this type. Better too careful, because deleting is for good.
-  if (!type) return uploadsIn([item.fields, item.translations]).map(({ path }) => path);
+  if (!type) return uploadsIn([item.fields, allTranslations(item)]).map(({ path }) => path);
   return languagesOf(config).flatMap((language) => uploadsIn(parseFields(type.fields, contentIn(config, type, item, language).fields).value).map(({ path }) => path));
 }
 

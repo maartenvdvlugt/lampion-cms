@@ -5,6 +5,7 @@
  * and two people at once work the same. Only the path is longer: "in/de/fields.text".
  */
 import {
+  allTranslations,
   baseOf,
   isIn,
   languagesOf,
@@ -16,6 +17,7 @@ import {
   type Config,
   type Content,
   type ContentType,
+  type Draft,
   type Field,
   type Piece,
   type PieceToTranslate,
@@ -25,7 +27,7 @@ import {
 import type { PageProblem, Part, Values } from './content.ts';
 import type { Texts } from './texts.ts';
 
-type Stored = Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'description' | 'fields' | 'translations'>>;
+type Stored = Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'description' | 'fields' | 'translations'>> & Partial<Pick<Draft, 'resting'>>;
 
 export const inLanguage = (language: string, path: string): string => `in/${language}/${path}`;
 /** "in/de/fields.text" is "fields.text" in "de". Null for a part in the main language. */
@@ -53,14 +55,14 @@ export function translatedValues(config: Config, type: ContentType, stored: Stor
     for (const piece of toTranslate(config, type, stored, language)) {
       values[inLanguage(language, piece.path)] = piece.value === undefined ? undefined : asValue(fieldOf(piece), piece.value);
     }
-    const own = stored.translations?.[language];
+    const own = allTranslations(stored)[language];
     if (type.amount === 'many' && type.path !== undefined) values[inLanguage(language, 'slug')] = own?.slug ?? '';
     values[inLanguage(language, 'hidden')] = own?.hidden ?? false;
   }
   return values;
 }
 
-/** The translations after the edits of an editor. `content` already has the edits in the main language. */
+/** All translations after the edits of an editor. `content` already has the edits in the main language. */
 export function withTranslatedEdits(config: Config, type: ContentType, content: Stored, edits: Values): Translations {
   const byLanguage = new Map<string, TranslationChanges & { values: Record<string, unknown> }>();
   for (const [path, value] of Object.entries(edits)) {
@@ -72,9 +74,9 @@ export function withTranslatedEdits(config: Config, type: ContentType, content: 
     else if (place.path === 'hidden') changes.hidden = value === true;
     else changes.values[place.path] = value;
   }
-  let translations = content.translations ?? {};
+  let translations = allTranslations(content);
   for (const [language, changes] of byLanguage) {
-    translations = withTranslation(config, type, { ...content, translations }, language, changes);
+    translations = withTranslation(config, type, { ...content, translations, resting: {} }, language, changes);
   }
   return translations;
 }
@@ -122,12 +124,13 @@ export function languageStates(
     ].map((part) => ({ ...part, path: inLanguage(language, part.piece) }));
     const nothing = (piece: string) => (piece === 'slug' ? '' : piece === 'hidden' ? false : undefined);
     const isThere = isIn(config, draft, language);
-    const hidden = draft.translations[language]?.hidden === true;
+    const hidden = allTranslations(draft)[language]?.hidden === true;
     return {
       language,
       base: baseOf(config, language) ?? config.site.language,
       pieces,
-      changes: parts.filter(({ path, piece }) => JSON.stringify(values[path]) !== JSON.stringify(liveValues ? liveValues[path] : nothing(piece))),
+      // Of a language that is left out, only that goes on the website.
+      changes: parts.filter(({ path, piece }) => (!hidden || piece === 'hidden') && JSON.stringify(values[path]) !== JSON.stringify(liveValues ? liveValues[path] : nothing(piece))),
       isIn: isThere,
       isLive: live !== null && isIn(config, live, language),
       hidden,

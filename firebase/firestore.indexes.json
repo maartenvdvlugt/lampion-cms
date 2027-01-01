@@ -33,6 +33,7 @@
     { "collectionGroup": "published", "fieldPath": "fields", "indexes": [] },
     { "collectionGroup": "versions", "fieldPath": "fields", "indexes": [] },
     { "collectionGroup": "drafts", "fieldPath": "translations", "indexes": [] },
+    { "collectionGroup": "drafts", "fieldPath": "resting", "indexes": [] },
     { "collectionGroup": "published", "fieldPath": "translations", "indexes": [] },
     { "collectionGroup": "versions", "fieldPath": "translations", "indexes": [] }
   ]

@@ -103,11 +103,17 @@ interface Source {
   slug?: unknown;
   fields?: unknown;
   translations?: unknown;
+  /** Only in a draft. See `settled`. */
+  resting?: unknown;
 }
 
+/** Every translation, also what visitors can't see. Use this to edit or show a draft. */
+export const allTranslations = ({ translations, resting }: Pick<Source, 'translations' | 'resting'>): Translations =>
+  ({ ...(isObject(translations) && translations), ...(isObject(resting) && resting) }) as Translations;
+
 const translationIn = (raw: Source, language: string): Record<string, unknown> | undefined => {
-  const all = raw.translations;
-  const found = isObject(all) && Object.hasOwn(all, language) ? all[language] : undefined;
+  const all = allTranslations(raw);
+  const found: unknown = Object.hasOwn(all, language) ? all[language] : undefined;
   return isObject(found) ? found : undefined;
 };
 const valuesIn = (raw: Source, language: string): Record<string, unknown> => {
@@ -128,6 +134,27 @@ export function isIn(config: Config, raw: Source, language: string): boolean {
   if (own?.hidden === true) return false;
   const base = baseOf(config, language);
   return base === undefined ? !isEmpty(valuesIn(raw, language).title) : isIn(config, raw, base);
+}
+
+/**
+ * Keeps apart what visitors can't see: a language that is left out, or that has no title yet.
+ *
+ * `translations` goes on the website as it is, where everyone can read the whole document, also
+ * the parts that no page shows. So those texts stay in `resting`, which only a draft has. For a
+ * language that is left out, `translations` only says that.
+ */
+export function settled(config: Config, all: Translations): { translations: Translations; resting: Translations } {
+  const translations: Translations = {};
+  const resting: Translations = {};
+  for (const [language, one] of Object.entries(all)) {
+    if (languagesOf(config).includes(language) && isIn(config, { translations: all }, language)) {
+      translations[language] = one;
+    } else {
+      resting[language] = one;
+      if (one.hidden === true) translations[language] = { slug: null, values: {}, madeFrom: {}, files: [], hidden: true };
+    }
+  }
+  return { translations, resting };
 }
 
 /** The last part of the address in a language. */
@@ -237,14 +264,15 @@ export interface TranslationChanges {
 export function withTranslation(
   config: Config,
   type: ContentType,
-  raw: Source & { translations: Translations },
+  raw: Source,
   language: string,
   changes: TranslationChanges,
 ): Translations {
   if (language === config.site.language || !languagesOf(config).includes(language)) {
     throw new Error(`"${language}" isn't one of otherLanguages in lampion.config.ts.`);
   }
-  const old = raw.translations[language];
+  const all = allTranslations(raw);
+  const old = all[language];
   const values = { ...old?.values };
   const madeFrom = { ...old?.madeFrom };
   const originals = new Map(
@@ -260,7 +288,7 @@ export function withTranslation(
     }
   }
   return {
-    ...raw.translations,
+    ...all,
     [language]: {
       slug: changes.slug === undefined ? (old?.slug ?? null) : changes.slug,
       values,

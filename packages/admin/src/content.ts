@@ -1,5 +1,6 @@
 /** What the screens need to know about a page. No React and no Firebase, so it is easy to test. */
 import {
+  allTranslations,
   type Address,
   audienceOfUpload,
   isSlug,
@@ -10,6 +11,7 @@ import {
   type Block,
   type Config,
   type Content,
+  type Draft,
   type Field,
   type Problem,
   type TextPiece,
@@ -28,7 +30,7 @@ export interface Part {
   field: Field;
 }
 export type Values = Readonly<Record<string, unknown>>;
-type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'audience' | 'translations'>>;
+type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'audience' | 'translations'>> & Partial<Pick<Draft, 'resting'>>;
 
 /** Where a piece of content is. For a fixed page, both are the name of its type. */
 export interface Place {
@@ -104,7 +106,8 @@ export function withAllEdits(config: Config, name: string, stored: Editable | nu
   if (!type) return content;
   const title = type.amount === 'one' ? type.label : '';
   const translations = withTranslatedEdits(config, type, { title, ...stored, ...content }, edits);
-  return { ...content, translations };
+  // All of them together. Saving keeps apart what visitors can't see.
+  return { ...content, translations, resting: {} };
 }
 
 /** Puts edits in the main language into a stored page. Keeps stored fields that this config doesn't know. */
@@ -161,8 +164,8 @@ export function problemsIn(config: Config, id: string, draft: Content, language?
  * Uploads that everyone can open, in something that isn't for everyone. A file keeps the audience
  * that it was uploaded for.
  */
-export const hasOpenFiles = ({ audience, fields, translations }: Pick<Content, 'audience' | 'fields' | 'translations'>): boolean =>
-  audience !== 'public' && uploadsIn([fields, translations]).some(({ path }) => audienceOfUpload(path) === 'public');
+export const hasOpenFiles = ({ audience, fields, ...all }: Pick<Content, 'audience' | 'fields' | 'translations'> & Partial<Pick<Draft, 'resting'>>): boolean =>
+  audience !== 'public' && uploadsIn([fields, allTranslations(all)]).some(({ path }) => audienceOfUpload(path) === 'public');
 
 /** The developer names the fields in the config. Lampion itself names the rest. */
 export const labelOf = (t: Texts, { path, field }: Part): string =>

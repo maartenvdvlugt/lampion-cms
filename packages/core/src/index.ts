@@ -95,6 +95,7 @@ export {
   withTranslation,
   type Piece,
   type PieceToTranslate,
+  allTranslations,
   type Translation,
   type TranslationChanges,
   type Translations,
