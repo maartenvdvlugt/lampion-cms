@@ -1,5 +1,6 @@
 import type { Params } from '@lampion-cms/next';
 import { Preview } from '@lampion-cms/next/preview';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { lampion } from '../../lampion.ts';
@@ -9,6 +10,9 @@ import { Menu } from '../Menu.tsx';
 import { Search } from '../Search.tsx';
 import { show } from '../preview.tsx';
 import '../website.css';
+
+/** For when a page isn't there. Every other page has its own. */
+export const metadata: Metadata = { title: config.site.name };
 
 const MENU = [['/', 'Home'], ['/about', 'About us'], ['/news', 'News'], ['/contact', 'Contact']] as const;
 

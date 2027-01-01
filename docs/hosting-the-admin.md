@@ -4,7 +4,7 @@
 
 ## Its own address
 
-Give the admin its own address, such as `admin.example.com`. On the same address as the website, every script on the website could use the login of an editor, also a script from someone else. The admin refuses to open there.
+Give the admin its own address, such as `admin.example.com`. On the same address as the website, every script on the website could use the login of an editor, also a script from someone else. The admin refuses to open there. [Here is how](set-up.md#an-own-address-for-the-admin).
 
 Another port, subdomain or domain is fine. Another folder, such as `example.com/admin`, is not.
 

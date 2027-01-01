@@ -7,7 +7,7 @@ There are two kinds of message:
 - **A new version.** An owner can put it away with "Not now", until the next one.
 - **A security update.** It stays until the website has it. Do these first.
 
-The number says what to expect. From 1.0.0 to 1.0.1 is a fix, and to 1.1.0 is something new. To 2.0.0 asks work from you, and [the release](https://github.com/maartenvdvlugt/lampion-cms/releases) says what. Versions that start with 0 are a preview.
+The number says what to expect. From 1.0.0 to 1.0.1 is a fix, and to 1.1.0 is something new. To 2.0.0 asks work from you, and [the release](https://github.com/maartenvdvlugt/lampion-cms/releases) says what. Versions that start with 0 are a preview. A preview changes without a new number, so the admin doesn't tell you. Update it whenever you like.
 
 ## Update a website
 
@@ -51,6 +51,10 @@ You need the folder of Lampion, and the folder of the website with everything co
 | The packages in the folder `lampion`, and their lines in `package.json` | `lampion.config.ts`, `lampion.ts` and everything in `app` |
 | The security rules in the folder `firebase`. They are the same for every website | `AGENTS.md`, with the instructions for AI tools. The newest text is [here](ai-instructions-for-websites.md) |
 | `firebase.json`: what the new version needs in the headers of the admin. Your own additions stay | Your other packages, such as Next.js |
+
+## Next.js
+
+`npm run update` doesn't change Next.js, React or your other packages. Look for security updates of those yourself: `npm audit` in the folder of the website shows them, and GitHub can [make them by itself](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/configuring-dependabot-security-updates).
 
 ## What the admin asks, and what it tells
 

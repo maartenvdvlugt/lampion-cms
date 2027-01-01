@@ -29,6 +29,14 @@ Use a language (`de`), or a language with a country (`nl-BE`). When the main lan
 > [!IMPORTANT]
 > Choose the main language once. Its text is stored as the original, and the other languages belong to it.
 
+## One page in another language
+
+A page that is only in another language than the website, such as a Dutch privacy page on an English website, needs no extra language. Put `lang` around its text in `app/Show.tsx`, so that a screen reader reads it with the right voice:
+
+```tsx
+<article lang="nl">…</article>
+```
+
 ## What differs, and what doesn't
 
 You decide for each field, with `localized`:

@@ -4,7 +4,7 @@ import { Inbox, ListChecks, Mail, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Checkbox } from 'react-aria-components';
 import { inWords } from './content.ts';
-import { deleteMessages, formLabel, languageOf, markRead, MANY, replyLink, watchMessages, type FormSettings, type Received } from './messages.ts';
+import { deleteMessages, formLabel, languageOf, markRead, MANY, replyLink, watchMessages, type FormSettings, type Received } from './messages-data.ts';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { languageName, momentOf } from './texts.ts';

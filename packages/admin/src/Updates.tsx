@@ -3,7 +3,7 @@ import { CircleArrowUp, CircleCheck, Mail, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMe, useSetup } from './setup.ts';
 import { Action, Go } from './ui.tsx';
-import { isPutAway, lookForUpdates, newsFor, putAway, VERSION, type Updates } from './updates.ts';
+import { isPutAway, lookForUpdates, newsFor, putAway, VERSION, type Updates } from './updates-data.ts';
 
 const HOW = 'https://docs.lampion.dev/updating';
 

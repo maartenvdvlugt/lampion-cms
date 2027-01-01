@@ -23,14 +23,14 @@ npm run test:starter  # makes a new website, installs it and publishes its first
 npm test              # all of the above
 ```
 
-Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic that needs a test goes in a `.ts` file. In this repository the packages run without a build step. `scripts/packages.ts` builds them for a new website. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
+Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic that needs a test goes in a `.ts` file. In this repository the packages run without a build step. `scripts/packages.ts` builds them for a new website. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`). Two files in one folder never differ only in capitals or in `.ts` and `.tsx`: a Mac and Windows see them as one.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `visitors.ts` who is a member of the website, `updates.ts` whether there is a newer version, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media-data.ts` uploaded files and settings, `messages-data.ts` what visitors sent, `team.ts` who is on the team, `visitors-data.ts` who is a member of the website, `updates-data.ts` whether there is a newer version, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content and sending forms with `fetch`, for any website. Only uses `core` |
 | `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |

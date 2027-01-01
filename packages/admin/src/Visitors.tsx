@@ -5,7 +5,7 @@ import { Button, Input, Label, TextField } from 'react-aria-components';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { Action, Ask, Explain, Go } from './ui.tsx';
-import { decide, forget, MAX_WAITING, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from './visitors.ts';
+import { decide, forget, MAX_WAITING, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from './visitors-data.ts';
 
 const nameOf = ({ name, email }: Visitor) => name || email;
 const SOME = 50;

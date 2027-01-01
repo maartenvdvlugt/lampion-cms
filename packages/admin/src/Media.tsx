@@ -3,7 +3,7 @@ import type { Config } from '@lampion-cms/core';
 import { Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
-import { deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, usesOf, type Upload } from './media.ts';
+import { deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, usesOf, type Upload } from './media-data.ts';
 import { AltFields, Describe, FileLink, PhotoView, Tile, UploadButtons, UploadsOff, useUploads } from './Photos.tsx';
 import { useMe, useSetup } from './setup.ts';
 import { Action, Ask, Loading, Title } from './ui.tsx';

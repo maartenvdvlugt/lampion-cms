@@ -7,7 +7,7 @@ From nothing to a website that your client can change. You need about an hour, a
 
 **What it costs:** nothing to start. Everything here works on Firebase's free plan (Spark) and a free plan for the website. You don't need to give a credit card to Firebase. Only [uploading photos](#uploading-photos-and-what-that-can-cost) and [plug-ins](plug-ins.md) need another plan.
 
-**You need:** [Node.js](https://nodejs.org) 24.12 or newer, [Git](https://git-scm.com), a Google account and a GitHub account.
+**You need:** [Node.js](https://nodejs.org) 24.12 or newer, also for the website itself, [Git](https://git-scm.com), a Google account and a GitHub account.
 
 ## 1. Make the Firebase project
 
@@ -19,8 +19,9 @@ Firebase keeps the content and the logins. Is the website for a client? Then it 
 4. Choose a location near the visitors, such as `eur3` for Europe. **You can't change this later.**
 5. Choose **production mode**, and then **Create**. Now everything is closed. Step 3 puts in the real rules.
 6. In the menu, open **Authentication**. On **Sign-in method**, switch on **Email/Password**. Leave "Email link" off.
-7. In **Authentication**, open **Settings**. Under **Password policy**, set the minimum length to 12 and choose **Require**. Under **User actions**, check that **Email enumeration protection** is on.
-8. Open **Project settings** (the gear), **General**. Under **Your apps**, add a web app (`</>`). Any name is fine, and you don't need Firebase Hosting there. Keep the page open: you need `apiKey` in a moment.
+7. In **Authentication**, open **Settings**. Under **Password policy**, set the minimum length to 12 and choose **Require**.
+8. Also in **Settings**, under **User actions**, check that **Email enumeration protection** is on. Without it, a stranger can find out who has a login.
+9. Open **Project settings** (the gear), **General**. Under **Your apps**, add a web app (`</>`). Any name is fine, and you don't need Firebase Hosting there. Keep the page open: you need `apiKey` in a moment.
 
 The `apiKey` only says which project it is. It isn't a secret, and it gives no access. A **service account key** is something else: it opens everything. You never need one for Lampion, so never make one.
 
@@ -35,7 +36,15 @@ npm run newest
 npm run new -- ../my-website
 ```
 
-`npm run newest` gets the newest release, and its packages. `npm run new` asks for the name of the website and the Project ID. Then:
+`npm run newest` gets the newest release and its packages. There is no release yet, so for now it gets the newest code.
+
+`npm run new` asks for the name of the website, the Project ID, and your own domain if you have one. You can also give them right away, which an AI assistant has to do: `npm run new -- ../my-website "Kade Cycles" kade-cycles-1a2b3 kadecycles.com`.
+
+Keep the folder `lampion-cms`. You need it again to [update the website](updating.md). Your website doesn't use it, and it doesn't go online.
+
+Do you have an older Node.js that something else needs? With [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use` in each of the two folders. They say which version they want.
+
+Then:
 
 ```sh
 cd ../my-website
@@ -81,6 +90,8 @@ You invite everyone else from the admin, under **People**.
 
 ## 5. Try it on your own computer
 
+Is the example from [Try it](try-it.md) still running? Stop it first, with Ctrl+C. Its admin has the same address, and looks the same.
+
 In one terminal:
 
 ```sh
@@ -120,7 +131,7 @@ With Netlify:
 1. Put the folder of your website on GitHub, in a new repository. It can be private. The folder `lampion` belongs in it.
 2. In Netlify, choose **Add new project**, **Import an existing project**, and choose the repository. Netlify sees that it is Next.js, so you don't have to fill in anything.
 3. You get an address, such as `https://my-website.netlify.app`. Change it if you like, or connect your own domain.
-4. Put that address in `lampion.config.ts`, as `url`. Commit and push. Netlify puts the new version online by itself.
+4. Put that address in `lampion.config.ts`, as `url`, if it isn't there yet. Commit and push. Netlify puts the new version online by itself.
 
 Does the address change later, for example to your own domain? Then do step 4 again, and step 7 too.
 
@@ -134,9 +145,24 @@ npm run deploy:admin
 
 It is now at `https://<Project ID>.web.app`. Commit and push `firebase.json` if it changed: it says which website the admin may talk to.
 
+### An own address for the admin
+
+Do you have your own domain? Then give the admin an address that your client can remember, such as `https://admin.kadecycles.com`. That is free too.
+
+1. In the Firebase console, open **Hosting**, and add a custom domain: `admin.kadecycles.com`.
+2. Firebase shows records, usually one of the type `TXT` and one of the type `A`. Put them in the DNS settings at the company where you have your domain. Many of them only want `admin` as the name. Leave the records there, also later.
+3. Wait until Firebase says that it is connected. That often takes an hour, and at most a day.
+4. Open **Authentication**, **Settings**, **Authorized domains**, and add `admin.kadecycles.com`. Then links in emails work.
+5. In `project.ts`, change the address behind `const admin`. It is only there.
+6. Run `npm run deploy:admin`, and commit and push. Plug-ins? Then also `npm run deploy:plugins`.
+
+From then on, use only the new address. At the old one you can log in, but **Preview** doesn't work there.
+
+**Why not `kadecycles.com/admin`?** Then every script on the website, also one from someone else, could use the login of an editor. The admin refuses to open there.
+
 ## 8. Check it
 
-- [ ] Log in to the admin at its `web.app` address, and not on your own computer.
+- [ ] Log in to the admin at its own address, and not on your own computer.
 - [ ] Change a page. **Preview** shows it, and the website doesn't yet.
 - [ ] Publish it. The website shows it when you load the page again.
 - [ ] Publish a news post, and change its address under **In Google**. The old address goes to the new one.

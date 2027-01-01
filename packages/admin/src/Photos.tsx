@@ -5,7 +5,7 @@ import { getDownloadURL, ref } from 'firebase/storage';
 import { Camera, FileText, ImageUp, Upload as UploadIcon, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Checkbox, Dialog, FileTrigger, Heading, Input, Label, Modal, ModalOverlay, TextArea, TextField } from 'react-aria-components';
-import { BadFile, imageFrom, makeReady, pathOfUpload, upload, visibleIn, watchUploads, type Ready, type Upload, type Words } from './media.ts';
+import { BadFile, imageFrom, makeReady, pathOfUpload, upload, visibleIn, watchUploads, type Ready, type Upload, type Words } from './media-data.ts';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { Action, Explain, Go, Loading } from './ui.tsx';

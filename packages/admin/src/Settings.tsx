@@ -2,14 +2,14 @@
 import { Bell, CircleCheck, Coins, CreditCard } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
-import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
-import { checkStorage, saveProject, type Project } from './media.ts';
+import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages-data.ts';
+import { checkStorage, saveProject, type Project } from './media-data.ts';
 import { saveEmailSettings } from './emails.ts';
 import { Emails, Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
 import { Version } from './Updates.tsx';
 import { Ask, Explain, Go, Loading, More, Title } from './ui.tsx';
-import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors.ts';
+import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors-data.ts';
 
 const LINKS = {
   prices: 'https://firebase.google.com/pricing',

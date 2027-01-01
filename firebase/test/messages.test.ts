@@ -6,7 +6,7 @@ import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { formIn, MAX_PER_HOUR, messageId, readMessage, TRAP } from '../../packages/core/src/index.ts';
 import { MAX_STORED } from '../../packages/core/src/forms.ts';
 import { sendMessage } from '../../packages/website/src/index.ts';
-import { deleteMessages, deleteOld, KEEP, MANY, markRead, saveFormSettings, watchFormSettings, watchMessages, watchNew } from '../../packages/admin/src/messages.ts';
+import { deleteMessages, deleteOld, KEEP, MANY, markRead, saveFormSettings, watchFormSettings, watchMessages, watchNew } from '../../packages/admin/src/messages-data.ts';
 import { as, inDays, no, now, put, read, remove, see, setUp, stranger, withoutRules, yes } from './helpers.ts';
 
 setUp();
