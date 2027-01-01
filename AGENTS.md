@@ -1,0 +1,74 @@
+# Instructions for AI coding tools
+
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: only the content model and security rules exist. Don't describe planned parts as if they work.
+
+## Commands
+
+```sh
+npm install
+npm run typecheck     # TypeScript, no output files
+npm run test:core     # content model, under a second
+npm run test:rules    # security rules in the Firebase emulator, needs Java 25
+npm test              # all of the above
+```
+
+Tests use Node's own test runner on `.ts` files. There is no build step yet. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `packages/core` | Content model. No dependencies, no framework, no Firebase |
+| `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
+| `firebase/test` | Tests for the rules |
+| `examples/bike-shop` | Example config, also used by the tests |
+| `docs` | Explanations for people. `docs/architecture.md` says where new parts go |
+
+## How content moves
+
+`drafts` → publish → `published` plus a new document in `versions`, in one batch. Use `newDraft`, `changedDraft`, `restoredDraft` and `publication` from `packages/core` to make these documents, and never build them by hand.
+
+## Rules that always hold
+
+1. **The security rules are the only real protection.** There is no server. Hiding a button in the admin protects nothing.
+2. **Every change to a rules file needs a test that fails without it.** Test what must be refused, not only what must work. Never loosen a rule to make a feature or test pass.
+3. **The rules and the code describe the same data.** Change these together:
+   - the wrapper around items: `packages/core/src/items.ts` and `validContent` in `firestore.rules`
+   - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
+   - paths and kinds of files: `packages/core/src/media.ts` and `storage.rules`
+4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
+5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content.
+6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
+7. **Storage rules can do two database lookups per check.** A custom role already uses both.
+8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+
+## Before you add a dependency or a component
+
+Ask in this order, and write the answer in `docs/dependencies.md` and the pull request:
+
+1. Can we leave it out?
+2. Does the platform already do it (browser, Node.js, React, Firebase)?
+3. Is it login, encryption or HTML sanitizing? Then use a well-tested option and don't build it.
+4. Is it an admin screen, a form or part of the content model? Then build it.
+5. Otherwise: is building it a small job we can test well? Compare that with what the package brings along: number of packages, licence, who maintains it, known security problems.
+
+`packages/core` has no dependencies. A test checks this.
+
+## Words
+
+Write for a beginner developer, and in the admin for a shop owner. Short sentences, no jargon.
+
+| In the admin, write | Not |
+| --- | --- |
+| Pages, Media | Collections, Assets |
+| On your website | Live, Deployed |
+| Changes not published | Draft |
+| Publish | Push, Sync, Submit |
+| Put the old version back | Revert, Roll back |
+| What is in the photo? | Alt text |
+
+A button says what happens. An error says what is wrong and how to fix it. Lampion aims for WCAG 2.2 level AA, in the admin and in the HTML it makes.
+
+## Pull requests
+
+Keep them small. Explain in plain language what changes for the people who use Lampion, and point out what deserves a careful look.

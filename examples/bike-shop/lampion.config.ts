@@ -1,0 +1,108 @@
+import { defineConfig, field } from '@lampion-cms/core';
+
+const heading = field.text({
+  label: 'Heading',
+  hint: 'The large text at the top of the page.',
+  required: true,
+  maxLength: 120,
+});
+const photo = field.image({ label: 'Photo', shape: '16:9' });
+
+export default defineConfig({
+  site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'en' },
+  types: {
+    home: {
+      label: 'Home page',
+      about: 'The first page visitors see',
+      amount: 'one',
+      path: '/',
+      fields: {
+        notice: field.text({
+          label: 'Short notice',
+          hint: 'Shown above everything else. Leave it empty to show nothing.',
+        }),
+        heading,
+        text: field.longText({ label: 'Introduction' }),
+        photo,
+      },
+    },
+    repairs: {
+      label: 'Repairs',
+      about: 'Price list, explanation, photo',
+      amount: 'one',
+      path: '/repairs',
+      fields: {
+        heading,
+        text: field.longText({ label: 'Explanation' }),
+        prices: field.list({
+          label: 'Price list',
+          itemLabel: 'price',
+          fields: {
+            name: field.text({ label: 'Repair', required: true }),
+            price: field.text({ label: 'Price', required: true }),
+          },
+        }),
+        photo,
+      },
+    },
+    contact: {
+      label: 'Contact',
+      about: 'Opening hours, phone number, email, address',
+      amount: 'one',
+      path: '/contact',
+      fields: {
+        heading,
+        hours: field.openingHours({ label: 'Opening hours' }),
+        phone: field.text({ label: 'Phone number', format: 'phone' }),
+        email: field.text({ label: 'Email address', format: 'email' }),
+        address: field.longText({ label: 'Address' }),
+        photo,
+      },
+    },
+    newsPage: {
+      label: 'News page',
+      about: 'The heading above the list of news',
+      amount: 'one',
+      path: '/news',
+      fields: { heading },
+    },
+    news: {
+      label: 'News',
+      about: 'Short posts about the workshop',
+      amount: 'many',
+      path: '/news/:slug',
+      order: { field: 'date', first: 'highest' },
+      fields: {
+        date: field.date({ label: 'Date', required: true }),
+        text: field.richText({ label: 'Text', required: true }),
+        topic: field.choice({ label: 'Topic', options: { workshop: 'Workshop', rides: 'Rides' } }),
+        photo,
+      },
+    },
+    bikes: {
+      label: 'Bikes for sale',
+      about: 'Second-hand bikes, in the order you choose',
+      amount: 'many',
+      path: '/bikes/:slug',
+      order: 'by hand',
+      fields: {
+        price: field.number({ label: 'Price in euros', required: true, min: 0 }),
+        photo,
+        leaflet: field.file({ label: 'Leaflet' }),
+      },
+    },
+    clubRides: {
+      label: 'Club rides',
+      about: 'Routes for members of the riding club',
+      amount: 'many',
+      path: '/club/:slug',
+      section: 'club',
+      audience: 'members',
+      fields: {
+        text: field.richText({ label: 'Route' }),
+        distance: field.number({ label: 'Distance in kilometres', min: 0 }),
+        map: field.link({ label: 'Link to the map' }),
+      },
+    },
+  },
+});

@@ -1,0 +1,315 @@
+/**
+ * The kinds of fields a developer can use, and how each one reads stored data.
+ *
+ * The security rules don't look inside fields. So the website can't trust
+ * them, and `parseFields` turns anything it gets into values of the right kind.
+ */
+import { isEmptyText, parseBlocks, uniqueId, type Block } from './blocks.ts';
+import { safeLink } from './links.ts';
+import { parseDownload, parseImage, type Download, type Image } from './media.ts';
+import { isObject, type Parsed, type Problem } from './problems.ts';
+
+interface Base {
+  /** What the editor sees. Use words your client uses, such as "Price list". */
+  label: string;
+  /** One sentence of help below the label. */
+  hint?: string;
+  /** The page can't be published while this is empty. */
+  required?: boolean;
+}
+
+export interface TextField extends Base {
+  kind: 'text';
+  format?: 'email' | 'phone';
+  maxLength?: number;
+}
+export interface LongTextField extends Base {
+  kind: 'longText';
+  maxLength?: number;
+}
+export interface RichTextField extends Base {
+  kind: 'richText';
+}
+export interface ImageField extends Base {
+  kind: 'image';
+  /** The shape your design needs, such as "16:9". Helps the editor pick a photo. */
+  shape?: `${number}:${number}`;
+}
+export interface FileField extends Base {
+  kind: 'file';
+}
+export interface NumberField extends Base {
+  kind: 'number';
+  min?: number;
+  max?: number;
+}
+export interface YesNoField extends Base {
+  kind: 'yesNo';
+}
+export interface DateField extends Base {
+  kind: 'date';
+}
+export interface ChoiceField<Option extends string = string> extends Base {
+  kind: 'choice';
+  /** What is stored, with the words the editor sees. */
+  options: Readonly<Record<Option, string>>;
+}
+export interface LinkField extends Base {
+  kind: 'link';
+}
+export interface OpeningHoursField extends Base {
+  kind: 'openingHours';
+}
+/** The fields that can also be used inside a list. */
+export type SimpleField =
+  | TextField
+  | LongTextField
+  | ImageField
+  | FileField
+  | NumberField
+  | YesNoField
+  | DateField
+  | ChoiceField
+  | LinkField;
+
+export interface ListField<Inner extends Record<string, SimpleField> = Record<string, SimpleField>>
+  extends Base {
+  kind: 'list';
+  /** What one row is called, such as "price". For the button "Add a price". */
+  itemLabel: string;
+  fields: Inner;
+}
+
+export type Field = SimpleField | RichTextField | OpeningHoursField | ListField;
+export type Fields = Readonly<Record<string, Field>>;
+
+/** One function per kind, so your editor can suggest the options. */
+export const field = {
+  text: (options: Omit<TextField, 'kind'>): TextField => ({ kind: 'text', ...options }),
+  longText: (options: Omit<LongTextField, 'kind'>): LongTextField => ({ kind: 'longText', ...options }),
+  richText: (options: Omit<RichTextField, 'kind'>): RichTextField => ({ kind: 'richText', ...options }),
+  image: (options: Omit<ImageField, 'kind'>): ImageField => ({ kind: 'image', ...options }),
+  file: (options: Omit<FileField, 'kind'>): FileField => ({ kind: 'file', ...options }),
+  number: (options: Omit<NumberField, 'kind'>): NumberField => ({ kind: 'number', ...options }),
+  yesNo: (options: Omit<YesNoField, 'kind'>): YesNoField => ({ kind: 'yesNo', ...options }),
+  date: (options: Omit<DateField, 'kind'>): DateField => ({ kind: 'date', ...options }),
+  choice: <const Option extends string>(
+    options: Omit<ChoiceField<Option>, 'kind'>,
+  ): ChoiceField<Option> => ({ kind: 'choice', ...options }),
+  link: (options: Omit<LinkField, 'kind'>): LinkField => ({ kind: 'link', ...options }),
+  openingHours: (options: Omit<OpeningHoursField, 'kind'>): OpeningHoursField => ({
+    kind: 'openingHours',
+    ...options,
+  }),
+  list: <const Inner extends Record<string, SimpleField>>(
+    options: Omit<ListField<Inner>, 'kind'>,
+  ): ListField<Inner> => ({ kind: 'list', ...options }),
+};
+
+export interface Link {
+  label: string;
+  href: string;
+}
+
+export const DAYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+export type Day = (typeof DAYS)[number];
+/** Times as "09:00". No times means closed. Two pairs means a break in between. */
+export type OpeningHours = Record<Day, { from: string; to: string }[]>;
+
+/** The value your website gets for a field. */
+export type ValueOf<F> = F extends ListField<infer Inner>
+  ? ({ id: string } & { -readonly [Key in keyof Inner]: ValueOf<Inner[Key]> })[]
+  : F extends ChoiceField<infer Option>
+    ? Option | null
+    : F extends TextField | LongTextField
+      ? string
+      : F extends RichTextField
+        ? Block[]
+        : F extends ImageField
+          ? Image | null
+          : F extends FileField
+            ? Download | null
+          : F extends NumberField
+            ? number | null
+            : F extends YesNoField
+              ? boolean
+              : F extends DateField
+                ? string | null
+                : F extends LinkField
+                  ? Link | null
+                  : F extends OpeningHoursField
+                    ? OpeningHours
+                    : never;
+
+export type ValuesOf<F extends Fields> = { -readonly [Key in keyof F]: ValueOf<F[Key]> };
+
+const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const PHONE = /^\+?[0-9][0-9 ()./-]{2,30}$/;
+const TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+const isDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // 30 February would silently become 2 March.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+
+function parseField(definition: Field, raw: unknown, path: string, problems: Problem[]): unknown {
+  const problem = (code: Problem['code'], at = path) => problems.push({ path: at, code });
+  const missing = raw === undefined || raw === null || raw === '';
+  const required = (empty: boolean) => {
+    if (empty && definition.required) problem('required');
+  };
+
+  switch (definition.kind) {
+    case 'text':
+    case 'longText': {
+      if (!missing && typeof raw !== 'string') problem('wrong-kind');
+      const value = typeof raw === 'string' ? raw : '';
+      required(value.trim() === '');
+      if (definition.maxLength !== undefined && value.length > definition.maxLength) {
+        problem('too-long');
+      }
+      if (definition.kind === 'text' && value !== '') {
+        if (definition.format === 'email' && !EMAIL.test(value)) problem('bad-email');
+        if (definition.format === 'phone' && !PHONE.test(value)) problem('bad-phone');
+      }
+      return value;
+    }
+    case 'richText': {
+      const blocks = parseBlocks(raw, path);
+      problems.push(...blocks.problems);
+      required(isEmptyText(blocks.value));
+      return blocks.value;
+    }
+    case 'image': {
+      required(missing);
+      return parseImage(raw, path, problems);
+    }
+    case 'file': {
+      required(missing);
+      return parseDownload(raw, path, problems);
+    }
+    case 'number': {
+      required(missing);
+      if (missing) return null;
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+        problem('wrong-kind');
+        return null;
+      }
+      if (raw < (definition.min ?? -Infinity) || raw > (definition.max ?? Infinity)) {
+        problem('out-of-range');
+      }
+      return raw;
+    }
+    case 'yesNo': {
+      if (!missing && typeof raw !== 'boolean') problem('wrong-kind');
+      return raw === true;
+    }
+    case 'date': {
+      required(missing);
+      if (missing) return null;
+      if (typeof raw === 'string' && isDate(raw)) return raw;
+      problem('bad-date');
+      return null;
+    }
+    case 'choice': {
+      required(missing);
+      if (missing) return null;
+      if (typeof raw === 'string' && Object.hasOwn(definition.options, raw)) return raw;
+      problem('not-an-option');
+      return null;
+    }
+    case 'link': {
+      required(missing);
+      if (missing) return null;
+      if (!isObject(raw)) {
+        problem('wrong-kind');
+        return null;
+      }
+      const href = safeLink(raw.href);
+      if (href === null) {
+        problem('bad-link', `${path}.href`);
+        return null;
+      }
+      return { label: typeof raw.label === 'string' ? raw.label : '', href };
+    }
+    case 'openingHours': {
+      if (!missing && !isObject(raw)) problem('wrong-kind');
+      const days = isObject(raw) ? raw : {};
+      const week = Object.fromEntries(
+        DAYS.map((day) => {
+          const stored = days[day] ?? [];
+          if (!Array.isArray(stored)) {
+            problem('wrong-kind', `${path}.${day}`);
+            return [day, []];
+          }
+          const times = stored.flatMap((time: unknown, i) => {
+            const at = `${path}.${day}.${i}`;
+            if (
+              !isObject(time) ||
+              typeof time.from !== 'string' ||
+              typeof time.to !== 'string' ||
+              !TIME.test(time.from) ||
+              !TIME.test(time.to)
+            ) {
+              problem('bad-time', at);
+              return [];
+            }
+            if (time.from >= time.to) problem('closes-before-opening', at);
+            return [{ from: time.from, to: time.to }];
+          });
+          return [day, times];
+        }),
+      ) as OpeningHours;
+      required(DAYS.every((day) => week[day].length === 0));
+      return week;
+    }
+    case 'list': {
+      if (!missing && !Array.isArray(raw)) problem('wrong-kind');
+      const ids = new Set<string>();
+      const rows = (Array.isArray(raw) ? raw : []).flatMap((row: unknown, i) => {
+        if (!isObject(row)) {
+          problem('wrong-kind', `${path}.${i}`);
+          return [];
+        }
+        const values = parseFields(definition.fields, row, `${path}.${i}`);
+        problems.push(...values.problems);
+        return [{ id: uniqueId(row.id, i, ids), ...values.value }];
+      });
+      required(rows.length === 0);
+      return rows;
+    }
+  }
+}
+
+/** Reads stored fields. The result always has every field, with a value of the right kind. */
+export function parseFields<F extends Fields>(
+  definitions: F,
+  raw: unknown,
+  path = 'fields',
+): Parsed<ValuesOf<F>> {
+  const problems: Problem[] = [];
+  const stored = isObject(raw) ? raw : {};
+  if (!isObject(raw)) problems.push({ path, code: 'wrong-kind' });
+  const value = Object.fromEntries(
+    Object.entries(definitions).map(([name, definition]) => [
+      name,
+      parseField(
+        definition,
+        Object.hasOwn(stored, name) ? stored[name] : undefined,
+        `${path}.${name}`,
+        problems,
+      ),
+    ]),
+  );
+  return { value: value as ValuesOf<F>, problems };
+}

@@ -1,0 +1,47 @@
+# How Lampion is built
+
+```
+your website                     the admin
+(Next.js or anything else)       (a separate app on its own address)
+        \                           /
+         \                         /
+          packages/core: what content looks like
+                     |
+          Firebase: login, database, photos
+          guarded by firebase/*.rules
+```
+
+Three choices explain most of it:
+
+- **There is no server of our own.** The website and the admin talk to Firebase directly. That works on Firebase's free plan, and there is nothing for you to keep running. It also means the [security rules](security-rules.md) are the real protection.
+- **The admin is a separate app.** It doesn't care how the website is made. On its own address, such as `admin.example.com`, scripts on the website can't reach its login.
+- **The framework is a thin layer.** Everything about content is in `packages/core`, which knows nothing about Next.js, React or Firebase. Support for another framework only needs another thin layer.
+
+## Where each part goes
+
+| Folder | What | Status |
+| --- | --- | --- |
+| `packages/core` | The content model: config, fields, blocks, safe reading, rights | Here |
+| `firebase` | Security rules and their tests | Here |
+| `examples/bike-shop` | An example website. Now only its config | Started |
+| `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Next steps |
+| `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
+| `packages/search`, maybe | Search on the website. Can use what `parseItem` gives for public content, so the model doesn't have to change | Not decided |
+| `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
+| `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | With the admin |
+
+## Who may use what
+
+- `core` uses nothing. A test checks this.
+- `editor`, `admin` and `next` use `core`, and never each other. The one exception: `admin` uses `editor`.
+- Only one file in `editor` touches ProseMirror. It reads and writes our own blocks, so ProseMirror can be replaced without changing anyone's content.
+- Nothing uses a plugin. Lampion has to work fully without them.
+
+## From typing to the website
+
+1. The editor types. The admin saves a **draft**, which only the team can read.
+2. They publish. The admin checks the draft with `parseItem`. Then it copies the draft to **published** and adds a **version** to the history, in one step.
+3. The website reads **published** without logging in, so it can only ever get public content. It shows what `parseItem` gives back.
+
+Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap.

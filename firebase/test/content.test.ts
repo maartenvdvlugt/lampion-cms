@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { collection, doc, getDocs, orderBy, query, updateDoc, where, writeBatch } from 'firebase/firestore';
+import bikeShop from '../../examples/bike-shop/lampion.config.ts';
+import { restoredDraft, type Changes, type Draft, type Published, type Version } from '../../packages/core/src/index.ts';
+import {
+  as, draftBy, edited, ITEMS, newVersionId, no, now, publish, put, read, remove, see, setUp, stranger, yes,
+} from './helpers.ts';
+
+setUp();
+
+const save = async (uid: string, id: string, changes: Changes = {}, wrong: object = {}) =>
+  put(as(uid), `drafts/${id}`, await edited(id, uid, changes, wrong));
+const bin = { deletedAt: now() };
+
+test('everyone sees exactly what is meant for them', async () => {
+  const access: Record<string, string[]> = {
+    stranger: ['public'],
+    nobody: ['public'],
+    pending: ['public'],
+    member: ['public', 'members'],
+    expired: ['public', 'members'],
+    gold: ['public', 'members', 'gold'],
+    editor: ['public', 'members', 'gold'],
+  };
+  for (const [name, allowed] of Object.entries(access)) {
+    const db = name === 'stranger' ? stranger() : as(name);
+    for (const [id, audience] of Object.entries(ITEMS)) {
+      await (allowed.includes(audience) ? yes : no)(see(db, `published/${id}`));
+    }
+    for (const audience of ['public', 'members', 'gold']) {
+      const list = getDocs(query(collection(db, 'published'), where('audience', '==', audience)));
+      await (allowed.includes(audience) ? yes : no)(list);
+    }
+  }
+});
+
+test('visitors never see drafts or the history', async () => {
+  for (const db of [stranger(), as('nobody'), as('member'), as('gold')]) {
+    for (const path of ['drafts/secret', 'drafts/home', 'versions/first-home']) await no(see(db, path));
+    for (const name of ['drafts', 'versions']) {
+      await no(getDocs(query(collection(db, name), where('audience', '==', 'public'))));
+    }
+  }
+});
+
+test('visitors can not change the website', async () => {
+  const copy = await read<Published>('published/home');
+  for (const [name, db] of [['x', stranger()], ['nobody', as('nobody')], ['gold', as('gold')]] as const) {
+    await no(publish(db, name, 'home'));
+    await no(put(db, 'published/new', copy));
+    await no(remove(db, 'published/home'));
+    await no(remove(db, 'versions/first-home'));
+    await no(remove(db, 'drafts/home'));
+    await no(put(db, 'orders/bikes', { section: 'bikes', ids: [] }));
+  }
+});
+
+test('an editor writes, publishes, changes, puts an old version back and takes off', async () => {
+  const db = as('editor');
+  const live = () => read<Published>('published/spring');
+  await yes(put(db, 'drafts/spring', draftBy('editor', 'news', { title: 'Spring' })));
+  const first = await yes(publish(db, 'editor', 'spring'));
+  await yes(save('editor', 'spring', { title: 'Summer', slug: 'summer' }));
+  assert.equal((await live()).title, 'Spring');
+  await yes(publish(db, 'editor', 'spring'));
+
+  // In one step: the old content becomes the draft, and is published as a new version.
+  const old = await read<Version>(`versions/${first}`);
+  const draft = restoredDraft<unknown>(bikeShop, await read<Draft>('drafts/spring'), old, { uid: 'editor', now: now() });
+  await yes(publish(db, 'editor', 'spring', { draft }));
+  const back = await live();
+  assert.deepEqual([back.title, back.slug, back.formerSlugs], ['Spring', 'spring', ['summer']]);
+
+  await yes(remove(db, 'published/spring'));
+  await no(see(stranger(), 'published/spring'));
+  const history = await yes(
+    getDocs(query(collection(db, 'versions'), where('item', '==', 'spring'), orderBy('publishedAt', 'desc'))),
+  );
+  assert.deepEqual(history.docs.map((version) => version.get('title')), ['Spring', 'Summer', 'Spring']);
+  await yes(publish(db, 'editor', 'spring'));
+});
+
+test('only the saved draft can go on the website', async () => {
+  const db = as('editor');
+  const wrong: [string, object][] = [
+    ['home', { title: 'Never saved' }],
+    ['home', { fields: { heading: 'Never saved' } }],
+    ['ride', { audience: 'public' }],
+    ['home', { sort: 'x' }],
+    ['home', { files: ['x'] }],
+    ['home', { revision: 9 }],
+  ];
+  // Also when the version in the history tells the same story.
+  for (const [id, change] of wrong) await no(publish(db, 'editor', id, { published: change, version: change }));
+  for (const change of [
+    { publishedAt: new Date(0) },
+    { firstPublishedAt: new Date(0) },
+    { updatedBy: 'editor' },
+  ]) {
+    await no(publish(db, 'editor', 'home', { published: change }));
+  }
+  for (const formerSlugs of ['all', Array.from({ length: 51 }, (_, i) => `s${i}`)]) {
+    await no(publish(db, 'editor', 'home', { published: { formerSlugs }, version: { formerSlugs } }));
+  }
+  await no(publish(db, 'editor', 'secret', { published: { firstPublishedAt: new Date(0) } }));
+  await yes(publish(db, 'editor', 'home'));
+});
+
+test('the history is complete, honest and can not be changed', async () => {
+  const db = as('editor');
+  for (const change of [
+    { title: 'Invented' },
+    { publishedBy: 'owner' },
+    { publishedAt: new Date(0) },
+    { formerSlugs: ['x'] },
+    { item: 'contact' },
+    { extra: 1 },
+  ]) {
+    await no(publish(db, 'editor', 'home', { version: change }));
+  }
+  // Publishing without a new version, or with one that is already there.
+  const published = { ...(await read<Published>('published/home')), publishedAt: now() };
+  await no(put(db, 'published/home', { ...published, version: newVersionId() }));
+  await no(put(db, 'published/home', published));
+  // A version without publishing.
+  await no(put(db, `versions/${newVersionId()}`, await read<Version>('versions/first-home')));
+  await no(publish(db, 'editor', 'home', { published: { version: 'short' } }));
+
+  await no(updateDoc(doc(db, 'versions/first-home'), { title: 'Invented' }));
+  await no(updateDoc(doc(as('owner'), 'versions/first-home'), { title: 'Invented' }));
+  await no(remove(db, 'versions/first-home'));
+  await yes(remove(as('owner'), 'versions/first-home'));
+});
+
+test('a version needs an id of its own that can not be guessed', async () => {
+  const db = as('editor');
+  const draft = await read<Draft>('drafts/home');
+  const { createdAt: _1, createdBy: _2, updatedAt: _3, updatedBy: _4, deletedAt: _5, ...content } = draft;
+  const current = await read<Published>('published/home');
+  for (const [id, works] of [['short', false], [newVersionId(), true]] as const) {
+    const shared = { ...content, formerSlugs: [], publishedAt: now() };
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'published/home'), { ...shared, version: id, firstPublishedAt: current.firstPublishedAt });
+    batch.set(doc(db, 'versions', id), { ...shared, item: 'home', publishedBy: 'editor' });
+    await (works ? yes : no)(batch.commit());
+  }
+});
+
+test('the order of a list: for people who may publish it, and apart from the items', async () => {
+  const order = { section: 'bikes', ids: ['a', 'b'] };
+  await yes(see(stranger(), 'orders/bikes'));
+  await yes(put(as('editor'), 'orders/bikes', order));
+  await yes(put(as('editor'), 'orders/other', order));
+  for (const change of [{ ids: 'a' }, { ids: Array(1001).fill('a') }, { section: 'a:b' }, { extra: 1 }]) {
+    await no(put(as('editor'), 'orders/bikes', { ...order, ...change }));
+  }
+  await no(put(as('editor'), 'orders/a-b', order));
+  await no(remove(as('editor'), 'orders/bikes'));
+  await no(put(as('writer'), 'orders/bikes', order));
+  await no(put(as('newsEditor'), 'orders/bikes', order));
+  await no(put(as('newsEditor'), 'orders/bikes', { ...order, section: 'news' }));
+  await yes(put(as('newsEditor'), 'orders/news', { ...order, section: 'news' }));
+});
+
+test('nobody overwrites the work of someone else without seeing it', async () => {
+  const mine = await edited('home', 'editor', { title: 'Mine' });
+  await yes(save('owner', 'home', { title: 'Theirs' }));
+  await no(put(as('editor'), 'drafts/home', mine));
+  assert.equal((await read<Draft>('drafts/home')).title, 'Theirs');
+  await yes(save('editor', 'home', { title: 'Mine' }));
+});
+
+test('when two people save at the same moment, only one of them succeeds', async () => {
+  for (let round = 0; round < 3; round++) {
+    const results = await Promise.allSettled([
+      put(as('editor'), 'drafts/home', await edited('home', 'editor')),
+      put(as('owner'), 'drafts/home', await edited('home', 'owner')),
+    ]);
+    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1, JSON.stringify(results));
+  }
+});
+
+test('a draft needs a complete and honest wrapper', async () => {
+  const db = as('editor');
+  const good = draftBy('editor', 'news', { title: 'x' });
+  const bad: Record<string, unknown>[] = [
+    { schema: 2 },
+    { type: 'a:b' },
+    { section: 'news:x' },
+    { section: 7 },
+    { audience: 'Public' },
+    { audience: null },
+    { slug: '../home' },
+    { slug: 'a'.repeat(101) },
+    { title: 'x'.repeat(201) },
+    { description: 'x'.repeat(501) },
+    { fields: 'x' },
+    { sort: true },
+    { sort: 'x'.repeat(201) },
+    { files: 'x' },
+    { files: Array(201).fill('x') },
+    { revision: 2 },
+    { createdBy: 'owner' },
+    { updatedBy: 'owner' },
+    { createdAt: new Date(0) },
+    { updatedAt: new Date(0) },
+    { deletedAt: now() },
+    { extra: 1 },
+  ];
+  for (const change of bad) await no(put(db, 'drafts/x', { ...good, ...change }));
+  for (const key of Object.keys(good)) {
+    const { [key as keyof Draft]: _, ...rest } = good;
+    await no(put(db, 'drafts/x', rest));
+  }
+  await no(put(db, `drafts/${'x'.repeat(65)}`, good));
+  await yes(put(db, 'drafts/x', good));
+  await no(save('editor', 'x', {}, { createdBy: 'owner' }));
+  await no(save('editor', 'x', {}, { type: 'home' }));
+  await no(save('editor', 'x', {}, { createdAt: new Date(0) }));
+  await no(save('editor', 'x', {}, { updatedBy: 'owner' }));
+});
+
+test('the bin: off the website first, and only an owner deletes for good', async () => {
+  const db = as('editor');
+  await no(save('editor', 'post', {}, bin)); // Still on the website.
+  await no(remove(as('owner'), 'drafts/post')); // Not in the bin.
+  await yes(remove(db, 'published/post'));
+  await no(save('editor', 'post', {}, { deletedAt: new Date(0) }));
+  await yes(save('editor', 'post', {}, bin));
+  await no(publish(db, 'editor', 'post'));
+  await yes(save('editor', 'post', {}, { deletedAt: null })); // Out of the bin again.
+  await yes(save('editor', 'post', {}, bin));
+  for (const uid of ['editor', 'writer']) await no(remove(as(uid), 'drafts/post'));
+  await yes(remove(as('owner'), 'drafts/post'));
+});
+
+test('later: a writer makes drafts and never changes the website', async () => {
+  const db = as('writer');
+  await yes(put(db, 'drafts/idea', draftBy('writer', 'news', { title: 'Idea' })));
+  await yes(save('writer', 'home'));
+  await no(publish(db, 'writer', 'idea'));
+  await no(publish(db, 'writer', 'home'));
+  await no(remove(db, 'published/home'));
+  await no(save('writer', 'home', {}, bin));
+});
+
+test('later: an editor of one section stays inside it', async () => {
+  const db = as('newsEditor');
+  await yes(save('newsEditor', 'post'));
+  await yes(publish(db, 'newsEditor', 'post'));
+  await yes(remove(db, 'published/post'));
+  await yes(publish(db, 'newsEditor', 'post'));
+
+  await no(save('newsEditor', 'home'));
+  await no(publish(db, 'newsEditor', 'home'));
+  await no(remove(db, 'published/home'));
+  await no(put(db, 'drafts/x', draftBy('newsEditor', 'home')));
+  // Moving something into or out of the section would be a way around it.
+  await no(save('newsEditor', 'home', {}, { section: 'news' }));
+  await no(save('newsEditor', 'secret', {}, { section: 'pages' }));
+});
+
+test('later: an editor of one section can not take over a page of another', async () => {
+  const db = as('newsEditor');
+  const news = { section: 'news' };
+  await yes(remove(as('owner'), 'published/contact'));
+  await no(publish(db, 'newsEditor', 'contact', { published: news, version: news }));
+  // The draft has moved to News, but what is on the website is still in Pages.
+  await yes(save('owner', 'home', {}, news));
+  await no(publish(db, 'newsEditor', 'home'));
+  await yes(publish(as('editor'), 'editor', 'home'));
+});

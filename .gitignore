@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.env*
+!.env.example
+.DS_Store
+# Keys that give full access to a Firebase project. Never commit these.
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json

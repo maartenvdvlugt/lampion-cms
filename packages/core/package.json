@@ -1,0 +1,10 @@
+{
+  "name": "@lampion-cms/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The content model of Lampion CMS. No dependencies, no framework.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./src/index.ts"
+}

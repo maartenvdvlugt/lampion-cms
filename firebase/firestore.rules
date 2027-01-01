@@ -1,0 +1,289 @@
+rules_version = '2';
+
+// Lampion CMS: who may read and write what in the database.
+//
+// Websites can't work around these rules, because Firebase itself checks them.
+// Explained in plain language in docs/security-rules.md.
+// Don't change this file for one website. Every change needs a test in firebase/test.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- People ----------
+
+    function docPath(collection, id) {
+      return /databases/$(database)/documents/$(collection)/$(id);
+    }
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function emailConfirmed() { return signedIn() && request.auth.token.email_verified == true; }
+
+    // A login alone opens nothing. You have to be on the team list.
+    function isTeam() { return signedIn() && exists(docPath('team', me())); }
+    function myRole() { return get(docPath('team', me())).data.role; }
+    function isOwner() { return isTeam() && myRole() == 'owner'; }
+
+    // The only place that turns a role into rights. Keep equal to packages/core/src/rights.ts.
+    function rightsOf(role) {
+      return role == 'owner'
+          ? ['content.edit', 'content.publish', 'content.purge', 'visitors.manage', 'settings.manage']
+        : role == 'editor'
+          ? ['content.edit', 'content.publish']
+        : get(docPath('roles', role)).data.rights;
+    }
+    function can(right) { return isTeam() && right in rightsOf(myRole()); }
+    // True for "content.edit" and for "content.edit:news" when the section is "news".
+    function canIn(right, section) {
+      return isTeam() && rightsOf(myRole()).hasAny([right, right + ':' + section]);
+    }
+    function roleExists(role) { return role in ['owner', 'editor'] || exists(docPath('roles', role)); }
+
+    // ---------- Small checks ----------
+
+    function isText(value, max) { return value is string && value.size() <= max; }
+    function isName(value) { return value is string && value.matches('^[a-z][a-zA-Z0-9]{0,39}$'); }
+    function isAudience(value) { return value is string && value.matches('^[a-z][a-z0-9-]{0,39}$'); }
+    function isSlug(value) {
+      return isText(value, 100) && value.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- Team: owners and editors ----------
+
+    match /team/{uid} {
+      allow read: if isOwner() || (signedIn() && me() == uid);
+
+      // The only way in: use up an invitation for your own, confirmed email address.
+      allow create: if emailConfirmed() && me() == uid
+        && request.resource.data.keys().hasOnly(['role', 'email', 'name', 'inviteCode'])
+        && isText(request.resource.data.get('name', ''), 100)
+        && matchesInvite(get(docPath('invites', request.resource.data.inviteCode)).data)
+        && !existsAfter(docPath('invites', request.resource.data.inviteCode));
+      function matchesInvite(invite) {
+        return invite.email == myEmail()
+          && invite.expiresAt > request.time
+          && roleExists(invite.role)
+          && request.resource.data.role == invite.role
+          && request.resource.data.email == invite.email;
+      }
+
+      // Nobody changes their own role, and owners can't remove themselves. So one always remains.
+      allow update: if
+        (ownerManages() && onlyChanges(['role']) && roleExists(request.resource.data.role))
+        || (isTeam() && me() == uid && onlyChanges(['name']) && isText(request.resource.data.name, 100))
+        || (isOwner() && me() == uid && onlyChanges(['managedTeamAt'])
+          && request.resource.data.managedTeamAt == request.time);
+      allow delete: if ownerManages();
+
+      // The owner also has to write the time in their own record, in the same step. When two
+      // owners remove each other at once, that makes one of the two fail.
+      function ownerManages() {
+        return isOwner() && me() != uid
+          && getAfter(docPath('team', me())).data.get('managedTeamAt', null) == request.time;
+      }
+    }
+
+    match /invites/{code} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && code.matches('^[A-Za-z0-9_-]{20,64}$')
+        && request.resource.data.keys().hasOnly(['email', 'role', 'expiresAt'])
+        && isText(request.resource.data.email, 320)
+        && request.resource.data.email == request.resource.data.email.lower()
+        && roleExists(request.resource.data.role)
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+      allow delete: if isOwner() || (emailConfirmed() && resource.data.email == myEmail());
+    }
+
+    // For roles that owners make themselves, later. Until then nobody can write here.
+    match /roles/{role} {
+      allow read: if isTeam();
+      allow write: if false;
+    }
+
+    // ---------- Settings ----------
+
+    // Without this document nobody can sign up as a visitor.
+    match /settings/visitors {
+      // Public, so the website knows whether to show a sign-up form.
+      allow get: if true;
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['signup'])
+        && request.resource.data.signup in ['closed', 'approval', 'open'];
+    }
+    // What the admin offers. It never gives anyone access to anything.
+    match /settings/project {
+      allow get: if isTeam();
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['plan', 'uploads'])
+        && request.resource.data.plan in ['spark', 'blaze']
+        && request.resource.data.uploads is bool;
+    }
+
+    // ---------- Visitors: people who log in on the website ----------
+
+    match /visitors/{uid} {
+      allow read: if (signedIn() && me() == uid) || can('visitors.manage');
+
+      allow create: if emailConfirmed() && me() == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'audiences', 'blocked', 'createdAt'])
+        && request.resource.data.email == myEmail()
+        && isText(request.resource.data.get('name', ''), 100)
+        && request.resource.data.blocked == false
+        && request.resource.data.createdAt == request.time
+        && maySignUpWith(request.resource.data.audiences, get(docPath('settings', 'visitors')).data.signup);
+      // An owner approves new visitors, unless the site has open sign-up.
+      function maySignUpWith(audiences, signup) {
+        return (signup in ['approval', 'open'] && audiences == {})
+          || (signup == 'open' && audiences == {'members': true});
+      }
+
+      allow update: if
+        (can('visitors.manage') && onlyChanges(['audiences', 'blocked'])
+          && request.resource.data.audiences is map
+          && request.resource.data.blocked is bool
+          && (!request.resource.data.blocked || request.resource.data.audiences == {}))
+        || (signedIn() && me() == uid && onlyChanges(['name']) && isText(request.resource.data.name, 100));
+
+      // A blocked visitor can't delete their record, because signing up again would undo the block.
+      allow delete: if can('visitors.manage') || (signedIn() && me() == uid && resource.data.blocked == false);
+    }
+
+    function inAudience(audience) {
+      return audience == 'public'
+        || (signedIn() && hasPass(get(docPath('visitors', me())).data.audiences, audience));
+    }
+    // A pass is `true`, or the time at which it ends.
+    function hasPass(passes, audience) {
+      return audience in passes && (passes[audience] == true || passes[audience] > request.time);
+    }
+
+    // ---------- Content ----------
+
+    // The fixed wrapper around every item. What is inside `fields` is up to each website,
+    // so the website must never trust it. packages/core reads it safely.
+    function validContent(data) {
+      return data.schema == 1
+        && isName(data.type)
+        && isName(data.section)
+        && isAudience(data.audience)
+        && (data.slug == null || isSlug(data.slug))
+        && isText(data.title, 200)
+        && isText(data.description, 500)
+        && data.fields is map
+        && (data.sort == null || isText(data.sort, 200) || data.sort is number)
+        && data.files is list && data.files.size() <= 200;
+    }
+    function contentKeys() {
+      return ['schema', 'type', 'section', 'audience', 'slug', 'title', 'description', 'fields', 'sort',
+        'files', 'revision'];
+    }
+    function sameContent(a, b) {
+      return [a.schema, a.type, a.section, a.audience, a.slug, a.title, a.description, a.fields, a.sort, a.files, a.revision]
+          == [b.schema, b.type, b.section, b.audience, b.slug, b.title, b.description, b.fields, b.sort, b.files, b.revision];
+    }
+
+    // What editors are working on. Only the team can read this.
+    match /drafts/{id} {
+      allow read: if isTeam();
+
+      function validDraft(data) {
+        return validContent(data)
+          && data.keys().hasOnly(contentKeys().concat(['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt']))
+          && data.updatedAt == request.time
+          && data.updatedBy == me();
+      }
+      allow create: if canIn('content.edit', request.resource.data.section)
+        && id.matches('^[A-Za-z0-9_-]{1,64}$')
+        && validDraft(request.resource.data)
+        && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == me()
+        && request.resource.data.deletedAt == null;
+
+      allow update: if canIn('content.edit', resource.data.section)
+        && canIn('content.edit', request.resource.data.section)
+        && validDraft(request.resource.data)
+        // Refused when someone else saved in the meantime.
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        // What is in the bin is never still on the website.
+        && (request.resource.data.deletedAt == null
+          || (request.resource.data.deletedAt in [request.time, resource.data.deletedAt]
+            && !existsAfter(docPath('published', id))));
+
+      // For good, and only from the bin. The admin deletes the history of the item first.
+      allow delete: if can('content.purge') && resource.data.deletedAt != null;
+    }
+
+    // What is on the website.
+    match /published/{id} {
+      allow read: if inAudience(resource.data.audience) || isTeam();
+
+      allow create: if mayPublish(request.resource.data, getAfter(docPath('drafts', id)).data)
+        && request.resource.data.firstPublishedAt == request.time;
+      allow update: if canIn('content.publish', resource.data.section)
+        && mayPublish(request.resource.data, getAfter(docPath('drafts', id)).data)
+        && request.resource.data.firstPublishedAt == resource.data.firstPublishedAt;
+      allow delete: if canIn('content.publish', resource.data.section);
+
+      // Only the saved draft can go on the website, and only together with a new version.
+      function mayPublish(data, draft) {
+        return canIn('content.publish', draft.section)
+          && draft.deletedAt == null
+          && sameContent(data, draft)
+          && data.keys().hasOnly(contentKeys().concat(['formerSlugs', 'version', 'firstPublishedAt', 'publishedAt']))
+          && data.formerSlugs is list && data.formerSlugs.size() <= 50
+          && data.publishedAt == request.time
+          && !exists(docPath('versions', data.version))
+          && existsAfter(docPath('versions', data.version));
+      }
+    }
+
+    // The history: everything that was ever on the website, and who put it there.
+    // It may hold something that was taken off the website, so only the team can read it.
+    match /versions/{version} {
+      allow read: if isTeam();
+      // Always an exact copy of what goes on the website in the same step.
+      allow create: if canIn('content.publish', request.resource.data.section)
+        && version.matches('^[A-Za-z0-9_-]{20,64}$')
+        && copies(request.resource.data, getAfter(docPath('published', request.resource.data.item)).data);
+      function copies(data, published) {
+        return published.version == version
+          && sameContent(data, published)
+          && data.keys().hasOnly(contentKeys().concat(['formerSlugs', 'item', 'publishedAt', 'publishedBy']))
+          && data.formerSlugs == published.formerSlugs
+          && data.publishedAt == request.time
+          && data.publishedBy == me();
+      }
+      allow update: if false;
+      allow delete: if can('content.purge');
+    }
+
+    // The order of a list, when an editor makes it by hand. One document per type.
+    // Apart from the items, so moving one doesn't publish its unfinished changes.
+    match /orders/{type} {
+      allow get: if true;
+      allow create: if validOrder(request.resource.data);
+      allow update: if canIn('content.publish', resource.data.section) && validOrder(request.resource.data);
+      function validOrder(data) {
+        return canIn('content.publish', data.section)
+          && isName(type)
+          && isName(data.section)
+          && data.keys().hasOnly(['section', 'ids'])
+          && data.ids is list && data.ids.size() <= 1000;
+      }
+    }
+
+    // Everything that isn't named above stays closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
