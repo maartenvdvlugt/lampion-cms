@@ -67,7 +67,7 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       {...(format && { inputMode: format === 'phone' ? 'tel' : 'email' })}
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
     >
-      {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" enterKeyHint="done" />}
+      {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" dir="auto" enterKeyHint="done" />}
     </TextField>
   );
 }
