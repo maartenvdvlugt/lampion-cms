@@ -152,4 +152,31 @@ export default defineConfig({
       },
     },
   },
+  forms: {
+    contact: {
+      label: 'Contact form',
+      fields: {
+        name: field.text({ label: 'Your name', required: true, maxLength: 100 }),
+        email: field.email({ label: 'Your email address', hint: 'We only use it to answer you.', required: true }),
+        topic: field.choice({ label: 'What is it about?', options: { repair: 'A repair', bike: 'A bike for sale', other: 'Something else' } }),
+        message: field.longText({ label: 'Your message', required: true, maxLength: 3000 }),
+      },
+      button: 'Send',
+      sent: 'Thank you. We answer within two days.',
+      failed: 'Your message wasn’t sent. Try again later, or call us.',
+      translations: {
+        nl: {
+          fields: {
+            name: { label: 'Je naam' },
+            email: { label: 'Je e-mailadres', hint: 'We gebruiken het alleen om te antwoorden.' },
+            topic: { label: 'Waar gaat het over?', options: { repair: 'Een reparatie', bike: 'Een fiets die te koop staat', other: 'Iets anders' } },
+            message: { label: 'Je bericht' },
+          },
+          button: 'Versturen',
+          sent: 'Bedankt. We antwoorden binnen twee dagen.',
+          failed: 'Je bericht is niet verstuurd. Probeer het later nog eens, of bel ons.',
+        },
+      },
+    },
+  },
 });

@@ -26,13 +26,13 @@ Three choices explain most of it:
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
 | `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists, media, people, settings, translate |
-| `packages/website` | Reading published content, for any website. No framework, no Firebase package | Here |
+| `packages/website` | Reading published content and sending [forms](forms.md), for any website. No framework, no Firebase package | Here |
 | `packages/visitors` | Signing up and logging in on the website, with Firebase's own login. Runs in the browser, and any framework can use it | Here |
 | `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here |
 | `starter` | What a new website starts with. `npm run new` copies it, and adds the packages and the rules | Here |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
 | `packages/search` | Search for visitors. Collects the words of public pages, and finds them in the browser of the visitor. No search service | Here |
-| `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
+| `plugins/<name>` | Optional extras with a server function, such as an email for each message from a [form](forms.md). Each checks rights itself | Later |
 | `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | Here |
 
 ## Who may use what

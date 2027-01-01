@@ -1,6 +1,7 @@
 /** What each kind of page looks like. This is your design, and Lampion knows nothing about it. */
 import { DAYS, phoneLink, type Item } from '@lampion-cms/core';
 import type { ForMember } from '@lampion-cms/next';
+import { Form } from '@lampion-cms/next/form';
 import Link from 'next/link';
 import type config from '../../bike-shop/lampion.config.ts';
 import { wordsIn } from '../../no-framework/words.ts';
@@ -49,6 +50,12 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
         </>
       )}
       {item.type === 'contact' && <Hours item={item} />}
+      {item.type === 'contact' && (
+        <>
+          <h2>{words.write}</h2>
+          <Form {...lampion.form('contact', item.language)} className="form" />
+        </>
+      )}
       {item.type === 'newsPage' && <List type="news" language={item.language} />}
       {item.type === 'bikesPage' && <List type="bikes" language={item.language} />}
       {item.type === 'clubPage' && member && <List type="clubRides" language={item.language} from={member} />}

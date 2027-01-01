@@ -88,6 +88,10 @@ momentOf(start, 'Europe/Amsterdam') > new Date();   // is it still to come?
 - **A date with a time** is the time on the clock at the place itself. It stays the same when summer time starts. Set `timeZone` in `site`, so Lampion knows which moment it is.
 - **A phone number** isn't changed or checked against the rules of a country, because that needs a large list that changes often. A number without `+` and the country code only works inside that country.
 
+## Forms
+
+What visitors can send you, such as a contact form, is in `forms` of the same config. It uses some of these fields. See [Forms](forms.md).
+
 ## Reading content
 
 ```ts

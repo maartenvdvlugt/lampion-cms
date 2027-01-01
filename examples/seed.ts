@@ -33,6 +33,7 @@ export async function seed(): Promise<void> {
   }
   batch.set(doc(db, COLLECTIONS.settings, 'visitors'), { signup: 'approval' });
   batch.set(doc(db, COLLECTIONS.settings, 'project'), { plan: 'spark', uploads: false });
+  batch.set(doc(db, COLLECTIONS.settings, 'forms'), { open: true, keepDays: 90 });
   const by = { uid: 'noor', now: serverTimestamp() as unknown };
   const add = (type: string, id: string, changes: Changes, isPublished: boolean) => {
     const first = newDraft(config, type, by, changes);

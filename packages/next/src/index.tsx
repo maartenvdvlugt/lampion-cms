@@ -7,6 +7,7 @@ import {
   alternatesOf,
   audienceOfUpload,
   directionOf,
+  formIn,
   formatsOf,
   isObject,
   languageOfPath,
@@ -19,6 +20,7 @@ import {
   type Config,
   type ContentTypes,
   type Download,
+  type FormInLanguage,
   type Formats,
   type Image,
   type Item,
@@ -27,7 +29,7 @@ import {
 import { searchText } from '@lampion-cms/search';
 import type { Connection } from '@lampion-cms/visitors';
 import { accountTexts, type AccountTexts } from '@lampion-cms/visitors/texts';
-import { createWebsite, type FirebaseProject, type Website, type WebsiteOptions } from '@lampion-cms/website';
+import { createWebsite, type FirebaseProject, type MessageTarget, type Website, type WebsiteOptions } from '@lampion-cms/website';
 import type { Metadata, MetadataRoute } from 'next';
 import { revalidateTag } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
@@ -91,6 +93,8 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   searchLanguages(): { language: string }[];
   /** The item that an editor is working on. For the function that you give to `<Preview>`. */
   previewOf(given: Preview, path: string): Item<T> | null;
+  /** For `<Form>`: `<Form {...lampion.form('contact', item.language)} />`. */
+  form(name: string, language?: string): { form: FormInLanguage; target: MessageTarget };
   /** Dates, times and prices, the way people in this language write them. */
   formats(language: string): Formats;
   /** Tells search engines and AI assistants what is on the page. Invisible. */
@@ -166,6 +170,13 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
     Photo,
     RichText: richTextWith(Photo),
     formats: (language) => formatsOf(config, language),
+    form: (name, language) => ({
+      form: formIn(config, name, language),
+      target: {
+        projectId: rest.firebase.projectId,
+        ...(rest.local && { server: `http://${rest.local.host}:${rest.local.firestorePort}` }),
+      },
+    }),
 
     async find(params) {
       const found = await at(await pathOf(params));

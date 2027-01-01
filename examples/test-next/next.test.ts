@@ -250,6 +250,37 @@ test('a new post: preview before it is online, publish, change its address and t
   await visitor.context().close();
 });
 
+test('a visitor sends a message, and hears it when that doesn’t work', async () => {
+  // Before the page runs, and without JavaScript, nothing that someone types can end up in an address.
+  assert.match(await htmlOf('/contact'), /<button type="submit" disabled=""[^>]*>Send<\/button>/);
+
+  const page = await open(`${WEBSITE}/contact`);
+  const send = page.getByRole('button', { name: 'Send' });
+  await page.getByLabel('Your name').fill('  ');
+  await page.getByLabel('Your email address').fill('ann@example.com');
+  await page.getByLabel('What is it about?').selectOption('A repair');
+  await page.getByLabel('Your message').fill('My brake <b>squeaks</b>.');
+  const commits: string[] = [];
+  page.on('request', (request) => request.method() === 'POST' && commits.push(request.postData() ?? ''));
+  // Only spaces isn't a name.
+  await send.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('name')), 'name');
+  assert.deepEqual(commits, []);
+
+  await page.getByLabel('Your name').fill('Ann');
+  await page.context().setOffline(true);
+  await send.click();
+  await page.getByRole('alert').filter({ hasText: 'Your message wasn’t sent.' }).waitFor();
+  assert.equal(await page.getByLabel('Your message').inputValue(), 'My brake <b>squeaks</b>.');
+  await page.context().setOffline(false);
+  await send.click();
+  const sent = page.getByText('Thank you. We answer within two days.');
+  await sent.waitFor();
+  assert.ok(await sent.evaluate((element) => element === document.activeElement));
+  assert.equal(new URL(page.url()).search, '');
+  await page.context().close();
+});
+
 // ---------- Pages for members ----------
 
 /** Only in what members may see. */

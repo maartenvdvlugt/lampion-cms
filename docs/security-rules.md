@@ -14,6 +14,8 @@ Everything is closed, unless a rule opens it.
 | Read pages and photos for members | | Yes | Yes | Yes |
 | Read drafts, the history and the list of files | | | Yes | Yes |
 | Write, publish, take off, move to the bin | | | Yes | Yes |
+| Send a message, when forms are open | Yes | Yes | Yes | Yes |
+| Read and delete messages | | | Yes | Yes |
 | Delete pages, versions and files for good | | | | Yes |
 | Approve and block visitors | | | | Yes |
 | Invite, change and remove people | | | | Yes |
@@ -67,6 +69,14 @@ Visitors can delete their own record, unless they are blocked. But anyone can de
 
 Someone with a second email address can always sign up again. That is why an owner approves new visitors, unless they choose open sign-up.
 
+### Messages from a form
+
+The only place where strangers can write. They can add a message, and never read, change or delete one, not even their own. Sending is closed until an owner opens it, and the same switch closes it again.
+
+The rules limit how many there are, without a server. The id of a message has to be the current hour and a number below 30, and an id works once. So at most 30 an hour fit, for the whole website and whoever sends them. What was filled in is one text of at most 20,000 characters, so the rules can check its size.
+
+Reading messages is a right of its own, because they hold personal data. Owners and editors have it. [Forms](forms.md#spam-and-floods) says what this doesn't stop.
+
 ### Photos and files
 
 Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has to fit the name: a `.jpg` can't say that it is a PDF. SVG files can contain scripts, so they are refused. The admin makes photos smaller before it stores them, which also removes hidden information such as the place where a photo was taken. A GIF or PDF is stored as it is. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
@@ -90,6 +100,8 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **Scripts on your website.** They can use the login of the visitor who is there, and read what that visitor can read. So [the website refuses logins of the team](nextjs.md#your-own-login-on-the-website). The rules can't do that.
 - **Server functions.** They go around these rules, so every plugin has to check rights itself.
 - **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
+- **Spam.** A message that fits the limits is accepted, whatever it says. Someone can also fill the 30 places of an hour, and then real visitors have to wait. The rules can't tell people apart.
+- **The name of a form.** The rules don't know which forms there are in the config. A message with a made-up form is shown as plain text.
 - **High costs.** Public content can be read by anyone, as often as they like, and Firebase counts every read. A budget alert warns you, but doesn't stop it.
 
 ## How they are tested
@@ -98,6 +110,7 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 
 The test database isn't the real one. Before the first release, this has to be tested in a real Firebase project:
 
+- sending a message from a website, and that the 31st in an hour is refused
 - removing someone while they have the admin open. In the test database, a list that is already on their screen keeps updating, so the admin has to close itself
 - two owners who remove each other at the same moment
 - publishing a page while someone else moves it to the bin. Each step checks the other, but if both happen at the same moment, a page in the bin may still be on the website
