@@ -46,10 +46,17 @@ export interface FormTexts {
   /** When sending doesn't work. Give another way to reach you: "Call us at 020 555 0142." */
   failed: string;
 }
-export interface FormTranslation extends FormTexts {
+/** More words in a form. Optional, by the name of a field. */
+interface MoreTexts {
+  /** A heading above this field: it and the next ones belong together, such as "Your address". */
+  headings?: Readonly<Record<string, string>>;
+  /** Inside an empty field, such as "Anna de Vries". It goes away while typing, so never explain anything here. */
+  examples?: Readonly<Record<string, string>>;
+}
+export interface FormTranslation extends FormTexts, MoreTexts {
   fields: Readonly<Record<string, { label: string; hint?: string; options?: Readonly<Record<string, string>> }>>;
 }
-export interface Form extends FormTexts {
+export interface Form extends FormTexts, MoreTexts {
   /** What it is called in the admin, such as "Contact form". Visitors don't see this. */
   label: string;
   fields: FormFields;
@@ -67,6 +74,9 @@ export const MAX_PER_HOUR = 30;
 
 const KINDS = new Set<Field['kind']>(['text', 'longText', 'email', 'phone', 'number', 'yesNo', 'date', 'dateTime', 'choice']);
 const TEXTS = ['button', 'sent', 'failed'] as const;
+const MORE = ['headings', 'examples'] as const;
+/** Where a browser can show an example. */
+const WITH_EXAMPLE = new Set<Field['kind']>(['text', 'longText', 'email', 'phone', 'number']);
 
 /** The most characters someone can type. */
 function longest(field: FormField): number {
@@ -95,6 +105,14 @@ export function checkForms(config: Config, mistakes: string[]): void {
     const total = fields.reduce((sum, [, field]) => sum + longest(field), 0);
     if (total > MAX_TOTAL) mistakes.push(`${at} can get ${total} characters, and a message can have ${MAX_TOTAL}. Give its text fields a lower maxLength.`);
     for (const text of TEXTS) if (form[text].trim() === '') mistakes.push(`${at}.${text} is empty.`);
+    for (const more of MORE) {
+      for (const [field, text] of Object.entries(form[more] ?? {})) {
+        const kind = Object.hasOwn(form.fields, field) ? form.fields[field]!.kind : undefined;
+        if (kind === undefined) mistakes.push(`${at}.${more}.${field} isn't a field of this form.`);
+        else if (more === 'examples' && !WITH_EXAMPLE.has(kind)) mistakes.push(`${at}.examples.${field}: a ${kind} field can't show an example. Use hint.`);
+        if (text.trim() === '') mistakes.push(`${at}.${more}.${field} is empty.`);
+      }
+    }
 
     for (const language of Object.keys(form.translations ?? {})) {
       if (language === main || !languagesOf(config).includes(language)) mistakes.push(`${at}.translations has "${language}", but that isn't in site.otherLanguages.`);
@@ -112,6 +130,12 @@ export function checkForms(config: Config, mistakes: string[]): void {
 
 function checkTranslation(form: Form, words: FormTranslation, at: string, mistakes: string[]): void {
   for (const text of TEXTS) if (words[text].trim() === '') mistakes.push(`${at}.${text} is empty.`);
+  for (const more of MORE) {
+    for (const name of Object.keys(form[more] ?? {})) if (!words[more]?.[name]?.trim()) mistakes.push(`${at}.${more}.${name} is missing.`);
+    for (const name of Object.keys(words[more] ?? {})) {
+      if (!Object.hasOwn(form[more] ?? {}, name)) mistakes.push(`${at}.${more}.${name} isn't in the main language.`);
+    }
+  }
   for (const name of Object.keys(words.fields)) {
     if (!Object.hasOwn(form.fields, name)) mistakes.push(`${at}.fields.${name} isn't a field of this form.`);
   }
@@ -136,7 +160,7 @@ function wordsIn(config: Config, form: Form, language: string): Form | FormTrans
 }
 
 /** A form in one language. Plain data, so a server can hand it to the browser without the whole config. */
-export interface FormInLanguage extends FormTexts {
+export interface FormInLanguage extends FormTexts, MoreTexts {
   name: string;
   language: string;
   fields: FormFields;
@@ -157,8 +181,8 @@ export function formIn(config: Config, name: string, language: string = config.s
       ...(definition.kind === 'choice' && options && { options }),
     } as FormField];
   });
-  const { button, sent, failed } = words;
-  return { name, language: known, button, sent, failed, fields: Object.fromEntries(fields) };
+  const { button, sent, failed, headings, examples } = words;
+  return { name, language: known, button, sent, failed, ...(headings && { headings }), ...(examples && { examples }), fields: Object.fromEntries(fields) };
 }
 
 /** One field, in the words of HTML. The browser then checks it, and explains a mistake in the visitor's language. */
@@ -166,6 +190,8 @@ export interface FormInput {
   name: string;
   label: string;
   hint: string | null;
+  /** For `placeholder`. Always show the label too. */
+  example: string | null;
   required: boolean;
   type: 'text' | 'email' | 'tel' | 'number' | 'date' | 'datetime-local' | 'checkbox' | 'textarea' | 'select';
   /** Lets a browser fill it in, and tells people with some disabilities what it is for. */
@@ -206,6 +232,7 @@ export const inputsOf = (form: FormInLanguage): FormInput[] =>
     name,
     label: field.label,
     hint: field.hint ?? null,
+    example: textOf(form.examples, name),
     required: field.required ?? false,
     type: INPUTS[field.kind],
     autocomplete:
@@ -219,6 +246,23 @@ export const inputsOf = (form: FormInLanguage): FormInput[] =>
     max: field.kind === 'number' ? (field.max ?? null) : null,
     options: field.kind === 'choice' ? Object.entries(field.options).map(([value, label]) => ({ value, label })) : [],
   }));
+
+const textOf = (texts: Readonly<Record<string, string>> | undefined, name: string): string | null =>
+  texts && Object.hasOwn(texts, name) ? texts[name]! : null;
+
+/**
+ * The same fields, in groups. Each heading starts a new one: put its fields in a `<fieldset>` with
+ * the heading as `<legend>`. Fields before the first heading have `heading: null`.
+ */
+export function groupsOf(form: FormInLanguage): { heading: string | null; inputs: FormInput[] }[] {
+  const groups: { heading: string | null; inputs: FormInput[] }[] = [];
+  for (const input of inputsOf(form)) {
+    const heading = textOf(form.headings, input.name);
+    if (heading !== null || groups.length === 0) groups.push({ heading, inputs: [] });
+    groups.at(-1)!.inputs.push(input);
+  }
+  return groups;
+}
 
 /** A field that people don't see. Simple robots fill in everything, and then nothing is sent. */
 export const TRAP = 'leave-this-empty';

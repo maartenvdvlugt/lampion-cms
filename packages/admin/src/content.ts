@@ -28,7 +28,7 @@ export interface Part {
   field: Field;
 }
 export type Values = Readonly<Record<string, unknown>>;
-type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'slug' | 'audience' | 'translations'>>;
+type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'audience' | 'translations'>>;
 
 /** Where a piece of content is. For a fixed page, both are the name of its type. */
 export interface Place {
@@ -44,11 +44,12 @@ export const MAX_DESCRIPTION = 500;
 /** The labels and hints of these come from the language of the admin. See `labelOf`. */
 const titleOf = (label = ''): Part => ({ path: 'title', field: { kind: 'text', label, maxLength: 200 } });
 const SLUG: Part = { path: 'slug', field: { kind: 'text', label: '' } };
+const SEARCH_TITLE: Part = { path: 'searchTitle', field: { kind: 'text', label: '', maxLength: 200 } };
 const DESCRIPTION: Part = { path: 'description', field: { kind: 'longText', label: '', maxLength: MAX_DESCRIPTION } };
 /** Who may see it. Only on a website where visitors can log in. */
 export const AUDIENCE: Part = { path: 'audience', field: { kind: 'choice', label: '', options: { public: '', members: '' } } };
 /** What belongs to the address and to search engines, and not to the text on the page. */
-export const isForGoogle = ({ path }: Part): boolean => path === 'slug' || path === 'description';
+export const isForGoogle = ({ path }: Part): boolean => path === 'slug' || path === 'searchTitle' || path === 'description';
 
 const namesOf = (config: Config, amount: 'one' | 'many'): string[] =>
   Object.keys(config.types).filter((name) => config.types[name]?.amount === amount);
@@ -79,7 +80,7 @@ export function partsOf(config: Config, type: string): Part[] {
     ...Object.entries(fieldsOf(config, type)).map(([key, field]) => ({ path: `fields.${key}`, field })),
     ...(config.visitors ? [AUDIENCE] : []),
     ...(isItem && hasPath ? [SLUG] : []),
-    ...(hasPath ? [DESCRIPTION] : []),
+    ...(hasPath ? [SEARCH_TITLE, DESCRIPTION] : []),
   ];
 }
 
@@ -89,6 +90,7 @@ export function valuesOf(config: Config, type: string, stored: Editable | null):
   return {
     ...(config.types[type]?.amount === 'many' && { title: stored?.title ?? '', slug: stored?.slug ?? '' }),
     ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [`fields.${key}`, value])),
+    searchTitle: stored?.searchTitle ?? '',
     description: stored?.description ?? '',
     ...(config.visitors && { audience: stored?.audience ?? config.types[type]?.audience ?? 'public' }),
     ...(config.types[type] && translatedValues(config, config.types[type], stored ?? {})),
@@ -114,6 +116,7 @@ export function withEdits(stored: Editable | null, edits: Values): Editable {
   return {
     fields,
     description: String(edits.description ?? stored?.description ?? ''),
+    ...('searchTitle' in edits && { searchTitle: String(edits.searchTitle) }),
     ...('title' in edits && { title: String(edits.title) }),
     ...('audience' in edits && { audience: String(edits.audience) }),
     ...('slug' in edits && { slug: String(edits.slug) || null }),
@@ -163,9 +166,9 @@ export const hasOpenFiles = ({ audience, fields, translations }: Pick<Content, '
 
 /** The developer names the fields in the config. Lampion itself names the rest. */
 export const labelOf = (t: Texts, { path, field }: Part): string =>
-  field.label || (path === 'title' || path === 'slug' || path === 'description' || path === 'audience' ? t.edit[path] : '');
+  field.label || (path === 'title' || path === 'slug' || path === 'searchTitle' || path === 'description' || path === 'audience' ? t.edit[path] : '');
 export const hintOf = (t: Texts, { path, field }: Part): string | undefined =>
-  path === 'description' ? t.edit.descriptionHint : path === 'slug' ? t.edit.slugHint : path === 'audience' ? t.edit.audienceHint : field.hint;
+  path === 'searchTitle' ? t.edit.searchTitleHint : path === 'description' ? t.edit.descriptionHint : path === 'slug' ? t.edit.slugHint : path === 'audience' ? t.edit.audienceHint : field.hint;
 
 /** "Price list, row 2: Price is empty." */
 export function explain(t: Texts, parts: Part[], problem: PageProblem): string {

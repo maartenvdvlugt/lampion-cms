@@ -197,7 +197,7 @@ Don't publish, don't delete anything, and don't open People or Settings.
 
 Look at each page with **Preview**, and publish it yourself. Then check two things that are easy to forget:
 
-- **The order of a list.** With [an order by hand](content-model.md), the website knows the order only after you choose **Publish order**. Is that button not there? Move one item, publish, move it back, and publish again.
+- **The order of a list.** With [an order by hand](content-model.md), the website sorts by title until you move the items and choose **Publish order**.
 - **Forms.** They are closed until you [open them](forms.md) in **Settings**.
 
 > [!WARNING]

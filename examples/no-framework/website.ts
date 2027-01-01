@@ -106,7 +106,7 @@ const page = [...fixed.values()].find((item) => item && isHere(item.path)) ?? (t
 if (page === null) {
   add(main, 'h1', words.missing);
 } else {
-  document.title = page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`;
+  document.title = page.searchTitle || (page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`);
   add(document.head, 'meta', '', { name: 'description', content: page.description });
   // The same page in other languages, for visitors and for search engines.
   menuOfLanguages!.ariaLabel = words.languages;

@@ -120,7 +120,9 @@ test('lists: every item, in order, and the newest few in one language', async ()
 
 test('an order by hand', async () => {
   await publish(...['a', 'b', 'c'].map((id) => ({ type: 'products', id, title: id, slug: id })));
-  assert.deepEqual(titles(await website.many('products')), ['a', 'b', 'c']);
+  // Without an order, the same as the admin shows: by title. The database would give them by id.
+  await publish({ type: 'products', id: 'z', title: '0', slug: 'z' });
+  assert.deepEqual(titles(await website.many('products')), ['0', 'a', 'b', 'c']);
   await withoutRules(async (db) => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'orders', 'products'), { section: sectionOf('products', config.types.products), ids: ['c', 'a'] });

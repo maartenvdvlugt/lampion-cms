@@ -219,7 +219,7 @@ function LinkInput({ id, labelledBy, value, onChange }: Of<'link', Link | null>)
   );
 }
 
-function FileInput({ id, value, onChange }: Of<'file', Download | null>) {
+function FileInput({ id, labelledBy, value, onChange }: Of<'file', Download | null>) {
   const { t } = useSetup();
   const [choosing, setChoosing] = useState(false);
   return (
@@ -231,10 +231,14 @@ function FileInput({ id, value, onChange }: Of<'file', Download | null>) {
         </>
       )}
       <div className="acts">
-        <Action id={id} icon={Paperclip} onPress={() => setChoosing(true)}>
+        <Action id={id} aboutId={labelledBy} icon={Paperclip} onPress={() => setChoosing(true)}>
           {value ? t.media.another : t.media.chooseFile}
         </Action>
-        {value && <Action kind="text" icon={Trash2} onPress={() => onChange(null)}>{t.media.removeFile}</Action>}
+        {value && (
+          <Action aboutId={labelledBy} kind="text" icon={Trash2} onPress={() => onChange(null)}>
+            {t.media.removeFile}
+          </Action>
+        )}
       </div>
       <ChooseFile isOpen={choosing} onClose={() => setChoosing(false)} onChoose={(file) => onChange(value ? { ...file, label: value.label } : file)} />
     </>
@@ -275,15 +279,15 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       onChange={onChange}
       // The security rules refuse anything longer.
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
-      {...(id === 'part-title-in' && { maxLength: 200 })}
+      {...((id === 'part-title-in' || id === 'part-searchTitle-in') && { maxLength: 200 })}
     >
       {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" dir="auto" enterKeyHint="done" />}
     </TextField>
   );
 }
 
-type PhotoInputProps = Pick<Of<'image', Image | null>, 'id' | 'describedBy' | 'invalid' | 'value' | 'onChange'>;
-export function PhotoInput({ id, describedBy, invalid, value, onChange }: PhotoInputProps) {
+type PhotoInputProps = Pick<Of<'image', Image | null>, 'id' | 'labelledBy' | 'describedBy' | 'invalid' | 'value' | 'onChange'>;
+export function PhotoInput({ id, labelledBy, describedBy, invalid, value, onChange }: PhotoInputProps) {
   const { t } = useSetup();
   const [choosing, setChoosing] = useState(false);
   return (
@@ -304,11 +308,11 @@ export function PhotoInput({ id, describedBy, invalid, value, onChange }: PhotoI
         </div>
       )}
       <div className="acts">
-        <Action {...(!value && { id })} icon={Photo} onPress={() => setChoosing(true)}>
+        <Action {...(!value && { id })} aboutId={labelledBy} icon={Photo} onPress={() => setChoosing(true)}>
           {value ? t.media.another : t.media.choosePhoto}
         </Action>
         {value && (
-          <Action kind="text" icon={Trash2} onPress={() => onChange(null)}>
+          <Action aboutId={labelledBy} kind="text" icon={Trash2} onPress={() => onChange(null)}>
             {t.media.removePhoto}
           </Action>
         )}
@@ -418,9 +422,9 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
       )}
       {!isTable &&
         value.map((row, i) => (
-          <div className="block" key={row.id} data-row={row.id}>
+          <div className="block" key={row.id} data-row={row.id} role="group" aria-labelledby={`${id}-${row.id}-row`}>
             <div className="lab">
-              <h3>{nameOfRow(row) || t.field.row(i + 1)}</h3>
+              <h3 id={`${id}-${row.id}-row`}>{nameOfRow(row) || t.field.row(i + 1)}</h3>
               <span className="tools">
                 <Button className="i" aria-label={t.field.remove(nameOfRow(row) || t.field.row(i + 1))} onPress={() => remove(row)}>
                   <Trash2 className="ic" aria-hidden />

@@ -45,7 +45,7 @@ blog: { label: 'Blog', amount: 'many', path: '/blog/:slug', order: { field: 'dat
 | `{ field: 'date', first: 'highest' }` | By a date, number or text field. This puts the newest first |
 | `'by hand'` | The editor decides |
 
-An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as the editor chooses **Publish order**. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
+An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as the editor chooses **Publish order**. New items come last, by title. Without an order yet, all of them are by title. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
 
 ## Fields
 
@@ -168,7 +168,9 @@ Every item has the same small wrapper around your fields:
 | `schema` | The version of this wrapper |
 | `type`, `section`, `audience` | From your config. The security rules use the first and the last |
 | `slug` | The last part of the address, or `null` |
-| `title`, `description` | For lists, search engines and social media |
+| `title` | For lists, and what search engines and social media show |
+| `searchTitle` | Another title for search engines and social media, or an empty text |
+| `description` | For search engines and social media |
 | `fields` | Your fields |
 | `sort` | What a list is sorted by, copied from the field in `order`. Every website can then use the same database indexes |
 | `translations` | What is different in [other languages](languages.md#how-it-is-stored). `{}` with one language |

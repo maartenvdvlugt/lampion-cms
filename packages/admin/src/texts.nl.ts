@@ -414,6 +414,8 @@ export const nl: Texts = {
     audienceHint: 'Leden loggen eerst in op je website. Wat voor leden is, blijft uit Google.',
     audiences: { public: 'Iedereen', members: 'Alleen leden' },
     openFiles: 'Foto’s en bestanden die je toevoegde toen dit voor iedereen was, kan iemand met het adres nog steeds openen. Upload ze opnieuw om ze te beschermen.',
+    searchTitle: 'Titel in Google',
+    searchTitleHint: 'Google toont ongeveer 60 tekens. Laat het leeg om de naam van de pagina te gebruiken.',
     description: 'Omschrijving in Google',
     descriptionHint: 'Een of twee zinnen over wat mensen hier vinden.',
     changed: 'Gewijzigd',

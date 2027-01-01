@@ -117,12 +117,11 @@ function Form({ page, at, onDone }: EditProps) {
 /** About what Google shows. Google can choose other words. */
 function InGoogle({ page, name, state }: { page: Page; name: string; state: PageState }) {
   const { config } = useSetup();
+  const path = pathOf(config, page.type, state.values.slug) ?? '/';
   return (
     <div className="goog" aria-hidden="true">
-      {decodeURI(new URL(pathOf(config, page.type, state.values.slug) ?? '/', config.site.url).href)}
-      <b>
-        {name} | {config.site.name}
-      </b>
+      {decodeURI(new URL(path, config.site.url).href)}
+      <b>{String(state.values.searchTitle) || (path === '/' ? config.site.name : `${name} | ${config.site.name}`)}</b>
       {String(state.values.description)}
     </div>
   );

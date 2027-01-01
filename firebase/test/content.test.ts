@@ -254,6 +254,8 @@ test('a draft needs a complete and honest wrapper', async () => {
     { translations: { 'de,x': {} } },
     { translations: Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`de-x${i + 10}`, {}])) },
     { title: 'x'.repeat(201) },
+    { searchTitle: 'x'.repeat(201) },
+    { searchTitle: null },
     { description: 'x'.repeat(501) },
     { fields: 'x' },
     { sort: true },

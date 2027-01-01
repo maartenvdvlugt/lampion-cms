@@ -431,6 +431,8 @@ const en = {
     audienceHint: 'Members log in on your website first. What is for members stays out of Google.',
     audiences: { public: 'Everyone', members: 'Only members' },
     openFiles: 'Photos and files that you added when this was for everyone can still be opened by who knows their address. Upload them again to protect them.',
+    searchTitle: 'Title in Google',
+    searchTitleHint: 'Google shows about 60 characters. Leave it empty to use the name of the page.',
     description: 'Description in Google',
     descriptionHint: 'One or two sentences that tell people what they’ll find here.',
     changed: 'Changed',

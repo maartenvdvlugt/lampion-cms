@@ -43,6 +43,8 @@ export interface Content {
   /** The last part of the address, or null when the item has no address of its own. */
   slug: string | null;
   title: string;
+  /** The title for search engines and social media. Empty to make it from `title`. */
+  searchTitle: string;
   /** One or two sentences for search engines and social media. */
   description: string;
   fields: Record<string, unknown>;
@@ -124,7 +126,7 @@ export function slugFrom(title: string, language = ''): string {
 
 /** What an editor can change about an item. */
 export type Changes = Partial<
-  Pick<Content, 'title' | 'slug' | 'audience' | 'description' | 'fields' | 'translations'>
+  Pick<Content, 'title' | 'slug' | 'audience' | 'searchTitle' | 'description' | 'fields' | 'translations'>
 >;
 interface By<Time> {
   uid: string;
@@ -166,6 +168,7 @@ export function newDraft<Time>(
     audience: content.audience ?? type.audience ?? 'public',
     slug: hasSlug ? (content.slug ?? (slugFrom(title, config.site.language) || null)) : null,
     title,
+    searchTitle: content.searchTitle ?? '',
     description: content.description ?? '',
     fields,
     ...derived(type, title, fields),
@@ -192,6 +195,8 @@ export function changedDraft<Time>(
     ...next,
     // From the config, so a stored draft with another one is right again after saving.
     section: sectionOf(draft.type, type),
+    // Not in a draft from before this existed.
+    searchTitle: next.searchTitle ?? '',
     ...derived(type, next.title, next.fields),
     revision: draft.revision + 1,
     updatedAt: by.now,
@@ -206,13 +211,13 @@ export function changedDraft<Time>(
 export const restoredDraft = <Time>(
   config: Config,
   draft: Draft<Time>,
-  { title, slug, audience, description, fields, translations }: Version<Time>,
+  { title, slug, audience, searchTitle, description, fields, translations }: Version<Time>,
   by: By<Time>,
 ): Draft<Time> =>
   changedDraft(
     config,
     draft,
-    { title, slug, audience, description, fields, translations: { ...draft.translations, ...translations } },
+    { title, slug, audience, searchTitle, description, fields, translations: { ...draft.translations, ...translations } },
     by,
   );
 
@@ -255,6 +260,7 @@ export function publication<Time>(
     audience: from.audience,
     slug: from.slug,
     title: from.title,
+    searchTitle: from.searchTitle ?? '',
     description: from.description,
     fields: from.fields,
     translations,
@@ -314,6 +320,8 @@ export type Item<T extends ContentTypes = ContentTypes> = {
      */
     untranslated: string[];
     title: string;
+    /** For search engines and social media. Empty when nobody filled it in: then use `title`. */
+    searchTitle: string;
     description: string;
     fields: ValuesOf<T[Name]['fields']>;
   };
@@ -378,6 +386,7 @@ export function parseItem<const T extends ContentTypes>(
     }),
     untranslated: content.untranslated,
     title,
+    searchTitle: typeof content.searchTitle === 'string' ? content.searchTitle.trim() : '',
     description: typeof content.description === 'string' ? content.description : '',
     fields,
   };

@@ -1,6 +1,6 @@
 /** Small pieces that every screen uses. */
 import { Info, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Heading, Modal, ModalOverlay, Popover, type ButtonProps } from 'react-aria-components';
 import { isFixed } from './content.ts';
 import type { Page } from './editing.ts';
@@ -15,16 +15,21 @@ interface ActionProps extends Omit<ButtonProps, 'children' | 'className'> {
   icon?: LucideIcon;
   /** More words for a screen reader, when the button alone isn't clear: "Undo changes to Heading". */
   about?: string;
+  /** The same, when the words are already on the screen: the id of the label of a field. */
+  aboutId?: string;
   className?: string;
   children: string;
 }
-export const Action = ({ kind = 'plain', icon: Icon, about, className, children, ...rest }: ActionProps) => (
-  <Button {...rest} className={look(kind, className)}>
-    {Icon && <Icon className="ic" aria-hidden />}
-    {children}
-    {about && <span className="hide"> {about}</span>}
-  </Button>
-);
+export function Action({ kind = 'plain', icon: Icon, about, aboutId, className, children, ...rest }: ActionProps) {
+  const id = useId();
+  return (
+    <Button {...rest} {...(aboutId && { 'aria-labelledby': `${id} ${aboutId}` })} className={look(kind, className)}>
+      {Icon && <Icon className="ic" aria-hidden />}
+      {aboutId ? <span id={id}>{children}</span> : children}
+      {about && <span className="hide"> {about}</span>}
+    </Button>
+  );
+}
 
 interface GoProps {
   href: string;

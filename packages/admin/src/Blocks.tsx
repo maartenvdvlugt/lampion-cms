@@ -123,6 +123,7 @@ export function Blocks({ id, labelledBy, describedBy, invalid, value, onChange }
               <>
                 <PhotoInput
                   id={`${id}-${block.id}`}
+                  labelledBy={labelledBy}
                   describedBy={describedBy}
                   invalid={false}
                   value={block.image}

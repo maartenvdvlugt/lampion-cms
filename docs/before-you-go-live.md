@@ -37,6 +37,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 ## Visitors can find and use it
 
 - [ ] `url` in `lampion.config.ts` is the address that visitors will use, and not a temporary one. Search engines get this address.
+- [ ] The home page has a **Title in Google** in the admin that says what the business does, and where.
 - [ ] `/sitemap.xml` on the website has every page, with that address.
 - [ ] You can reach and use everything with Tab and Enter, without a mouse.
 - [ ] On a phone, everything fits and is easy to read.

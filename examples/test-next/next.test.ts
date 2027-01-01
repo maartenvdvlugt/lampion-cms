@@ -84,7 +84,9 @@ async function publish(page: Page): Promise<void> {
 test('the text is in the HTML, with what search engines need', async () => {
   const home = await htmlOf('/');
   assert.match(home, /<html lang="en" dir="ltr">/);
-  assert.match(home, /<title>Kade Cycles<\/title>/);
+  // What an editor filled in as "Title in Google".
+  assert.match(home, /<title>Kade Cycles: bike repairs in Oudewaard<\/title>/);
+  assert.match(home, /<meta property="og:title" content="Kade Cycles: bike repairs in Oudewaard"/);
   assert.match(home, /Bring it in by ten, ride it home by five/);
   assert.match(home, /"@type":"WebSite"/);
 

@@ -59,8 +59,8 @@ export function OldVersion({ page, id }: { page: Page; id: string }) {
       </main>
     );
   }
-  const { type, section, audience, slug, title, description, fields, translations } = version;
-  const give = () => ({ id: page.id, data: { type, section, audience, slug, title, description, fields, translations } });
+  const { type, section, audience, slug, title, searchTitle, description, fields, translations } = version;
+  const give = () => ({ id: page.id, data: { type, section, audience, slug, title, searchTitle, description, fields, translations } });
   return (
     <Website page={page} path={pathOf(config, page.type, version.slug)} title={t.preview.old(momentOf(t, version.publishedAt))} says={t.preview.notVisible} give={give}>
       {back}

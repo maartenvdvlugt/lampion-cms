@@ -345,6 +345,7 @@ service cloud.firestore {
         && isAudience(data.audience)
         && (data.slug == null || isSlug(data.slug))
         && isText(data.title, 200)
+        && isText(data.searchTitle, 200)
         && isText(data.description, 500)
         && data.fields is map
         && (data.sort == null || isText(data.sort, 200) || data.sort is number)
@@ -354,13 +355,13 @@ service cloud.firestore {
         && data.translations.keys().join(',').matches('^(' + language() + '(,' + language() + ')*)?$');
     }
     function contentKeys() {
-      return ['schema', 'type', 'section', 'audience', 'slug', 'title', 'description', 'fields', 'sort',
-        'files', 'revision', 'translations'];
+      return ['schema', 'type', 'section', 'audience', 'slug', 'title', 'searchTitle', 'description',
+        'fields', 'sort', 'files', 'revision', 'translations'];
     }
     // Everything except `translations`, because each language can be published on its own.
     function sameContent(a, b) {
-      return [a.schema, a.type, a.section, a.audience, a.slug, a.title, a.description, a.fields, a.sort, a.files, a.revision]
-          == [b.schema, b.type, b.section, b.audience, b.slug, b.title, b.description, b.fields, b.sort, b.files, b.revision];
+      return [a.schema, a.type, a.section, a.audience, a.slug, a.title, a.searchTitle, a.description, a.fields, a.sort, a.files, a.revision]
+          == [b.schema, b.type, b.section, b.audience, b.slug, b.title, b.searchTitle, b.description, b.fields, b.sort, b.files, b.revision];
     }
 
     // What editors are working on. Only the team can read this.

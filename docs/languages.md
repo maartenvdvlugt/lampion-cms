@@ -66,6 +66,7 @@ With more than one language, each page shows its languages at the top. A number 
 
 - **Not translated**: visitors see the original, or no page at all when it is the title.
 - **Original changed**: someone changed the original after it was translated. Change the translation, or say that it is still right.
+- **Use the same as in English**: for a name or an address that is the same everywhere. It doesn't count any more. Is a field never translated? Then set `localized: false`, and nobody sees it here.
 - **Leave this page out**: for a page that isn't meant for that language or country.
 
 Before publishing, the editor chooses which languages go on the website. The others keep what they have now.
