@@ -6,7 +6,7 @@ import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { whyClosed } from '../src/closed.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
-import { readRoute, to } from '../src/route.ts';
+import { inviteLink, readInviteLink, readRoute, to } from '../src/route.ts';
 
 const problemsOf = (page: string, fields: Record<string, unknown>) => {
   const draft = newDraft(bikeShop, page, { uid: 'a', now: 0 }, { fields });
@@ -95,7 +95,7 @@ test('texts: every language is complete, and nothing was left in English', () =>
     : Object.entries(value as object).flatMap(([key, part]) => flat(part, `${at}.${key}`));
   const english = Object.fromEntries(flat(TEXTS.en));
   // Words that are the same in both languages.
-  const same = ['.direction', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link'];
+  const same = ['.direction', '.people.team', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link'];
   const dutch = flat(TEXTS.nl);
   assert.deepEqual(dutch.map(([at]) => at).sort(), Object.keys(english).sort());
   assert.deepEqual(dutch.filter(([at, text]) => text === english[at]).map(([at]) => at), same);
@@ -167,4 +167,15 @@ test('the admin stays closed inside another website, and on the address of the w
   assert.equal(whyClosed(view(1), website), null);
   assert.equal(whyClosed(view(2), website), 'framed');
   assert.equal(whyClosed(view(1, 'https://example.com'), website), 'sameAddress');
+});
+
+test('the link of an invitation survives strange addresses, and people open nothing extra with it', () => {
+  const invite = { code: 'a'.repeat(32), email: 'a+b/c#d@x.nl' };
+  const link = inviteLink('https://admin.example.com/#/people', invite);
+  assert.ok(link.startsWith('https://admin.example.com/#/join/'));
+  assert.deepEqual(readInviteLink(new URL(link).hash), invite);
+  assert.equal(readInviteLink(`#/join/${invite.code}/%zz`)?.email, '');
+  for (const hash of ['', '#/', '#/join/short', '#/join/../../x', '#/pages/home']) assert.equal(readInviteLink(hash), null);
+  assert.equal(readRoute('#/people', [], []).screen, 'pages');
+  assert.equal(readRoute('#/people', [], [], true).screen, 'people');
 });

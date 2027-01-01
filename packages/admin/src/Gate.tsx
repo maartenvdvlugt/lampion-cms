@@ -4,7 +4,9 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { Admin } from './Admin.tsx';
+import { Accept, NewLogin } from './Join.tsx';
 import { Login } from './Login.tsx';
+import { readInviteLink, useHash } from './route.ts';
 import { ChooseLanguage } from './language.tsx';
 import { useSetup } from './setup.ts';
 import { isLanguage } from './texts.ts';
@@ -15,6 +17,8 @@ export function Gate() {
   // `undefined` means: not known yet.
   const [user, setUser] = useState<User | null>();
   const [onTeam, setOnTeam] = useState<boolean>();
+  const [role, setRole] = useState('');
+  const invite = readInviteLink(useHash());
 
   useEffect(() => onAuthStateChanged(auth, setUser), [auth]);
 
@@ -27,6 +31,7 @@ export function Gate() {
       { includeMetadataChanges: true },
       (member) => {
         if (member.exists() || !member.metadata.fromCache) setOnTeam(member.exists());
+        setRole(String(member.data()?.role ?? ''));
         // What they chose on another computer or phone.
         const language: unknown = member.data()?.language;
         if (isLanguage(language)) setLanguage(language);
@@ -36,9 +41,10 @@ export function Gate() {
   }, [db, user, setLanguage]);
 
   if (user === undefined || (user && onTeam === undefined)) return <Loading />;
-  if (user === null) return <Login />;
+  if (user === null) return invite ? <NewLogin key={invite.code} invite={invite} /> : <Login />;
+  if (!onTeam && invite) return <Accept key={`${user.uid}-${invite.code}`} invite={invite} user={user} />;
   if (!onTeam) return <NoAccess email={user.email ?? ''} />;
-  return <Admin key={user.uid} uid={user.uid} />;
+  return <Admin key={user.uid} uid={user.uid} role={role} />;
 }
 
 function NoAccess({ email }: { email: string }) {

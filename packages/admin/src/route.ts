@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
-  | { screen: 'pages' | 'menu' }
+  | { screen: 'pages' | 'menu' | 'people' }
   | { screen: 'list'; list: string }
   /** `at` is the part to go to, such as "fields.hours". */
   | { screen: 'edit'; place: Place; at?: string }
@@ -16,6 +16,7 @@ const at = (place: Place) => (isFixed(place) ? `#/pages/${place.id}` : `#/lists/
 export const to = {
   pages: '#/',
   menu: '#/menu',
+  people: '#/people',
   list: (type: string) => `#/lists/${type}`,
   /** Where you find this page or item. */
   overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
@@ -30,9 +31,10 @@ export const to = {
 /** The same ids as in firestore.rules. */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-export function readRoute(hash: string, pages: string[], lists: string[]): Route {
+export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false): Route {
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
   if (first === 'menu') return { screen: 'menu' };
+  if (first === 'people' && isOwner) return { screen: first };
   if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
     return inside({ id: rest[0], type: rest[0] }, rest.slice(1));
   }
@@ -49,6 +51,25 @@ function inside(place: Place, [next, value]: string[]): Route {
   if (next === 'in' && value) return { screen: 'translate', place, language: value };
   if (next === 'version' && value) return { screen: 'version', place, version: value };
   return next === 'at' && value ? { screen: 'edit', place, at: value } : { screen: 'edit', place };
+}
+
+export interface InviteCode {
+  code: string;
+  /** Filled in for them. The security rules check that it is really theirs. */
+  email: string;
+}
+/** The link that an owner sends. What is after the # never reaches the server of the admin. */
+export const inviteLink = (admin: string, { code, email }: InviteCode): string =>
+  `${admin.replace(/#.*$/, '')}#/join/${code}/${encodeURIComponent(email)}`;
+
+export function readInviteLink(hash: string): InviteCode | null {
+  const [, code, email = ''] = /^#\/join\/([A-Za-z0-9_-]{20,64})(?:\/([^/]*))?$/.exec(hash) ?? [];
+  if (code === undefined) return null;
+  try {
+    return { code, email: decodeURIComponent(email) };
+  } catch {
+    return { code, email: '' };
+  }
 }
 
 const subscribe = (listener: () => void) => {

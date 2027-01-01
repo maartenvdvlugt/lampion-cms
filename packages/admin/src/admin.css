@@ -261,6 +261,26 @@ select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); 
 .binned li + li { border-top: 1px solid var(--hair); }
 .top nav a.list { margin-top: 2px; }
 
+/* ---------- People and settings ---------- */
+.who li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 190px; align-items: center; gap: 4px 16px; min-height: 58px; padding: 8px 14px; }
+.who li + li { border-top: 1px solid var(--hair); }
+.who h2, .who h3 { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.who p { font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
+.who .tools { justify-content: space-between; }
+.who .in { margin-top: 4px; }
+.sub { margin: 28px 0 8px; }
+.told { margin-bottom: 12px; font-weight: 600; outline: 0; }
+.told:empty { margin: 0; }
+.fix h2 .good { color: var(--good); }
+.form { display: grid; gap: 14px; max-width: 560px; }
+.form label, .form .react-aria-Label { display: block; margin-bottom: 4px; font-weight: 600; }
+.form .err:empty { display: none; }
+.pick, .form label.pick { display: flex; align-items: flex-start; gap: 10px; min-height: var(--tap); margin: 0; padding: 6px 0; font-weight: 400; cursor: pointer; }
+.pick b, .pick .soft { display: block; }
+.round { width: 20px; height: 20px; flex: none; margin-top: 1px; border: 1.5px solid var(--line); border-radius: 50%; }
+.pick[data-selected] .round { border: 6px solid var(--slate2); }
+.pick[data-focus-visible] .round { outline: 2px solid var(--slate2); outline-offset: 2px; }
+
 /* ---------- Check ---------- */
 .chg { padding: 12px 14px; }
 .chg + .chg { border-top: 1px solid var(--hair); }
@@ -350,6 +370,9 @@ mark { padding: 0 2px; border-radius: 2px; background: var(--glow2); color: inhe
   .times { justify-content: flex-end; }
   .times > .soft { margin-inline-end: auto; }
   .line > * { flex-basis: 84px; }
+  .who li { grid-template-columns: minmax(0, 1fr) auto; }
+  .who li > :last-child { grid-column: 1 / -1; }
+  .menu.manage { margin-top: 20px; }
   .ver .btn { flex: 1 1 auto; white-space: nowrap; }
   .preview header { padding: 8px 12px; }
   .preview header > div { flex-basis: calc(100% - 40px); }
