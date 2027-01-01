@@ -75,7 +75,7 @@ These are filled in for every page:
 - `sitemap.xml` and `robots.txt`
 - structured data, such as opening hours, prices and events. Put `<StructuredData item={item} />` on the page
 
-The title of a fixed page is its name in the admin, such as "News page". Give visitors a better one with `titleOf` in `lampion.ts`, as in the example.
+The title of a fixed page is its name in the admin, such as "News page". Give visitors a better one with `titleOf` in `lampion.ts`, as in the example. The home page always has the name of the website as its title. For another one, change `title` in what `lampion.metadata(item)` gives, in `generateMetadata`.
 
 ## Search for visitors
 
