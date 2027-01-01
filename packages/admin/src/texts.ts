@@ -5,7 +5,7 @@
  * is missing. A text with something filled in is a function, so a translation can change the
  * order of the words. What the developer writes in lampion.config.ts isn't in here.
  */
-import { DAYS, type Day, type ProblemCode } from '@lampion-cms/core';
+import { DAYS, type Day, type PluginProblem, type ProblemCode } from '@lampion-cms/core';
 import { plural } from './plurals.ts';
 import { nl } from './texts.nl.ts';
 
@@ -200,6 +200,22 @@ const en = {
     noBucket: 'The admin doesn’t know where to store files. Ask the person who made your website to add “storageBucket”.',
   },
 
+  /** Extras with a server function. The developer installs them. `service` is a name such as "Netlify". */
+  plugins: {
+    rebuild: 'Website update',
+    rebuildWhat: (service: string) => `About a minute after you publish, ${service} makes your website again. That can take a few minutes.`,
+    rebuildNow: 'Update the website now',
+    rebuilt: (when: string) => `Works. Last time: ${when}.`,
+    waiting: 'Waiting for an answer…',
+    notTested: 'Not tried yet. Use the button below.',
+    silent: 'No answer. Ask the person who made your website to install the plug-ins.',
+    problem: {
+      'no-key': (service: string) => `The key for ${service} is missing or wrong. Ask the person who made your website.`,
+      refused: (service: string) => `${service} refused it. Ask the person who made your website to check the key.`,
+      unavailable: (service: string) => `${service} didn’t answer. Try again later.`,
+    } as Record<PluginProblem, (service: string) => string>,
+  },
+
   people: {
     title: 'People',
     team: 'Team',
@@ -304,6 +320,8 @@ const en = {
   published: {
     done: (page: string) => `${page} is published`,
     see: 'See it',
+    /** When another service has to make the website again. */
+    soon: 'Visitors see it in a few minutes.',
     putBack: 'Put the old version back',
     isBack: (page: string) => `The old version of ${page} is back`,
     notBack: (page: string) => `The old version of ${page} isn’t back. Someone may have changed the page. Look in its history.`,

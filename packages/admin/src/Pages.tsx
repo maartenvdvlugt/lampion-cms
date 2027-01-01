@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pathOf } from './content.ts';
 import type { Page } from './editing.ts';
 import { to } from './route.ts';
-import { useSetup } from './setup.ts';
+import { useMe, useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
 import { ToTranslate } from './Translate.tsx';
 import { Action, Go, Title, useName, usePage } from './ui.tsx';
@@ -79,6 +79,7 @@ export function Status({ live, toPublish, children }: { live: unknown; toPublish
 /** What just went on the website. At the top of the list that it is in. */
 export function Published({ page, version }: { page: Page; version: string }) {
   const { config, website, t } = useSetup();
+  const isBuiltAgain = useMe().blaze && config.plugins?.rebuild !== undefined;
   const label = useName(page);
   const state = usePage(page);
   const path = pathOf(config, page.type, state.live?.slug);
@@ -108,6 +109,7 @@ export function Published({ page, version }: { page: Page; version: string }) {
             ? t.published.isBack(label)
             : t.published.done(label)}
       </h2>
+      {isBuiltAgain && undo !== 'failed' && <p>{t.published.soon}</p>}
       {path !== null && undo !== 'failed' && (
         <Go href={new URL(path, website).href} icon={ExternalLink} outside>
           {t.published.see}

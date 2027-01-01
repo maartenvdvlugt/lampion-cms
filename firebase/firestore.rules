@@ -173,6 +173,23 @@ service cloud.firestore {
         && request.resource.data.keepDays in [30, 90, 365, null];
     }
 
+    // ---------- Plug-ins: server functions, which go around these rules ----------
+
+    // An owner asks to build the website again. A function in packages/plugins waits for it.
+    match /settings/rebuild {
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['askedAt'])
+        && request.resource.data.askedAt == request.time;
+    }
+    // Whether a plug-in works. Only the plug-in itself writes it.
+    match /plugins/{plugin} {
+      allow get: if can('settings.manage');
+    }
+    // How often a plug-in did something, so it can stop in time. Nobody needs to see it.
+    match /usage/{plugin} {
+      allow read, write: if false;
+    }
+
     // ---------- Messages: what visitors send with a form ----------
 
     // The only place where strangers can write. Keep the numbers equal to packages/core/src/forms.ts.

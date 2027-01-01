@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
 import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
+import { Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
 import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
 
@@ -139,6 +140,7 @@ export function Settings({ project, forms }: { project: Project | undefined; for
               </More>
             </section>
           )}
+          {project.plan === 'blaze' && <Rebuild />}
           {project.plan === 'spark' && (
             <section>
               <More icon={<CreditCard className="ic" aria-hidden />} title={t.toBlaze}>
