@@ -4,27 +4,28 @@ import { LogIn, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
 import { useSetup } from './setup.ts';
+import type { Texts } from './texts.ts';
 import { Action, Brand, useTitle } from './ui.tsx';
 
 /** Never says whether an email address has a login, because strangers can ask too. */
-function explain(error: unknown): string {
+function explain({ problem }: Texts['logIn'], error: unknown): string {
   const code = error instanceof FirebaseError ? error.code : '';
-  if (code === 'auth/network-request-failed') return 'No connection. Check your internet and try again.';
-  if (code === 'auth/too-many-requests') return 'Too many tries. Wait a few minutes, or choose a new password.';
-  if (code === 'auth/user-disabled') return 'This login is switched off. Ask the owner of the website.';
-  if (/invalid|wrong|not-found|missing/.test(code)) return 'This email address and password don’t belong together.';
-  return 'Logging in didn’t work. Try again in a minute.';
+  if (code === 'auth/network-request-failed') return problem.offline;
+  if (code === 'auth/too-many-requests') return problem.tooMany;
+  if (code === 'auth/user-disabled') return problem.off;
+  if (/invalid|wrong|not-found|missing/.test(code)) return problem.wrong;
+  return problem.other;
 }
 
 export function Login() {
-  const { auth, config } = useSetup();
+  const { auth, config, t: { logIn: t } } = useSetup();
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [sent, setSent] = useState(false);
-  const title = forgot ? 'Choose a new password' : 'Log in';
+  const title = forgot ? t.newPassword : t.title;
   useTitle(title);
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -46,7 +47,7 @@ export function Login() {
       setSent(true);
     } catch (error) {
       const wrongAddress = forgot && error instanceof FirebaseError && error.code === 'auth/invalid-email';
-      setProblem(wrongAddress ? 'This isn’t a complete email address.' : explain(error));
+      setProblem(wrongAddress ? t.problem.badEmail : explain(t, error));
     } finally {
       setBusy(false);
     }
@@ -61,19 +62,19 @@ export function Login() {
     <main className="door">
       <Brand />
       <h1 ref={heading} tabIndex={-1}>
-        {sent ? 'Check your email' : title}
+        {sent ? t.sent : title}
       </h1>
       {sent ? (
-        <p>If {email.trim()} has a login, you’ll get an email with a link.</p>
+        <p>{t.sentTo(email.trim())}</p>
       ) : (
         <form onSubmit={submit}>
           <TextField name="email" type="email" autoComplete="username" value={email} onChange={setEmail} isRequired>
-            <Label>Email address</Label>
+            <Label>{t.email}</Label>
             <Input className="in" />
           </TextField>
           {!forgot && (
             <TextField name="password" type="password" autoComplete="current-password" value={password} onChange={setPassword} isRequired>
-              <Label>Password</Label>
+              <Label>{t.password}</Label>
               <Input className="in" />
             </TextField>
           )}
@@ -81,12 +82,12 @@ export function Login() {
             {problem}
           </p>
           <Action kind="go" type="submit" icon={forgot ? Send : LogIn} isPending={busy}>
-            {forgot ? 'Send me a link' : 'Log in'}
+            {forgot ? t.send : t.title}
           </Action>
         </form>
       )}
       <Action kind="text" onPress={() => turn(!forgot)}>
-        {forgot ? 'Back to log in' : 'Forgot your password?'}
+        {forgot ? t.back : t.forgot}
       </Action>
       <p className="soft">{config.site.name}</p>
     </main>

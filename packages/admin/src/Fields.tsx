@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
 import { MAX_DESCRIPTION } from './content.ts';
 import { useSetup } from './setup.ts';
+import { clock, weekday } from './texts.ts';
 import { Action, Explain } from './ui.tsx';
 
 export function iconOf(field: Field): LucideIcon {
@@ -37,6 +38,7 @@ type Of<K extends Field['kind'], V> = InputProps<Extract<Field, { kind: K }>, V>
 
 /** `value` comes from `valuesOf`, so it always has the right kind for the field. */
 export function FieldInput(props: InputProps) {
+  const { t } = useSetup();
   switch (props.field.kind) {
     case 'text':
     case 'longText':
@@ -48,7 +50,7 @@ export function FieldInput(props: InputProps) {
     case 'list':
       return <Rows {...(props as Of<'list', Row[]>)} />;
     default:
-      return <p className="soft">You can’t change this here yet.</p>;
+      return <p className="soft">{t.field.notYet}</p>;
   }
 }
 
@@ -65,22 +67,23 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       {...(format && { inputMode: format === 'phone' ? 'tel' : 'email' })}
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
     >
-      {field.kind === 'longText' ? <TextArea className="in" rows={3} /> : <Input className="in" enterKeyHint="done" />}
+      {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" enterKeyHint="done" />}
     </TextField>
   );
 }
 
 function PhotoInput({ id, describedBy, invalid, value, onChange }: Of<'image', Image | null>) {
-  if (value === null) return <p className="soft">No photo yet. Adding photos comes later.</p>;
+  const { t } = useSetup();
+  if (value === null) return <p className="soft">{t.field.noPhoto}</p>;
   return (
     <div className="pic">
       <PhotoView image={value} />
       <div>
         <div className="lab">
           <label id={`${id}-label`} htmlFor={id}>
-            What is in the photo?
+            {t.field.photo}
           </label>
-          <Explain about="What is in the photo?">For visitors who can’t see it, and for Google.</Explain>
+          <Explain about={t.field.photo}>{t.field.photoHint}</Explain>
         </div>
         <TextField
           id={id}
@@ -90,7 +93,7 @@ function PhotoInput({ id, describedBy, invalid, value, onChange }: Of<'image', I
           value={value.alt}
           onChange={(alt) => onChange({ ...value, alt })}
         >
-          <TextArea className="in" rows={2} />
+          <TextArea className="in" dir="auto" rows={2} />
         </TextField>
       </div>
     </div>
@@ -98,17 +101,17 @@ function PhotoInput({ id, describedBy, invalid, value, onChange }: Of<'image', I
 }
 
 export function PhotoView({ image }: { image: Image }) {
-  const { website } = useSetup();
-  const alt = image.alt || 'Photo without a description';
+  const { website, t } = useSetup();
+  const alt = image.alt || t.field.photoUnknown;
   // Uploaded photos come with the Media screen.
   if (image.source === 'upload') return <p className="soft">{alt}</p>;
   return <img src={new URL(image.address, website).href} alt={alt} />;
 }
 
-const nameOf = (day: Day) => `${day[0]?.toUpperCase()}${day.slice(1)}`;
 const QUARTERS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
 
 function Hours({ labelledBy, describedBy, field, value, onChange }: Of<'openingHours', OpeningHours>) {
+  const { t } = useSetup();
   // Closing a day by mistake and opening it again brings its times back.
   const before = useRef<Partial<OpeningHours>>({});
   // The content model decides what is wrong, so there is no second rule here.
@@ -124,23 +127,23 @@ function Hours({ labelledBy, describedBy, field, value, onChange }: Of<'openingH
       {DAYS.map((day) => (
         <div className="day" key={day}>
           <b aria-hidden="true">
-            <span className="long">{nameOf(day)}</span>
-            <span className="short">{nameOf(day).slice(0, 3)}</span>
+            <span className="long">{weekday(t, day)}</span>
+            <span className="short">{weekday(t, day, 'short')}</span>
           </b>
           <Checkbox className="open" isSelected={value[day].length > 0} onChange={(open) => toggle(day, open)}>
             <span className="box" aria-hidden="true" />
-            <span className="hide">{nameOf(day)}: </span>
-            <span className="word">Open</span>
+            <span className="hide">{weekday(t, day)}: </span>
+            <span className="word">{t.field.open}</span>
           </Checkbox>
           <div className="times">
-            {value[day].length === 0 && <span className="soft">Closed</span>}
+            {value[day].length === 0 && <span className="soft">{t.field.closed}</span>}
             {value[day].map((time, i) => (
               <span className="time" key={i}>
                 {(['from', 'to'] as const).map((side) => (
                   <span key={side} className="time">
-                    {side === 'to' && <span>to</span>}
+                    {side === 'to' && <span>{t.field.until}</span>}
                     <select
-                      aria-label={`${nameOf(day)}, ${side === 'from' ? 'opens' : 'closes'} at`}
+                      aria-label={(side === 'from' ? t.field.opensAt : t.field.closesAt)(weekday(t, day))}
                       aria-invalid={isWrong(day, i)}
                       value={time[side]}
                       onChange={(event) =>
@@ -148,12 +151,14 @@ function Hours({ labelledBy, describedBy, field, value, onChange }: Of<'openingH
                       }
                     >
                       {[...new Set([...QUARTERS, time[side]])].sort().map((quarter) => (
-                        <option key={quarter}>{quarter}</option>
+                        <option key={quarter} value={quarter}>
+                          {clock(t, quarter)}
+                        </option>
                       ))}
                     </select>
                   </span>
                 ))}
-                {time.to < time.from && !isWrong(day, i) && <span className="soft">next day</span>}
+                {time.to < time.from && !isWrong(day, i) && <span className="soft">{t.field.nextDay}</span>}
               </span>
             ))}
           </div>
@@ -166,11 +171,12 @@ function Hours({ labelledBy, describedBy, field, value, onChange }: Of<'openingH
 type Row = { id: string } & Record<string, unknown>;
 
 function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list', Row[]>) {
+  const { t } = useSetup();
   const [removed, setRemoved] = useState<{ row: Row; at: number }[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const columns = Object.entries(field.fields);
   const words = columns.every(([, inner]) => inner.kind === 'text');
-  if (!words) return <p className="soft">You can’t change this here yet.</p>;
+  if (!words) return <p className="soft">{t.field.notYet}</p>;
 
   /** After the change is on the screen. */
   const focus = (selector: string) =>
@@ -208,28 +214,28 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
           {columns.map(([name, inner]) => (
             <TextField
               key={name}
-              aria-label={`${inner.label}, row ${i + 1}`}
+              aria-label={t.field.inRow(inner.label, i + 1)}
               value={String(row[name])}
               onChange={(text) => onChange(value.map((old) => (old === row ? { ...old, [name]: text } : old)))}
             >
-              <Input className="in" />
+              <Input className="in" dir="auto" />
             </TextField>
           ))}
-          <Button className="i" aria-label={`Remove ${nameOfRow(row) || `row ${i + 1}`}`} onPress={() => remove(row, i)}>
+          <Button className="i" aria-label={t.field.remove(nameOfRow(row) || t.field.row(i + 1))} onPress={() => remove(row, i)}>
             <Trash2 className="ic" aria-hidden />
           </Button>
         </div>
       ))}
       {back.map((gone) => (
         <div className="gone" key={gone.row.id}>
-          <span className="soft">{nameOfRow(gone.row) || 'Empty row'} removed</span>
+          <span className="soft">{t.field.removed(nameOfRow(gone.row) || t.field.emptyRow)}</span>
           <Action kind="text" icon={Undo2} about={nameOfRow(gone.row)} data-back={gone.row.id} onPress={() => putBack(gone)}>
-            Put back
+            {t.field.putBack}
           </Action>
         </div>
       ))}
       <Action icon={Plus} onPress={add}>
-        {`Add a ${field.itemLabel}`}
+        {t.field.add(field.itemLabel)}
       </Action>
     </div>
   );

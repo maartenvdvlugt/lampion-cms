@@ -1,7 +1,7 @@
 import { History, Search, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { compare } from './Check.tsx';
-import { explain, partOf, type Part } from './content.ts';
+import { explain, hintOf, labelOf, partOf, type Part } from './content.ts';
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf } from './Fields.tsx';
 import { Status } from './Pages.tsx';
@@ -18,7 +18,7 @@ export const Edit = ({ page, at }: { page: Page; at: string | undefined }) => (
 const idOf = (path: string) => `part-${path.replace('.', '-')}`;
 
 function Form({ page, at }: { page: Page; at: string | undefined }) {
-  const { config } = useSetup();
+  const { config, t } = useSetup();
   const state = usePage(page);
   // A mistake shows after someone leaves a part, and not while they are still typing.
   const [visited, setVisited] = useState<readonly string[]>([]);
@@ -40,7 +40,7 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
       onLeave={() => setVisited((old) => (old.includes(part.path) ? old : [...old, part.path]))}
       problems={
         visited.includes(part.path)
-          ? state.problems.filter((problem) => partOf(page.parts, problem) === part).map((problem) => explain(page.parts, problem))
+          ? state.problems.filter((problem) => partOf(page.parts, problem) === part).map((problem) => explain(t, page.parts, problem))
           : []
       }
     />
@@ -51,7 +51,7 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
     <>
       <Bar page={page} state={state} />
       <a className="text phone" href={to.pages}>
-        ‹ All pages
+        ‹ {t.pages.all}
       </a>
       <div className="head">
         <Title>{config.types[page.name]?.label ?? page.name}</Title>
@@ -65,7 +65,7 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
           <details className="google" open={at === 'description' || undefined}>
             <summary>
               <Search className="ic" aria-hidden />
-              In Google
+              {t.edit.inGoogle}
             </summary>
             <InGoogle page={page} text={String(state.values.description)} />
             {show(description)}
@@ -91,16 +91,19 @@ function InGoogle({ page, text }: { page: Page; text: string }) {
   );
 }
 
-const Links = ({ page, state, kind }: { page: Page; state: PageState; kind: 'text' | 'plain' }) => (
-  <>
-    {state.publishedAt && (
-      <Go href={to.history(page.name)} icon={History} kind={kind}>
-        History
-      </Go>
-    )}
-    <PreviewOr page={page} kind={kind} />
-  </>
-);
+function Links({ page, state, kind }: { page: Page; state: PageState; kind: 'text' | 'plain' }) {
+  const { t } = useSetup();
+  return (
+    <>
+      {state.publishedAt && (
+        <Go href={to.history(page.name)} icon={History} kind={kind}>
+          {t.history.title}
+        </Go>
+      )}
+      <PreviewOr page={page} kind={kind} />
+    </>
+  );
+}
 
 interface SectionProps {
   page: Page;
@@ -110,17 +113,20 @@ interface SectionProps {
   onLeave: () => void;
 }
 function Section({ page, part, state, problems, onLeave }: SectionProps) {
+  const { t } = useSetup();
   const { path, field } = part;
+  const name = labelOf(t, part);
+  const hint = hintOf(t, part);
   const id = idOf(path);
   const changed = state.live !== null && state.changes.includes(part);
   const conflict = state.conflicts.find((other) => other.path === path);
-  const [theirs, mine] = conflict ? compare(part, conflict.theirs, state.values[path], false) : [];
+  const [theirs, mine] = conflict ? compare(t, part, conflict.theirs, state.values[path], false) : [];
   const Icon = iconOf(field);
   const isLine = field.kind === 'text' || field.kind === 'longText';
   const label: ReactNode = (
     <>
       <Icon className="ic" aria-hidden />
-      {field.label}
+      {name}
     </>
   );
   return (
@@ -139,12 +145,12 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
         ) : (
           <h2 id={`${id}-label`}>{label}</h2>
         )}
-        {field.hint && <Explain about={field.label}>{field.hint}</Explain>}
+        {hint && <Explain about={name}>{hint}</Explain>}
         {changed && (
           <span className="st">
-            <span className="tag">Changed</span>
-            <Action kind="text" icon={Undo2} about={`changes to ${field.label}`} onPress={() => page.undo(path)}>
-              Undo
+            <span className="tag">{t.edit.changed}</span>
+            <Action kind="text" icon={Undo2} about={t.edit.undoWhat(name)} onPress={() => page.undo(path)}>
+              {t.edit.undo}
             </Action>
           </span>
         )}
@@ -153,21 +159,21 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
         {conflict && (
           <div className="fix bad" role="alert">
             <p>
-              <b>Someone else changed this too.</b> Which one do you want to keep?
+              <b>{t.edit.conflict}</b> {t.edit.conflictQuestion}
             </p>
             <dl className="ba">
               <div>
-                <dt>Theirs</dt>
+                <dt>{t.edit.theirs}</dt>
                 <dd>{theirs}</dd>
               </div>
               <div>
-                <dt>Yours</dt>
+                <dt>{t.edit.yours}</dt>
                 <dd>{mine}</dd>
               </div>
             </dl>
             <div className="acts">
-              <Action onPress={() => page.resolve(path, 'mine')}>Keep mine</Action>
-              <Action onPress={() => page.resolve(path, 'theirs')}>Use theirs</Action>
+              <Action onPress={() => page.resolve(path, 'mine')}>{t.edit.keepMine}</Action>
+              <Action onPress={() => page.resolve(path, 'theirs')}>{t.edit.useTheirs}</Action>
             </div>
           </div>
         )}
@@ -190,15 +196,8 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   );
 }
 
-const SAVING = {
-  saved: 'Saved',
-  busy: 'Saving…',
-  waiting: 'No connection. Not saved yet',
-  refused: 'Not saved. Log in again',
-  conflict: 'Not saved. Choose above',
-};
-
 function Bar({ page, state }: { page: Page; state: PageState }) {
+  const { t } = useSetup();
   const wrong = state.saving === 'waiting' || state.saving === 'refused' || state.saving === 'conflict';
   return (
     <div className="bar">
@@ -206,11 +205,11 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
         <Status {...state} />
         <p className={wrong ? 'err' : 'soft'}>
           {wrong && <TriangleAlert className="ic" aria-hidden />}
-          {SAVING[state.saving]}
+          {t.edit.saving[state.saving]}
         </p>
         {/* Only what matters is read out, not every save. */}
         <span className="hide" role="status">
-          {wrong ? SAVING[state.saving] : ''}
+          {wrong ? t.edit.saving[state.saving] : ''}
         </span>
       </div>
       <div className="wide">
@@ -218,7 +217,7 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
       </div>
       {state.changes.length > 0 && (
         <Go kind="go" icon={Send} href={to.check(page.name)}>
-          Check and publish
+          {t.check.checkAndPublish}
         </Go>
       )}
     </div>

@@ -36,16 +36,14 @@ export function Gate() {
 }
 
 function NoAccess({ email }: { email: string }) {
-  const { auth, config } = useSetup();
-  useTitle('No access');
+  const { auth, config, t } = useSetup();
+  useTitle(t.logIn.noAccess);
   return (
     <main className="door">
       <Brand />
-      <h1>No access</h1>
-      <p>
-        {email} can’t change the website of {config.site.name}. Ask the owner for an invitation.
-      </p>
-      <Action onPress={() => void signOut(auth)}>Log out</Action>
+      <h1>{t.logIn.noAccess}</h1>
+      <p>{t.logIn.noAccessFor(email, config.site.name)}</p>
+      <Action onPress={() => void signOut(auth)}>{t.menu.logOut}</Action>
     </main>
   );
 }

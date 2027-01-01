@@ -3,22 +3,24 @@ import { useEffect, useRef, useState } from 'react';
 import type { Page, PageState } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
-import { Action, Go, plural, Title, usePage } from './ui.tsx';
+import { dayOf } from './texts.ts';
+import { Action, Go, Title, usePage } from './ui.tsx';
 
 export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
+  const { t } = useSetup();
   return (
     <>
       <div className="head">
-        <Title>Pages</Title>
+        <Title>{t.menu.pages}</Title>
       </div>
       {published && <Published key={published.version} {...published} />}
       <div className="sheet">
         <div className="cols" aria-hidden="true">
-          <span>Page</span>
-          <span>Status</span>
-          <span>Last published</span>
+          <span>{t.pages.page}</span>
+          <span>{t.pages.status}</span>
+          <span>{t.pages.lastPublished}</span>
         </div>
-        <ul className="pages" aria-label="Your pages">
+        <ul className="pages" aria-label={t.pages.list}>
           {pages.map((page) => (
             <Row key={page.name} page={page} />
           ))}
@@ -29,7 +31,7 @@ export function Pages({ pages, published }: { pages: Page[]; published: { page: 
 }
 
 function Row({ page }: { page: Page }) {
-  const { config } = useSetup();
+  const { config, t } = useSetup();
   const state = usePage(page);
   const type = config.types[page.name];
   return (
@@ -39,17 +41,17 @@ function Row({ page }: { page: Page }) {
           <h2>{type?.label}</h2>
           {type?.about && <p>{type.about}</p>}
         </div>
-        {state.loaded ? <Status {...state} /> : <span className="stat">Loading…</span>}
+        {state.loaded ? <Status {...state} /> : <span className="stat">{t.loading}</span>}
         {state.publishedAt && (
           <span className="when">
-            <span className="hide">Last published: </span>
-            {state.publishedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+            <span className="hide">{t.pages.lastPublished}: </span>
+            {dayOf(t, state.publishedAt)}
           </span>
         )}
       </a>
       {state.loaded && state.changes.length > 0 && (
         <Go href={to.check(page.name)} icon={Send} about={type?.label ?? ''}>
-          Check and publish
+          {t.check.checkAndPublish}
         </Go>
       )}
     </li>
@@ -57,11 +59,12 @@ function Row({ page }: { page: Page }) {
 }
 
 export function Status({ live, changes }: Pick<PageState, 'live' | 'changes'>) {
+  const { t } = useSetup();
   const [Icon, text] = !live
-    ? [EyeOff, 'Not on your website']
+    ? [EyeOff, t.status.off]
     : changes.length > 0
-      ? [CircleDot, `${plural(changes.length, 'change')} not published`]
-      : [CircleCheck, 'On your website'];
+      ? [CircleDot, t.status.changes(changes.length)]
+      : [CircleCheck, t.status.on];
   return (
     <span className={`stat ${live && changes.length === 0 ? '' : 'new'}`}>
       <Icon className="ic" aria-hidden />
@@ -71,8 +74,9 @@ export function Status({ live, changes }: Pick<PageState, 'live' | 'changes'>) {
 }
 
 function Published({ page, version }: { page: Page; version: string }) {
-  const { config, website } = useSetup();
+  const { config, website, t } = useSetup();
   const type = config.types[page.name];
+  const label = type?.label ?? page.name;
   const state = usePage(page);
   const message = useRef<HTMLHeadingElement>(null);
   const [hasOlder, setHasOlder] = useState(false);
@@ -95,24 +99,24 @@ function Published({ page, version }: { page: Page; version: string }) {
       <Icon className="ic" aria-hidden />
       <h2 ref={message} tabIndex={-1}>
         {undo === 'failed'
-          ? `The old version of ${type?.label} isn’t back. Someone may have changed the page. Look in its history.`
+          ? t.published.notBack(label)
           : undo === 'done'
-            ? `The old version of ${type?.label} is back`
-            : `${type?.label} is published`}
+            ? t.published.isBack(label)
+            : t.published.done(label)}
       </h2>
       {type?.path && undo !== 'failed' && (
         <Go href={new URL(type.path, website).href} icon={ExternalLink} outside>
-          See it
+          {t.published.see}
         </Go>
       )}
       {canUndo && (
         <Action icon={History} isPending={undo === 'busy'} onPress={() => void putBack()}>
-          Put the old version back
+          {t.published.putBack}
         </Action>
       )}
       {(undo === 'done' || undo === 'failed') && (
         <Go href={to.history(page.name)} icon={History}>
-          History
+          {t.history.title}
         </Go>
       )}
     </section>
