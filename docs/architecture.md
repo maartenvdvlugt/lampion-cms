@@ -24,8 +24,8 @@ Three choices explain most of it:
 | `packages/core` | The content model: config, fields, blocks, [languages and regions](languages.md), safe reading, rights | Here |
 | `firebase` | Security rules and their tests | Here |
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
-| `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
-| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, preview, check and publish, history |
+| `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history |
 | `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |

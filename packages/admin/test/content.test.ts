@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { newDraft } from '@lampion-cms/core';
+import { newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
-import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits } from '../src/content.ts';
+import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
 import { readRoute } from '../src/route.ts';
 
@@ -13,7 +13,7 @@ const problemsOf = (page: string, fields: Record<string, unknown>) => {
 };
 
 test('pages: only fixed pages, in the order of the config', () => {
-  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'newsPage']);
+  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'about', 'newsPage']);
 });
 
 test('changes: the order in which the database gives names back is not a change', () => {
@@ -109,4 +109,18 @@ test('structure: screens hold no texts of their own', () => {
     const sentences = source.match(/'[A-Z][a-z’]+ [^']*'/g) ?? [];
     assert.deepEqual([...inTags, ...inStrings, ...sentences], [], `${file} has texts that belong in texts.ts.`);
   }
+});
+
+test('long texts: problems say which part, and comparing uses plain words', () => {
+  const text = [
+    { id: 'a', type: 'text', parts: [{ type: 'paragraph', text: [{ text: 'See ' }, { text: 'prices', link: '/repairs' }] }] },
+    { id: 'b', type: 'button', label: '', link: null },
+    { id: 'c', type: 'quote', text: 'Great', source: 'Anna' },
+  ];
+  assert.deepEqual(problemsOf('about', { heading: 'Hi', text }), [
+    'Text, part 2: Words on the button is empty.',
+    'Text, part 2: Link doesn’t work, or is empty.',
+  ]);
+  const blocks = valuesOf(bikeShop, 'about', { description: '', fields: { text } })['fields.text'] as Block[];
+  assert.equal(wordsOf(blocks), 'See prices (/repairs)\n\n“Great” Anna');
 });

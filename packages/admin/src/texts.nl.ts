@@ -118,6 +118,34 @@ export const nl: Texts = {
     putBack: 'Terugzetten',
   },
 
+  block: {
+    name: { text: 'Tekst', image: 'Foto', quote: 'Citaat', button: 'Knop' },
+    nth: (name, place) => `${name}, deel ${place}`,
+    add: 'Toevoegen',
+    addOne: { text: 'Tekst toevoegen', quote: 'Citaat toevoegen', button: 'Knop toevoegen' },
+    up: (what) => `Verplaats ${what} omhoog`,
+    down: (what) => `Verplaats ${what} omlaag`,
+    moved: (what, place, of) => `${what} is nu deel ${place} van ${of}`,
+    quote: 'Wat er is gezegd',
+    source: 'Wie het zei',
+    label: 'Tekst op de knop',
+    caption: 'Tekst onder de foto',
+    look: 'Opmaak van de tekst',
+    kind: 'Soort tekst',
+    heading: 'Kop',
+    smallHeading: 'Kleine kop',
+    bold: 'Vet',
+    italic: 'Schuin',
+    bullets: 'Lijst',
+    numbers: 'Genummerde lijst',
+    link: 'Link',
+    changeLink: 'Link wijzigen',
+    saveLink: 'Link opslaan',
+    removeLink: 'Link verwijderen',
+    linkExample: 'voorbeeld.nl',
+    badLink: 'Deze link werkt niet. Typ een adres zoals voorbeeld.nl.',
+  },
+
   check: {
     title: (page) => `Controleer je wijzigingen in ${page}`,
     titleNew: (page) => `Controleer ${page}`,
@@ -141,9 +169,11 @@ export const nl: Texts = {
     removed: 'verwijderd',
     added: (what) => `Nieuw: ${what}`,
     changed: 'Gewijzigd',
+    onlyLook: 'Alleen de opmaak van de tekst is gewijzigd',
   },
 
   problem: {
+    noLink: (what) => `${what} werkt niet, of is leeg.`,
     in: {
       required: (what) => `${what} is leeg.`,
       'too-long': (what) => `${what} is te lang.`,
@@ -157,7 +187,9 @@ export const nl: Texts = {
     other: (what) => `${what} kan niet gebruikt worden. Vraag het aan de maker van je website.`,
     page: 'Deze pagina',
     inRow: (list, row, problem) => `${list}, rij ${row}: ${problem}`,
+    inPart: (text, place, problem) => `${text}, deel ${place}: ${problem}`,
     thisRow: 'Deze rij',
+    thisPart: 'Dit deel',
   },
 
   preview: {
