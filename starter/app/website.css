@@ -21,3 +21,14 @@ dl div { display: flex; justify-content: space-between; gap: 20px; padding: 8px 
 dd { margin: 0; }
 .button { display: inline-block; padding: 10px 20px; border-radius: 8px; background: #0b5cad; color: #fff; text-decoration: none; }
 .items { margin: 0; padding: 0; list-style: none; }
+/* The pages that were found lie over the page, so nothing jumps. */
+.search { position: relative; display: flex; align-items: center; gap: 8px; }
+.search input { width: 180px; min-height: 44px; padding: 0 12px; border: 1px solid #5b6b78; border-radius: 6px; font: inherit; }
+.search [role=status]:empty { display: none; }
+.search [role=status], .search ul { position: absolute; z-index: 1; inset-inline-end: 0; width: min(360px, 100vw - 40px); margin: 0; background: #fff; color: #1f2933; }
+.search [role=status] { top: 100%; padding: 12px 16px 6px; border: 1px solid #5b6b78; font-size: 16px; }
+.search ul { top: calc(100% + 44px); max-height: 60vh; overflow: auto; padding: 0 16px 12px; border: 1px solid #5b6b78; border-top: 0; list-style: none; }
+.search li { padding: 10px 0; }
+.search li a { display: block; min-height: 24px; font-weight: 700; }
+.search li p { margin: 2px 0 0; font-size: 16px; }
+@media (max-width: 480px) { .search [role=status], .search ul { inset-inline: 0 auto; } }

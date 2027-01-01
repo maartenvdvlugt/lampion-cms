@@ -16,6 +16,7 @@ New website? [Set up a website with Lampion](set-up.md) makes all of this for yo
 | `app/preview.tsx` | Shows a page with changes that aren't published yet |
 | `app/Show.tsx` | What each type of page looks like. This is your design |
 | `app/sitemap.ts`, `app/robots.ts` | One line each |
+| `app/Search.tsx`, `app/lampion/search/…` | [Search for visitors](#search-for-visitors) |
 | `app/lampion/refresh/route.ts` | One line. The admin calls it after publishing |
 
 Start with the connection:
@@ -73,7 +74,17 @@ These are filled in for every page:
 - `sitemap.xml` and `robots.txt`
 - structured data, such as opening hours, prices and events. Put `<StructuredData item={item} />` on the page
 
-The title of a fixed page is its name in the admin, such as "News page". Give a better one for search results with `lampion.metadata(item, { title: 'News' })`.
+The title of a fixed page is its name in the admin, such as "News page". Give visitors a better one with `titleOf` in `lampion.ts`, as in the example.
+
+## Search for visitors
+
+The website makes one small file per language with the text of every public page. The browser loads it when a visitor starts to type, and finds the pages itself. So there is no search service, it costs nothing extra, and nobody sees what people look for. Pages for members are never in it.
+
+Two files: `app/lampion/search/[language]/route.ts` makes the list, and `app/Search.tsx` shows the field and the results. Change how it looks, or make your own with `useSearch(query, language)` from `@lampion-cms/next/search`.
+
+- All the words have to be on the page. Capitals and accents don't matter, and "winkel" also finds "fietsenwinkel". A spelling mistake finds nothing.
+- It is made for up to a few hundred pages. Every visitor who searches downloads all the text, so a website with thousands of long articles needs a search service.
+- Don't want it? Remove both files, and `<Search>` from the layout.
 
 ## More languages
 

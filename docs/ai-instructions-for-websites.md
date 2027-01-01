@@ -37,7 +37,8 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - `lampion.find(params)` in `app/[[...path]]/page.tsx` gives the item at the address. A new type of page needs no new route: give the type a `path`, and show it where the other types are shown.
 - `lampion.one('contact')` can be null. `lampion.many('news', { language, limit })` is already sorted.
 - Show rich text with `<RichText blocks>`, photos with `<Photo image>`, and add `<StructuredData item>` to each page.
-- Don't write a title, description, sitemap, canonical or hreflang yourself. `lampion.metadata(item, { title })` and `lampion.sitemap()` do it.
+- Don't write a title, description, sitemap, canonical or hreflang yourself. `lampion.metadata(item)` and `lampion.sitemap()` do it. Better titles for fixed pages go in `titleOf` in `lampion.ts`.
+- Search for visitors is `useSearch` from `@lampion-cms/next/search`. Don't add a search service or package.
 - Keep `<Preview>` around the page in the layout, and keep `app/lampion/refresh/route.ts`. Without them, Preview and publishing stop working well in the admin.
 - Don't add a secret to `refresh`, and don't use `output: 'export'`.
 
