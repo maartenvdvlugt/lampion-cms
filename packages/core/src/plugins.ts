@@ -5,10 +5,24 @@
  * Google's Secret Manager. Nothing in here is secret: the admin and the website read it too.
  */
 import type { Config } from './config.ts';
+import { isPlainEmail } from './contact.ts';
 
 /** Who builds and hosts the website. */
 export const REBUILD_HOSTS = { netlify: 'Netlify', vercel: 'Vercel', cloudflare: 'Cloudflare' } as const;
 export type RebuildHost = keyof typeof REBUILD_HOSTS;
+
+/** Who sends the emails. */
+export const EMAIL_SERVICES = { ahasend: 'AhaSend', lettermint: 'Lettermint', resend: 'Resend' } as const;
+export type EmailService = keyof typeof EMAIL_SERVICES;
+export interface EmailPlugin {
+  service: EmailService;
+  /** The address that emails come from. Its domain has to be confirmed at the service. */
+  from: string;
+  /** Only for AhaSend: the id of your account. Not secret. */
+  account?: string;
+}
+/** An owner chooses at most this many people who get an email for each message. Also in firestore.rules. */
+export const MAX_RECIPIENTS = 5;
 
 export interface Plugins {
   /**
@@ -18,6 +32,8 @@ export interface Plugins {
   region: string;
   /** Builds the website again after publishing. Not for Next.js, which refreshes by itself. */
   rebuild?: { host: RebuildHost };
+  /** Sends emails, such as for a new message from a form. */
+  email?: EmailPlugin;
 }
 
 const REGION = /^[a-z]+-[a-z]+\d{1,2}$/;
@@ -29,6 +45,17 @@ export function checkPlugins({ plugins }: Config, mistakes: string[]): void {
   }
   if (plugins.rebuild && !Object.hasOwn(REBUILD_HOSTS, plugins.rebuild.host)) {
     mistakes.push(`plugins.rebuild.host is "${plugins.rebuild.host}", but must be one of: ${Object.keys(REBUILD_HOSTS).join(', ')}.`);
+  }
+  if (plugins.email) checkEmail(plugins.email, mistakes);
+}
+
+function checkEmail({ service, from, account }: EmailPlugin, mistakes: string[]): void {
+  if (!Object.hasOwn(EMAIL_SERVICES, service)) {
+    mistakes.push(`plugins.email.service is "${service}", but must be one of: ${Object.keys(EMAIL_SERVICES).join(', ')}.`);
+  }
+  if (!isPlainEmail(from)) mistakes.push(`plugins.email.from is "${from}", but must be only an email address, such as "website@example.com".`);
+  if (service === 'ahasend' && !/^[0-9a-f-]{36}$/.test(account ?? '')) {
+    mistakes.push('plugins.email.account must be the id of your account at AhaSend, such as "3f2b8c1e-…". See docs/plug-ins.md of Lampion.');
   }
 }
 

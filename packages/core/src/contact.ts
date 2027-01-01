@@ -11,6 +11,9 @@ export const PHONE_PATTERN = '\\+?[0-9\\(][0-9 \\(\\).\\/\\-]{2,30}';
 export const MAX_EMAIL = 254;
 
 export const isEmail = (value: string): boolean => value.length <= MAX_EMAIL && EMAIL.test(value);
+/** Stricter: one ordinary address that can't change the meaning of an email's header. For where we send something. */
+export const isPlainEmail = (value: string): boolean =>
+  value.length <= MAX_EMAIL && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(value);
 export const isPhone = (value: string): boolean => PHONE.test(value) && value.replace(/\D/g, '').length >= 3;
 
 /**

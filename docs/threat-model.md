@@ -18,7 +18,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | The admin | Other websites, and scripts on your own website | [Its own address and its headers](hosting-the-admin.md) |
 | The preview | Any website that puts yours in a frame, or the other way round | `packages/core/src/preview.ts` checks the sender in both directions |
 | The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
-| The plug-ins | Who may start one is decided by the rules. On the other side is the service, such as a host | They go around the rules, so they [get as little room as possible](plug-ins.md#how-they-stay-safe). No address on the internet, a fixed address to send to, and one key each |
+| The plug-ins | Who may start one is decided by the rules. On the other side is the service, such as a host or an email service | They go around the rules, so they [get as little room as possible](plug-ins.md#how-they-stay-safe). No address on the internet, a fixed address to send to, and one key each |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
@@ -33,6 +33,8 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `settings/project` | The team | Owners |
 | `settings/forms` | Everyone | Owners |
 | `settings/rebuild` | Nobody | Owners. It only holds the time, and starts a build of the website |
+| `settings/emails` | Owners | Owners. Who gets an email for each message, at most five |
+| `settings/emailTest` | Nobody | Owners. It only holds the time and their own id, and sends a test to themselves |
 | `plugins` | Owners. Only whether a plug-in works | Only the plug-in |
 | `usage` | Nobody. It counts what a plug-in did | Only the plug-in |
 | `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
@@ -167,18 +169,28 @@ What stops it: sending is closed until an owner opens it. At most 30 messages an
 - `firebase/test/messages.test.ts`: a flood stops at the maximum, also when it comes in one go
 - `firebase/test/messages.test.ts`: nobody can send while forms are off, or were never switched on
 
+With [the plug-in for emails](plug-ins.md#an-email-for-each-message), a message also goes to people on the team. It is plain text there too. Nothing that a stranger typed gets in the subject or the sender, only a plain email address becomes the address to answer, and the email warns about links. After 10 messages in an hour or 30 in a day, no more emails go out.
+
+- `firebase/test-plugins/email.test.ts`: email: nothing that a stranger typed gets in the subject, the sender or the address to answer
+- `firebase/test-plugins/email.test.ts`: email: a flood of messages stops, and the last email says so
+- `firebase/test-plugins/email.test.ts`: email: a message goes to who was chosen and is still on the team
+
 What stays: whoever fills the 30 places of an hour keeps real visitors out until the next one. The rules can't tell people apart. And old messages are only deleted when an owner or editor opens the admin. See [Forms](forms.md#spam-and-floods).
 
 ### 10. Get a key, or misuse a plug-in
 
-[A plug-in](plug-ins.md) has a key, and can do everything in the database. Someone could look for the key, start hundreds of builds, or have it send the key somewhere else.
+[A plug-in](plug-ins.md) has a key, and can do everything in the database. Someone could look for the key, start hundreds of builds, have it send the key somewhere else, or send emails to others in the name of the website.
 
-What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the host in the config, and doesn't follow when that sends it on.
+What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the service in the config, and doesn't follow when that sends it on. Emails only go to the address that someone on the team logs in with, and the plug-in looks up who is on the team right then.
 
 - `firebase/test/plugins.test.ts`: only an owner can ask to build the website again, and only that
 - `firebase/test/plugins.test.ts`: only a plug-in says whether it works, and only owners read it
 - `firebase/test-plugins/rebuild.test.ts`: rebuild: a few changes in a row are one build
 - `firebase/test-plugins/rebuild.test.ts`: rebuild: a secret that is not a build address is never called
+- `firebase/test/plugins.test.ts`: an owner asks for a test email to themselves, and chooses at most five people for messages
+- `firebase/test-plugins/email.test.ts`: email: a test only goes to the owner who asks, and not too often
+- `firebase/test-plugins/email.test.ts`: email: every service gets the key in a header, and follows nobody
+- `firebase/test-plugins/email.test.ts`: email: says what is wrong, without the key or an address
 - `firebase/test-plugins/functions.test.ts`: plug-ins: no function can be called from the internet, and each has only its own secret
 
 What stays: functions in one project share the same rights, so a mistake in one can reach the key of another. And an editor whose login is stolen can publish again and again, and use up the builds of your host.

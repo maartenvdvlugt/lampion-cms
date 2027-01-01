@@ -5,6 +5,7 @@ A plug-in does something that a browser can't do safely, because it needs a secr
 | Plug-in | What it does | For whom |
 | --- | --- | --- |
 | [Website update](#build-the-website-after-publishing) | Lets Netlify, Vercel or Cloudflare build the website again after someone publishes | Websites of finished files, such as one made with Astro or Eleventy. **Not for Next.js**, which [refreshes by itself](nextjs.md) |
+| [Emails](#send-emails) | Sends an email to people on the team for each new message from a [form](forms.md), through AhaSend, Lettermint or Resend | Websites with a contact form |
 
 There is no shop with plug-ins from others. Every plug-in is part of Lampion, so its code is reviewed like the rest.
 
@@ -83,13 +84,70 @@ In the admin, open **Settings** and choose **Update the website now**. It says *
 - **The host says yes before it builds.** So "Works" means that the build started. Let your host send you an email when a build fails.
 - **Visitors wait for the build.** Usually a few minutes. The admin says so after publishing.
 
+## Send emails
+
+Firebase sends the emails about passwords by itself. For other emails you need a service that is made for it, because an email from an unknown server ends up in the spam folder.
+
+### 1. Choose a service
+
+| Service | Where | Good to know |
+| --- | --- | --- |
+| [AhaSend](https://ahasend.com) | Europe | You also need the id of your account |
+| [Lettermint](https://lettermint.co) | Europe | |
+| [Resend](https://resend.com) | United States | The emails, with names and addresses of visitors, are stored in the United States. Say so in the privacy notice |
+
+Look at what each costs, and how many emails are free. The service handles personal data for your client, so your client needs an agreement with them. All three offer one.
+
+Make the account in the name of your client. Then, at the service:
+
+1. Add the domain of the website, and put the records that you get at the company where the domain is registered. That proves that the emails are really yours. Wait until the service says that the domain is confirmed.
+2. Make an API key that can **only send**, and only for this domain when the service offers that.
+
+### 2. Switch it on in the config
+
+```ts
+// lampion.config.ts
+plugins: {
+  region: 'europe-west1',
+  email: {
+    service: 'lettermint', // or 'ahasend' or 'resend'
+    from: 'website@example.com', // on the domain that you confirmed
+    // account: '3f2b8c1e-…', // only for AhaSend
+  },
+},
+```
+
+People see the name of the website as the sender.
+
+### 3. Store the key, and put it online
+
+```sh
+npx firebase-tools functions:secrets:set LAMPION_EMAIL_KEY
+npm run deploy:rules
+npm run deploy:plugins
+npm run deploy:admin
+```
+
+### 4. Try it
+
+In the admin, open **Settings** and choose **Send me a test email**. It goes to the address you log in with. Check that it arrives, and not in the spam folder.
+
+### An email for each message
+
+After a test that worked, **Settings** has a list of the team under **Email for a new message**. Choose at most five people.
+
+- The email has what the visitor filled in, as plain text. Replying goes to the visitor.
+- After 10 messages in an hour, or 30 in a day, no more emails are sent until later. The last one says so. All messages are always in **Messages**.
+- Someone who leaves the team gets no more emails.
+- The admin deletes old messages, and the emails stay in the mailbox. Say that in the privacy notice, or ask people to delete them too.
+
 ## When something is wrong
 
 | The admin says | What to do |
 | --- | --- |
-| No answer | The plug-in isn't installed. Do step 4 again, and check that the plug-in is in `lampion.config.ts` |
-| The key is missing or wrong | Do step 3 again, and then `npm run deploy:plugins`. A plug-in only sees a new key after that |
-| The service refused it | The address was deleted at the host. Make a new one, and do step 3 and 4 |
+| No answer | The plug-in isn't installed. Check that it is in `lampion.config.ts`, and run `npm run deploy:plugins` again. For test emails: you can send five in an hour |
+| The key is missing or wrong | Store it again with `functions:secrets:set`, and then run `npm run deploy:plugins`. A plug-in only sees a new key after that |
+| The service refused it | For a build: the address was deleted at the host, so make a new one and store it. For emails: check the key, whether the domain is confirmed, and whether `from` is on that domain |
 | The service didn't answer | It tried three times. Try again later |
 
 More is in the Google Cloud console, under **Logs Explorer**. Lampion never writes a key there.
@@ -97,7 +155,7 @@ More is in the Google Cloud console, under **Logs Explorer**. Lampion never writ
 ## Stop using one
 
 1. Take it out of `lampion.config.ts`, and run `npm run deploy:plugins` and `npm run deploy:admin`. Firebase asks whether it may delete the function. Say yes.
-2. Run `npx firebase-tools functions:secrets:destroy LAMPION_REBUILD_ADDRESS`.
+2. Run `npx firebase-tools functions:secrets:destroy LAMPION_REBUILD_ADDRESS`, or the same with `LAMPION_EMAIL_KEY`.
 3. Delete the key at the service too.
 
 Was it the last one, so that `plugins` is no longer in the config? Then run `npx firebase-tools functions:delete lampion` instead of `npm run deploy:plugins`.
@@ -108,6 +166,7 @@ A plug-in goes around [the security rules](security-rules.md), so it gets as lit
 
 - It has no address on the internet. It only starts when something changes in the database, and the security rules decide who may change that.
 - It only sends to the address of the service you chose, and that address is fixed in the code. Your config can only choose from the list.
+- It counts what it does, and stops at a limit.
 - It runs on one computer at a time, so a mistake or a flood can't start hundreds of them.
 - Each plug-in asks for its own key only. That guards against a mistake in one of them, and isn't a wall: functions in one Firebase project share the same rights.
 

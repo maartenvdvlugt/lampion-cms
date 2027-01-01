@@ -901,39 +901,67 @@ test('an owner switches uploading on, adds a photo and a PDF on a phone, and del
   await Promise.all([page, owner, visitor].map((one) => one.context().close()));
 });
 
-test('an owner has the website built again, and sees whether that works', async () => {
-  // The plug-in itself is in firebase/test-plugins. Here the test answers in its place.
-  const answer = async (problem: string | null) => {
-    const fields = {
-      problem: problem === null ? { nullValue: null } : { stringValue: problem },
-      [problem === null ? 'workedAt' : 'failedAt']: { timestampValue: new Date().toISOString() },
-    };
-    const mask = Object.keys(fields).map((name) => `updateMask.fieldPaths=${name}`).join('&');
-    const address = `http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/plugins/rebuild?${mask}`;
-    const saved = await fetch(address, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
-    });
-    assert.equal(saved.status, 200);
+/** The plug-ins themselves are in firebase/test-plugins. Here the test answers in their place. */
+async function answerAs(plugin: string, problem: string | null): Promise<void> {
+  const fields = {
+    problem: problem === null ? { nullValue: null } : { stringValue: problem },
+    [problem === null ? 'workedAt' : 'failedAt']: { timestampValue: new Date().toISOString() },
   };
+  const mask = Object.keys(fields).map((name) => `updateMask.fieldPaths=${name}`).join('&');
+  const address = `http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/plugins/${plugin}?${mask}`;
+  const saved = await fetch(address, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
+  });
+  assert.equal(saved.status, 200);
+}
+
+test('an owner has the website built again, and sees whether that works', async () => {
   const page = await open(PHONE);
   await logIn(page, PEOPLE.noor.email);
   await heading(page, 'Pages');
   await page.goto(`${ADMIN}/#/settings`);
   await page.getByRole('radio', { name: /Blaze/ }).click({ force: true });
   await page.getByRole('heading', { name: 'Website update' }).waitFor();
-  await page.getByText('Not tried yet.').waitFor();
+  await page.locator('section', { hasText: 'Website update' }).getByText('Not tried yet.').waitFor();
   await checkAccessibility(page);
   const again = page.getByRole('button', { name: 'Update the website now' });
   await again.click();
   await page.getByText('Waiting for an answer…').waitFor();
-  await answer('no-key');
+  await answerAs('rebuild', 'no-key');
   await page.getByText('The key for Netlify is missing or wrong.').waitFor();
   await checkAccessibility(page);
   await again.click();
   await page.getByText('Waiting for an answer…').waitFor();
-  await answer(null);
+  await answerAs('rebuild', null);
   await page.getByText('Works. Last time:').waitFor();
   await checkAccessibility(page);
+  await page.context().close();
+});
+
+test('an owner tests the emails, and then chooses who gets one for a new message', async () => {
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.noor.email);
+  await heading(page, 'Pages');
+  await page.goto(`${ADMIN}/#/settings`);
+  await page.getByRole('radio', { name: /Blaze/ }).click({ force: true });
+  const testing = page.getByRole('button', { name: 'Send me a test email' });
+  await testing.click();
+  await page.getByText('Waiting for an answer…').waitFor();
+  const who = page.getByRole('group', { name: 'Email for a new message' });
+  assert.equal(await who.count(), 0);
+  await answerAs('email', 'refused');
+  await page.getByText('Lettermint refused it.').waitFor();
+  await testing.click();
+  await page.getByText('Waiting for an answer…').waitFor();
+  await answerAs('email', null);
+  await page.getByText('Last email sent:').waitFor();
+  await who.getByText('Daan').click();
+  assert.ok(await who.getByRole('checkbox', { name: 'Daan' }).isChecked());
+  await checkAccessibility(page);
+  await page.reload();
+  await who.waitFor();
+  assert.ok(await who.getByRole('checkbox', { name: 'Daan' }).isChecked());
+  assert.ok(!(await who.getByRole('checkbox', { name: 'Noor' }).isChecked()));
   await page.context().close();
 });
 

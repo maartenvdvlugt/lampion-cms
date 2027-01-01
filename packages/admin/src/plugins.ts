@@ -1,5 +1,5 @@
 /** The plug-ins of this website. They are server functions, and this is how the admin talks to them: through the database. */
-import { COLLECTIONS, PLUGIN_PROBLEMS, type PluginProblem } from '@lampion-cms/core';
+import { COLLECTIONS, MAX_RECIPIENTS, PLUGIN_PROBLEMS, type PluginProblem } from '@lampion-cms/core';
 import { doc, onSnapshot, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
 
 /** What a plug-in wrote about itself. Null when it never did anything. */
@@ -10,7 +10,7 @@ export interface Health {
   failedAt: unknown;
 }
 
-export const watchHealth = (db: Firestore, plugin: 'rebuild', use: (health: Health | null) => void): (() => void) =>
+export const watchHealth = (db: Firestore, plugin: 'rebuild' | 'email', use: (health: Health | null) => void): (() => void) =>
   onSnapshot(
     doc(db, COLLECTIONS.plugins, plugin),
     { includeMetadataChanges: true },
@@ -35,3 +35,22 @@ export const lastSign = (health: Health | null | undefined): number =>
 /** Builds the website again. Only owners can ask, see firestore.rules. */
 export const askRebuild = (db: Firestore): Promise<void> =>
   setDoc(doc(db, COLLECTIONS.settings, 'rebuild'), { askedAt: serverTimestamp() });
+
+/** Sends a test to the owner who asks. */
+export const askTestEmail = (db: Firestore, uid: string): Promise<void> =>
+  setDoc(doc(db, COLLECTIONS.settings, 'emailTest'), { askedAt: serverTimestamp(), by: uid });
+
+/** The people who get an email for each message. */
+export const watchRecipients = (db: Firestore, use: (uids: string[]) => void): (() => void) =>
+  onSnapshot(
+    doc(db, COLLECTIONS.settings, 'emails'),
+    { includeMetadataChanges: true },
+    (found) => {
+      if (!found.exists() && found.metadata.fromCache) return;
+      const stored: unknown = found.data()?.messagesTo;
+      use(Array.isArray(stored) ? stored.filter((uid) => typeof uid === 'string') : []);
+    },
+    () => {},
+  );
+export const saveRecipients = (db: Firestore, uids: readonly string[]): Promise<void> =>
+  setDoc(doc(db, COLLECTIONS.settings, 'emails'), { messagesTo: uids.slice(0, MAX_RECIPIENTS) });
