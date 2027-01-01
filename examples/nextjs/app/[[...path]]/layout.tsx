@@ -3,21 +3,27 @@ import type { Params } from '@lampion-cms/next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import '../../../no-framework/website.css';
+import { wordsIn } from '../../../no-framework/words.ts';
 import { lampion, admin } from '../../lampion.ts';
 import { show } from '../preview.tsx';
 import { Menu } from '../Menu.tsx';
 
-const MENU = [['/', 'Home'], ['/repairs', 'Repairs'], ['/about', 'About us'], ['/contact', 'Contact'], ['/bikes', 'Bikes'], ['/news', 'News']] as const;
+const PAGES = ['home', 'repairs', 'about', 'contact', 'bikesPage', 'newsPage'] as const;
 
 export default async function Layout({ params, children }: { params: Params; children: ReactNode }) {
-  const home = await lampion.one('home');
+  const { lang, dir } = await lampion.language(params);
+  const words = wordsIn(lang);
+  const home = await lampion.one('home', lang);
+  // A page that isn't in this language isn't in the menu either.
+  const pages = await Promise.all(PAGES.map(async (name) => [(await lampion.one(name, lang))?.path, words.pages[name]] as const));
+  const links = pages.flatMap(([path, label]) => (path ? [[path, label] as const] : []));
   return (
-    <html {...(await lampion.language(params))}>
+    <html lang={lang} dir={dir}>
       <body>
         {home?.fields.notice && <p id="notice">{home.fields.notice}</p>}
         <header>
-          <Link href="/"><b>Kade Cycles</b></Link>
-          <Menu links={MENU} />
+          <Link href={home?.path ?? '/'}><b>Kade Cycles</b></Link>
+          <Menu label={words.menu} links={links} />
         </header>
         <main>
           <Preview admin={admin} show={show}>{children}</Preview>

@@ -2,13 +2,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export function Menu({ links }: { links: readonly (readonly [string, string])[] }) {
+export function Menu({ label, links }: { label: string; links: readonly (readonly [string, string])[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main">
-      {links.map(([href, label]) => (
+    <nav aria-label={label}>
+      {links.map(([href, name]) => (
         <Link key={href} href={href} aria-current={href === path ? 'page' : undefined}>
-          {label}
+          {name}
         </Link>
       ))}
     </nav>

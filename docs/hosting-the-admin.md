@@ -1,7 +1,6 @@
 # Hosting the admin
 
-> [!NOTE]
-> Lampion can't be installed yet. This page says what the place where you host the admin has to do.
+[Set up a website with Lampion](set-up.md) puts the admin on Firebase Hosting, with everything on this page. Read on if you want to know why, or want another host.
 
 ## Its own address
 
