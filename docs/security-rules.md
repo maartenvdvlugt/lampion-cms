@@ -39,7 +39,7 @@ The only way in is an invitation. It works once, for at most 7 days, and only fo
 
 An owner makes the invitation in the admin, and sends the link themselves. So it works without a server and on Firebase's free plan. Two things are needed to use it: the code in the link, which can't be guessed, and the email address it was made for. A link that ends up with someone else is useless to them. Only the person with that confirmed address can look at the invitation, and only with the code.
 
-The first owner has no one to invite them. The developer makes that first invitation by hand in the Firebase console. If the first person to sign up became owner, a stranger could get there first.
+The first owner has no one to invite them. The developer [adds the first owner by hand](set-up.md#4-make-the-first-owner) in the Firebase console. If the first person to sign up became owner, a stranger could get there first.
 
 ### One owner always remains
 

@@ -1,7 +1,6 @@
 # Lampion in a Next.js website
 
-> [!NOTE]
-> Lampion can't be installed yet. [The example](../examples/nextjs) shows everything on this page, and `npm run start:next` starts it.
+New website? [Set up a website with Lampion](set-up.md) makes all of this for you. [The example](../examples/nextjs) is a larger one, in two languages: start it with `npm run start:next`.
 
 `@lampion-cms/next` is a thin layer. It reads what is published, fills in what search engines need, and shows new content right after publishing. How your website looks is up to you.
 

@@ -23,12 +23,14 @@ export interface AdminOptions {
    * show the change right away. Don't forget its address in `connect-src`, see docs/hosting-the-admin.md.
    */
   refresh?: boolean;
+  /** The address of your website while you work on it, such as "http://localhost:3000". Without it: `site.url`. */
+  website?: string;
   /** Only for trying Lampion on your own computer: Firebase's test version, and your local website. */
   local?: { host: string; authPort: number; firestorePort: number; website: string };
 }
 
-export function startAdmin(element: HTMLElement, { config, firebase, help, refresh = false, local }: AdminOptions): void {
-  const website = local?.website ?? config.site.url;
+export function startAdmin(element: HTMLElement, { config, firebase, help, refresh = false, local, ...more }: AdminOptions): void {
+  const website = more.website ?? local?.website ?? config.site.url;
   // Before anything else, so nobody is logged in yet.
   const reason = whyClosed(window, website);
   if (reason !== null) {
