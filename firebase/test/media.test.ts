@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { audienceOfUpload } from '../../packages/core/src/index.ts';
-import { as, clearPhotos, manage, no, setUp, storageAs, storageWithoutRules, yes } from './helpers.ts';
+import { as, askUpload, clearPhotos, inDays, manage, no, put, setUp, storageAs, storageWithoutRules, withoutRules, yes } from './helpers.ts';
 
 setUp();
 
 const name = (letter: string) => `${letter.repeat(20)}.jpg`;
 const photo = (audience: string, file = name('a')) => `media/${audience}/${file}`;
-const upload = async (who: string | null, path: string, type = 'image/jpeg', bytes = 10) => {
+/** Only stores it. Without asking first, that is always refused. */
+const store = async (who: string | null, path: string, type = 'image/jpeg', bytes = 10) => {
   await storageAs(who).ref(path).put(new Uint8Array(bytes), { contentType: type });
+};
+/** Asks as well, and tries to store it also when asking was refused. */
+const upload = async (who: string | null, path: string, type?: string, bytes?: number) => {
+  if (who !== null) await askUpload(who, path).catch(() => {});
+  await store(who, path, type, bytes);
 };
 const open = (who: string | null, path: string) => storageAs(who).ref(path).getMetadata();
 const list = (who: string | null, audience: string) => storageAs(who).ref(`media/${audience}`).listAll();
@@ -53,10 +59,17 @@ test('visitors can not list photos, because some are not published yet', async (
 test('only people who may edit content can add photos', async () => {
   for (const who of [null, 'nobody', 'member', 'gold', 'sly']) await no(upload(who, photo('public', name('b'))));
   await yes(upload('editor', photo('public', name('c'))));
-  await yes(upload('writer', photo('members', name('d')))); // A custom role needs both lookups.
+  await yes(upload('writer', photo('members', name('d'))));
 });
 
 test('only photos and PDF, of a normal size, with an unguessable name', async () => {
+  // As if asking worked, so that only the file itself is checked here.
+  const upload = async (who: string, path: string, type = 'image/jpeg', bytes = 10) => {
+    const [, audience = '', file = ''] = path.split('/');
+    const [id, kind = ''] = file.split('.');
+    if (id) await withoutRules((db) => put(db, `uploads/${id}`, { audience, kind, createdAt: inDays(0), createdBy: who }));
+    await store(who, path, type, bytes);
+  };
   const path = photo('public', name('e'));
   for (const type of ['image/svg+xml', 'text/html', 'video/mp4', '']) {
     await no(upload('editor', path, type));
@@ -79,6 +92,31 @@ test('only photos and PDF, of a normal size, with an unguessable name', async ()
     await yes(upload('editor', photo('public', `${'k'.repeat(20)}.${kind}`), `image/${kind}`));
   }
   await yes(upload('editor', photo('public', `${'p'.repeat(20)}.pdf`), 'application/pdf'));
+});
+
+test('storing a file only works after asking for exactly that file, while uploads are on', async () => {
+  const path = photo('members', name('g'));
+  await no(store('owner', path));
+  await yes(askUpload('editor', path));
+  await no(store('owner', path)); // Someone else asked.
+  await no(store('editor', photo('public', name('g'))));
+  await no(store('editor', photo('members', `${'g'.repeat(20)}.pdf`), 'application/pdf'));
+  await yes(store('editor', path));
+
+  for (const wrong of [{ createdBy: 'owner' }, { createdAt: inDays(1) }, { audience: 'Public' }, { kind: 'svg' }, { more: 1 }]) await no(askUpload('editor', photo('public', name('h')), wrong));
+  // Asked too long ago.
+  await withoutRules((db) => put(db, `uploads/${'i'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: inDays(0), createdBy: 'editor' }));
+  await yes(store('editor', photo('public', name('i'))));
+  await withoutRules((db) => put(db, `uploads/${'j'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: inDays(-1), createdBy: 'editor' }));
+  await no(store('editor', photo('public', name('j'))));
+
+  await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: false }));
+  for (const who of ['owner', 'editor', 'writer']) {
+    await no(askUpload(who, photo('public', name('k'))));
+    await no(store(who, photo('public', name('k'))));
+  }
+  await withoutRules((db) => put(db, 'settings/project', {}));
+  await no(askUpload('owner', photo('public', name('k'))));
 });
 
 test('a photo is never replaced, and only an owner deletes it', async () => {

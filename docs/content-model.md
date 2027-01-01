@@ -184,6 +184,7 @@ Every item has the same small wrapper around your fields:
 | `drafts` | What editors work on | Who made and changed it, and when it went in the bin | The team |
 | `published` | What is on the website | Publishing dates, and `slugs`: every slug it has or had, so old links keep working | Its audience |
 | `versions` | The history: everything that was ever on the website | Which item it belongs to, and who published it when | The team |
+| `purged` | What was deleted for good: only its id, so that is never used again | Who deleted it, and when | The team |
 | `media` | The uploaded photos and files: name, description, size | Who uploaded it, and when | The team |
 
 A page keeps its own description of a photo, so changing it in Media doesn't change your pages.
@@ -192,12 +193,12 @@ Drafts and published copies have the same id. A fixed page uses the name of its 
 
 ### The history
 
-Every publish adds a complete copy to `versions`. Nobody can change a version. To put an old one back, its content becomes the draft, which is then published as a new version. So the history only grows.
+Every publish adds a complete copy to `versions`. Nobody can change a version. To put an old one back, its content becomes the draft, which is then published as a new version. So the history only grows, until an owner deletes the whole item for good.
 
-All versions are kept. That costs one extra write for each publish, and reading only when someone opens the history. A version is about as big as the text of the page, often around 10 KB, and Firebase's free plan stores 1 GB. Photos aren't copied. An owner can delete a version, for example when it holds personal data.
+All versions are kept. That costs one extra write for each publish, and reading only when someone opens the history. A version is about as big as the text of the page, often around 10 KB, and Firebase's free plan stores 1 GB. Photos aren't copied.
 
 ### Limits to know
 
-When an owner deletes an item for good, the admin first deletes its versions. The rules can't check that.
+When an owner deletes an item for good, the item goes first and then its history. If that stops halfway, the admin finishes it the next time an owner opens the list. One version can't be deleted on its own, so for personal data in an old version, delete the whole item and make it again.
 
-Two items in a list can get the same slug, because the database can't prevent that. The admin checks it before publishing.
+Two items in a list can't get the same slug through the admin, also not when two people publish at the same moment. The rules can't check it, so a program of your own has to do that itself.

@@ -4,7 +4,7 @@ import { collection, doc, getDocs, orderBy, query, updateDoc, where, writeBatch 
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { restoredDraft, type Changes, type Draft, type Published, type Version } from '../../packages/core/src/index.ts';
 import {
-  as, draftBy, edited, ITEMS, newVersionId, no, now, publish, put, read, remove, see, setUp, stranger, yes, withoutRules,
+  as, draftBy, edited, ITEMS, newVersionId, no, now, publish, purge, put, read, remove, see, setUp, stranger, yes, withoutRules,
 } from './helpers.ts';
 
 setUp();
@@ -182,7 +182,8 @@ test('the history is complete, honest and can not be changed', async () => {
   await no(updateDoc(doc(db, 'versions/first-home'), { title: 'Invented' }));
   await no(updateDoc(doc(as('owner'), 'versions/first-home'), { title: 'Invented' }));
   await no(remove(db, 'versions/first-home'));
-  await yes(remove(as('owner'), 'versions/first-home'));
+  // An owner too, as long as the item is there.
+  await no(remove(as('owner'), 'versions/first-home'));
 });
 
 test('a version needs an id of its own that can not be guessed', async () => {
@@ -294,7 +295,30 @@ test('the bin: off the website first, and only an owner deletes for good', async
   await yes(save('editor', 'post', {}, { deletedAt: null })); // Out of the bin again.
   await yes(save('editor', 'post', {}, bin));
   for (const uid of ['editor', 'writer']) await no(remove(as(uid), 'drafts/post'));
-  await yes(remove(as('owner'), 'drafts/post'));
+  // Only together with a note, and that note only together with deleting it.
+  const owner = as('owner');
+  await put(db, 'drafts/post-1', draftBy('editor', 'news', { title: 'Old' }));
+  await publish(db, 'editor', 'post-1');
+  const { version } = await read<Published>('published/post-1');
+  await no(purge(owner, 'owner', 'post-1')); // Not in the bin.
+  await remove(db, 'published/post-1');
+  await yes(save('editor', 'post-1', {}, bin));
+  await no(remove(owner, 'drafts/post-1'));
+  await no(put(owner, 'purged/post-1', { purgedAt: now(), purgedBy: 'owner', done: false }));
+  for (const wrong of [{ done: true }, { purgedBy: 'editor' }, { more: 1 }]) await no(purge(owner, 'owner', 'post-1', wrong));
+  await no(purge(owner, 'owner', 'post')); // The id of a fixed page is always needed again.
+  await no(remove(owner, `versions/${version}`)); // Someone can still put it back.
+  await no(purge(db, 'editor', 'post-1'));
+  await yes(purge(owner, 'owner', 'post-1'));
+
+  // The id never comes back, and only then the history can go.
+  for (const uid of ['owner', 'editor']) await no(put(as(uid), 'drafts/post-1', draftBy(uid, 'news', { title: 'Again' })));
+  await no(remove(db, `versions/${version}`));
+  await yes(remove(owner, `versions/${version}`));
+  await no(updateDoc(doc(owner, 'purged/post-1'), { purgedBy: 'editor' }));
+  await yes(updateDoc(doc(owner, 'purged/post-1'), { done: true }));
+  await no(updateDoc(doc(owner, 'purged/post-1'), { done: false }));
+  await no(remove(owner, 'purged/post-1'));
 });
 
 test('later: a writer makes drafts and never changes the website', async () => {

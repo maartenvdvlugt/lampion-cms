@@ -41,14 +41,17 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `plugins` | Owners. Only whether a plug-in works | Only the plug-in |
 | `usage` | Nobody. It counts what a plug-in did | Only the plug-in |
 | `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
-| `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
+| `visitors` | Owners, and you your own record | Owners. They only add one to refuse someone who just removed themselves. You only your own name, and you can remove yourself unless you are blocked |
 | `blocked` | Owners. It holds email addresses of visitors without access | Owners |
-| `drafts` | The team | Who may edit that type. Owners delete for good |
+| `drafts` | The team | Who may edit that type. Owners delete for good, and then the id never works again |
+| `purged` | The team. Only the ids of what was deleted for good | Owners, together with deleting it |
 | `published` | Who has the audience, and the team | Who may publish that type, and only the saved draft |
-| `versions` | The team | Nobody. Publishing adds one. Owners delete for good |
+| `versions` | The team | Nobody. Publishing adds one. Owners delete them, only after the item itself is deleted for good |
+| `turns` | Who may publish that type | Who may publish that type. It only holds the time, so two people can't publish the same address at once |
 | `orders` | Everyone. It only holds ids | Who may publish that type |
 | `media` | The team. It is what we know about each file, such as its description | Who may edit adds, and changes only the words. Owners delete |
-| `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who may edit adds. Nobody replaces. Owners delete |
+| `uploads` | Nobody | Who may edit, while uploads are on. It asks to store one file, in the next 10 minutes, and the admin removes it afterwards |
+| `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who asked for it in `uploads` adds. Nobody replaces. Owners delete |
 
 `access.test.ts` tries every one of these as every kind of person, from a stranger to an owner.
 
@@ -72,7 +75,7 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. Putting back an old version never makes anything public, also not right after publishing.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
@@ -82,6 +85,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/website.test.ts`: files for members
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
+- `firebase/test/visitors.test.ts`: removing yourself does not get you past an owner who refuses you
 - `firebase/test/visitors.test.ts`: an old text that was for members never becomes public by itself
 - `firebase/test/visitors.test.ts`: a page that became members-only does not become public again with one click
 - `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
@@ -102,7 +106,7 @@ Also, to show a members' photo in the admin, Firebase makes a link that works fo
 
 Publish outside your part of the website, take the place of another page, publish something nobody saved, or rewrite the history.
 
-What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
+What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy, and it stays as long as the item exists. What an owner deletes for good never comes back under the same id. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
 
 - `firebase/test/content.test.ts`: only the saved draft can go on the website
 - `firebase/test/content.test.ts`: every language can be published on its own, and only as it was saved
@@ -110,12 +114,15 @@ What stops it: only the saved draft can be published, together with a copy in th
 - `firebase/test/content.test.ts`: the history is complete, honest and can not be changed
 - `firebase/test/content.test.ts`: later: an editor of one type can not take over another page
 - `firebase/test/content.test.ts`: nobody puts something in the place of another page
+- `firebase/test/content.test.ts`: the bin: off the website first, and only an owner deletes for good
+- `firebase/test/uploads.test.ts`: the bin: what stopped halfway is finished later, and putting something back keeps its history
 - `firebase/test/admin.test.ts`: what was deleted for good stays away, also when someone still had it open
 - `firebase/test/admin.test.ts`: a draft with mistakes is not published, also when the screen missed it
 - `firebase/test/admin.test.ts`: something that was off the website does not come back with an older text
 - `firebase/test/admin.test.ts`: an address that is used already is not published, also when the screen missed it
+- `firebase/test/admin.test.ts`: two people publish the same address at the same moment: only one gets it
 
-What stays: an editor whose login is stolen can publish what that editor can publish. The history shows what changed, and one click puts the old version back.
+What stays: an editor whose login is stolen can publish what that editor can publish. The history shows what changed, and one click puts the old version back. The rules can't search, so someone who goes around the admin can publish an address that is in use already.
 
 ### 4. Run a script, or break a page, with strange content
 
@@ -160,8 +167,11 @@ What stays: Firebase tells anyone who makes a login that an address is already i
 
 By reading public content again and again.
 
-Nothing stops this completely. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
+Or by storing many files, with the login of an editor.
 
+Nothing stops this completely. Files can only be stored while an owner has uploads on. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
+
+- `firebase/test/media.test.ts`: storing a file only works after asking for exactly that file, while uploads are on
 - `examples/test-next/next.test.ts`: the website stays online when Firestore refuses, also right after a refresh
 
 ### 8. Come in through the Firebase project or a package

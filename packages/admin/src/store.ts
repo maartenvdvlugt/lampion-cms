@@ -50,8 +50,11 @@ export class NotWhatWasChecked extends Error {}
  * When two people save at the same moment, the rules refuse the second one because its
  * revision is taken. That looks the same as not being allowed. Trying again with the newest
  * data tells them apart.
+ *
+ * It also looks the same when the first try worked and only its answer got lost: then the browser
+ * sends it again by itself. So what can't be done twice first looks whether it is done already.
  */
-async function withRetry<T>(attempt: () => Promise<T>, tries = 3): Promise<T> {
+export async function withRetry<T>(attempt: () => Promise<T>, tries = 3): Promise<T> {
   try {
     return await attempt();
   } catch (error) {
@@ -79,7 +82,8 @@ export const saveEdits = (
   withRetry(() => runTransaction(db, async (transaction) => {
     const place = doc(db, COLLECTIONS.drafts, page.id);
     const stored = ((await transaction.get(place)).data() as Draft | undefined) ?? null;
-    if (!stored && !isNew) throw new Gone();
+    // Also when it was new here, and someone else saved it and deleted it in the meantime.
+    if (!stored && (!isNew || (await transaction.get(doc(db, COLLECTIONS.purged, page.id))).exists())) throw new Gone();
     const now = valuesOf(config, page.type, stored);
     const conflicts = Object.keys(edits).filter(
       (path) => !same(now[path], from[path]) && !same(now[path], edits[path]),
@@ -122,7 +126,11 @@ export async function publishDraft(
     const publishedPlace = doc(db, COLLECTIONS.published, page);
     const draft = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
+    if (published?.version === place.id) return;
     if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
+    // Before looking at the addresses: see `/turns` in firestore.rules.
+    const turn = doc(db, COLLECTIONS.turns, draft.type);
+    await transaction.get(turn);
 
     const copies = publication<unknown>(draft, published ?? newest?.version ?? null, { item: page, version: place.id }, { uid, now: serverTimestamp() }, what);
     for (const language of [...(what.main ? [config.site.language] : []), ...what.translations]) {
@@ -131,6 +139,7 @@ export async function publishDraft(
       const slug = language === config.site.language ? copies.published.slug : copies.published.translations[language]?.slug;
       if (slug && (await isTaken(db, config, draft, page, slug))) throw new NotWhatWasChecked();
     }
+    transaction.set(turn, { at: serverTimestamp() });
     putOnWebsite(db, transaction, copies);
   }));
   return place.id;
@@ -179,13 +188,29 @@ export const setInBin = (db: Firestore, config: Config, item: string, uid: strin
   }));
 
 /**
- * Out of the bin and gone, with its whole history. Only owners can. The history goes first:
- * without the item nobody would find it any more.
+ * Out of the bin and gone, with its whole history. Only owners can. The item goes first, so nobody
+ * can put it back while its history disappears. Its id stays in `purged`, to find the rest.
  */
-export async function deleteForGood(db: Firestore, item: string): Promise<void> {
+export async function deleteForGood(db: Firestore, item: string, uid: string): Promise<void> {
   const place = doc(db, COLLECTIONS.drafts, item);
-  // Someone may have put it back just now. Then the history has to stay.
-  if (!((await getDoc(place)).data() as Draft | undefined)?.deletedAt) throw new NotWhatWasChecked();
+  const note = doc(db, COLLECTIONS.purged, item);
+  await withRetry(() => runTransaction(db, async (transaction) => {
+    if ((await transaction.get(note)).exists()) return;
+    // Someone may have put it back just now.
+    if (!((await transaction.get(place)).data() as Draft | undefined)?.deletedAt) throw new NotWhatWasChecked();
+    transaction.delete(place);
+    transaction.set(note, { purgedAt: serverTimestamp(), purgedBy: uid, done: false });
+  }));
+  await deleteHistory(db, item);
+}
+
+/** What is left when the connection was lost halfway. */
+export async function finishDeleting(db: Firestore): Promise<void> {
+  const left = await getDocs(query(collection(db, COLLECTIONS.purged), where('done', '==', false), limit(20)));
+  for (const { id } of left.docs) await deleteHistory(db, id);
+}
+
+async function deleteHistory(db: Firestore, item: string): Promise<void> {
   for (;;) {
     const some = await getDocs(query(collection(db, COLLECTIONS.versions), where('item', '==', item), limit(200)));
     if (some.empty) break;
@@ -193,7 +218,7 @@ export async function deleteForGood(db: Firestore, item: string): Promise<void> 
     for (const version of some.docs) batch.delete(version.ref);
     await batch.commit();
   }
-  await deleteDoc(place);
+  await updateDoc(doc(db, COLLECTIONS.purged, item), { done: true });
 }
 
 /** The order that an editor made by hand. Refused when someone else changed it in the meantime. */
@@ -283,6 +308,7 @@ export async function undoPublishing(
     const draftPlace = doc(db, COLLECTIONS.drafts, page);
     const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const live = (await transaction.get(doc(db, COLLECTIONS.published, page))).data() as Published | undefined;
+    if (live?.version === place.id) return;
     if (!stored || live?.version !== published || live.revision !== stored.revision || !wasReplaced(before.version, live)) throw new NotWhatWasChecked();
     const languages = Object.keys(live.translations);
     if (!languages.every((language) => isSame(live.translations[language], stored.translations[language]))) throw new NotWhatWasChecked();

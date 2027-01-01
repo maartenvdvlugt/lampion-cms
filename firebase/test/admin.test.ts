@@ -114,6 +114,19 @@ test('a draft with mistakes is not published, also when the screen missed it', a
   await assert.rejects(publishing, NotWhatWasChecked);
 });
 
+test('two people publish the same address at the same moment: only one gets it', async () => {
+  const fields = { date: '2027-01-01', text: [{ id: 'a', type: 'quote', text: 'Hi', source: '' }] };
+  for (let round = 0; round < 5; round++) {
+    const both = { owner: `one-${round}`, editor: `two-${round}` };
+    for (const [who, id] of Object.entries(both)) await put(as(who), `drafts/${id}`, draftBy(who, 'news', { title: `Trip ${round}`, fields }));
+    const done = await Promise.allSettled(
+      Object.entries(both).map(([who, id]) => publishDraft(as(who), bikeShop, id, who, { revision: 1, isOnWebsite: false })),
+    );
+    assert.deepEqual(done.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+    assert.ok(done.some((one) => one.status === 'rejected' && one.reason instanceof NotWhatWasChecked));
+  }
+});
+
 test('an old version of a page does not change who may see it', async (t) => {
   const page = await open(t, 'editor', 'home');
   page.change(HEADING, 'For everyone');

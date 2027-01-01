@@ -2,8 +2,9 @@ rules_version = '2';
 
 // Lampion CMS: who may see, add and delete photos and files. Explained in docs/security-rules.md.
 //
-// Firebase allows at most two database lookups per check here. A team member with a
-// custom role already needs both, so a rule with a third lookup will not work.
+// Firebase allows at most two database lookups per check here. A team member with a custom role
+// already needs both, so a rule with a third lookup will not work. That is why firestore.rules decides
+// who may upload, in `uploads`, and this file only looks whether that happened.
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -43,13 +44,20 @@ service firebase.storage {
 
       // Photos and PDF only. SVG and HTML files are refused, because they can contain scripts.
       // Firebase also calls replacing a file "create", so we check that there is none yet.
-      allow create: if can('content.edit')
+      allow create: if isTeam()
         && resource == null
+        && isAskedFor(firestore.get(docPath('uploads', file.split('[.]')[0])).data)
         && audience.matches('^[a-z][a-z0-9-]{0,39}$')
         && file.matches('^[A-Za-z0-9_-]{20,64}[.](jpg|png|webp|avif|gif|pdf)$')
         // What the browser is told about a file always fits its name.
         && request.resource.contentType == kindOf(file)
         && request.resource.size <= 5 * 1024 * 1024;
+      function isAskedFor(asked) {
+        return asked.createdBy == request.auth.uid
+          && asked.createdAt > request.time - duration.value(10, 'm')
+          && asked.audience == audience
+          && asked.kind == file.split('[.]')[1];
+      }
       // A changed photo is a new file, so an old version of a page keeps its own photo.
       allow update: if false;
       allow delete: if can('content.purge');

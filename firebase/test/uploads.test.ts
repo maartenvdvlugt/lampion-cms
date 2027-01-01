@@ -6,9 +6,9 @@ import type { FirebaseStorage } from 'firebase/storage';
 import { DOWNLOADS, IMAGES } from '../../packages/core/src/media.ts';
 import type { Draft } from '../../packages/core/src/index.ts';
 import { checkStorage, deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, upload, usesOf, type Kind, type Ready } from '../../packages/admin/src/media.ts';
-import { deleteForGood, NotWhatWasChecked } from '../../packages/admin/src/store.ts';
+import { deleteForGood, finishDeleting, Gone, NotWhatWasChecked, saveEdits, setInBin } from '../../packages/admin/src/store.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
-import { as, clearPhotos, draftBy, edited, no, now, publish, put, read, remove, see, setUp, storageAs, withoutRules, yes } from './helpers.ts';
+import { as, clearPhotos, draftBy, edited, no, now, publish, purge, put, read, remove, see, setUp, storageAs, withoutRules, yes } from './helpers.ts';
 
 setUp();
 beforeEach(clearPhotos);
@@ -138,17 +138,40 @@ test('the bin: an owner empties it for good, with the history', async () => {
   await put(as('editor'), 'drafts/bin-1', draftBy('editor', 'news', { title: 'Old' }));
   await publish(as('editor'), 'editor', 'bin-1');
   // On the website, so not in the bin.
-  await assert.rejects(deleteForGood(as('owner'), 'bin-1'), NotWhatWasChecked);
+  await assert.rejects(deleteForGood(as('owner'), 'bin-1', 'owner'), NotWhatWasChecked);
   assert.equal(await versions(), 1);
 
   await withoutRules(async (db) => {
     await remove(db, 'published/bin-1');
     await updateDoc(doc(db, 'drafts', 'bin-1'), { deletedAt: now() });
   });
-  await no(deleteForGood(as('editor'), 'bin-1'));
+  await no(deleteForGood(as('editor'), 'bin-1', 'editor'));
   assert.equal(await versions(), 1);
-  await deleteForGood(as('owner'), 'bin-1');
+  await deleteForGood(as('owner'), 'bin-1', 'owner');
   assert.equal(await versions(), 0);
   assert.equal(await read('drafts/bin-1'), undefined);
+  assert.equal((await read<{ done: boolean }>('purged/bin-1')).done, true);
   assert.ok(await read('versions/first-home'));
+  // Someone who still had it open as something new can't bring it back.
+  const again = saveEdits(as('editor'), bikeShop, { id: 'bin-1', type: 'news' }, 'editor', { title: 'Back' }, {}, true);
+  await assert.rejects(again, Gone);
+});
+
+test('the bin: what stopped halfway is finished later, and putting something back keeps its history', async () => {
+  for (const id of ['bin-1', 'bin-2']) {
+    await put(as('editor'), `drafts/${id}`, draftBy('editor', 'news', { title: id }));
+    await publish(as('editor'), 'editor', id);
+    await remove(as('editor'), `published/${id}`);
+    await setInBin(as('editor'), bikeShop, id, 'editor', true);
+  }
+  const versions = async (id: string) => (await getDocs(query(collection(as('owner'), 'versions'), where('item', '==', id)))).size;
+  await purge(as('owner'), 'owner', 'bin-1');
+  assert.equal(await versions('bin-1'), 1);
+  await finishDeleting(as('owner'));
+  assert.equal(await versions('bin-1'), 0);
+
+  // At the same moment: it is back with its history, or it is gone.
+  await Promise.allSettled([setInBin(as('editor'), bikeShop, 'bin-2', 'editor', false), deleteForGood(as('owner'), 'bin-2', 'owner')]);
+  const isThere = (await read('drafts/bin-2')) !== undefined;
+  assert.equal(await versions('bin-2'), isThere ? 1 : 0);
 });

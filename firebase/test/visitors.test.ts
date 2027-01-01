@@ -1,7 +1,7 @@
 /** Members in the admin, and what is only for them, against the real security rules. */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { deleteDoc, doc, setDoc, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import type { Draft, Published } from '../../packages/core/src/index.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
 import { NotWhatWasChecked } from '../../packages/admin/src/store.ts';
@@ -51,6 +51,40 @@ test('who waits, and who an owner decided about', async (t) => {
   assert.equal((await look('', 1))[1], true);
   assert.deepEqual(uids((await look(' GOL', 50))[0]), ['gold off']);
   assert.deepEqual((await look('old', 50))[0], []);
+  // Someone who waits is found too, also when the list of requests is full.
+  assert.deepEqual(uids((await look('pend', 50))[0]), ['pending waiting']);
+});
+
+test('removing yourself does not get you past an owner who refuses you', async () => {
+  const owner = as('owner');
+  const record = (email: string) => ({ email, name: 'x', audiences: {}, blocked: false, createdAt: serverTimestamp() });
+  // Gone just before the owner decides.
+  await yes(deleteDoc(doc(as('pending'), 'visitors/pending')));
+  await yes(decide(owner, someone('pending', 'waiting'), false));
+  assert.equal((await read<{ blocked: boolean }>('visitors/pending')).blocked, true);
+  const again = as('again', { email: 'pending@x.nl' });
+  await no(setDoc(doc(again, 'visitors/again'), record('pending@x.nl')));
+
+  // Gone, and already back as someone new.
+  await withoutRules(async (db) => {
+    await deleteDoc(doc(db, 'visitors/gold'));
+    await setDoc(doc(db, 'visitors/gold2'), { ...record('gold@x.nl'), audiences: { gold: true } });
+  });
+  await yes(decide(owner, someone('gold', 'member'), false));
+  const { blocked, audiences } = await read<{ blocked: boolean; audiences: object }>('visitors/gold2');
+  assert.deepEqual([blocked, audiences], [true, {}]);
+  assert.ok(await read('blocked/gold@x.nl'));
+
+  // An owner only makes a record to refuse someone.
+  const make = (wrong: object, block = true) => {
+    const batch = writeBatch(owner);
+    batch.set(doc(owner, 'visitors/made'), { ...record('made@x.nl'), blocked: true, ...wrong });
+    if (block) batch.set(doc(owner, 'blocked/made@x.nl'), { blockedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await no(make({}, false));
+  for (const wrong of [{ blocked: false }, { audiences: { members: true } }, { more: 1 }]) await no(make(wrong));
+  await yes(make({}));
 });
 
 test('an owner chooses who can sign up', async (t) => {

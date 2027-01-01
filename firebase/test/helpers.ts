@@ -103,6 +103,20 @@ export const publish = async (
   return ids.version;
 };
 
+/** Deletes something in the bin for good, without its history. */
+export const purge = (db: Firestore, uid: string, id: string, wrong: object = {}) => {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'drafts', id));
+  batch.set(doc(db, 'purged', id), { purgedAt: now(), purgedBy: uid, done: false, ...wrong });
+  return batch.commit();
+};
+
+/** Asks to store a file, which has to happen before storing it. */
+export const askUpload = (uid: string, path: string, wrong: object = {}) => {
+  const [, audience, id, kind] = /^media\/([^/]*)\/([^.]*)\.(.*)$/.exec(path)!;
+  return put(as(uid), `uploads/${id}`, { audience, kind, createdAt: now(), createdBy: uid, ...wrong });
+};
+
 /** Accepts an invitation the way the admin does. */
 export const join = (db: Firestore, uid: string, change: object = {}, useUp = true) => {
   const member = { role: 'editor', email: `${uid}@x.nl`, inviteCode: INVITE, ...change };
@@ -155,7 +169,7 @@ export function setUp(): void {
       add('roles/sly', { rights: ['people.manage', 'roles.manage', 'team.manage', 'owner'] });
       add(`invites/${INVITE}`, { email: 'new@x.nl', role: 'editor', expiresAt: inDays(1) });
       add('settings/visitors', { signup: 'approval' });
-      add('settings/project', { plan: 'spark', uploads: false });
+      add('settings/project', { plan: 'blaze', uploads: true });
       add('settings/forms', { open: true, keepDays: 90 });
 
       const visitors = {
