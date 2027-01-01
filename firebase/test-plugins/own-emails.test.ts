@@ -92,9 +92,13 @@ test('own emails: the button never leads to another website', async () => {
 
 test('own emails: one person gets at most three an hour, and when it is full Firebase takes over', async () => {
   const { sent, fetch } = service();
-  for (let i = 0; i < 5; i++) await ask(fetch, password);
-  assert.equal(sent.length, LOGIN_LIMIT.each);
+  for (let i = 1; i < LOGIN_LIMIT.each!; i++) await ask(fetch, password);
   assert.equal((await read('plugins/email'))?.fullUntil, undefined);
+  for (let i = 0; i < 3; i++) await ask(fetch, password);
+  assert.equal(sent.length, LOGIN_LIMIT.each);
+  // Otherwise a stranger who asks three times keeps this person from a new password.
+  assert.ok((await read('plugins/email'))?.fullUntil.toMillis() > Date.now());
+  await db.doc('plugins/email').update({ fullUntil: null });
   const hour = Math.floor(Date.now() / 3_600_000);
   await db.doc('usage/login-emails').set({ hour, inHour: LOGIN_LIMIT.hour - 1, day: Math.floor(hour / 24), inDay: 50, events: [] });
   assert.ok(await ask(fetch, password));

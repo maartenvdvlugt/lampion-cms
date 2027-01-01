@@ -15,6 +15,7 @@ import {
   localeOf,
   parseItem,
   pathIn,
+  safeOrigin,
   structuredData,
   websiteData,
   type Config,
@@ -136,6 +137,7 @@ const pathOf = async (params: Params) => `/${((await params).path ?? []).join('/
 export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions<NoInfer<T>>): Lampion<T> {
   const { admin, refreshAfter = 3600, titleOf, accountTexts: ownTexts = {}, ...rest } = options;
   const { firebase, local } = options;
+  const adminOrigin = safeOrigin(admin);
   if (config.visitors !== undefined && firebase.apiKey === undefined) {
     throw new Error('Visitors can log in on this website, so createLampion needs firebase.apiKey. Find it in the Firebase console: Project settings, Your apps.');
   }
@@ -243,10 +245,10 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
      * All that a stranger can reach with it is that the website reads its public content again.
      */
     async refresh(request) {
-      const { origin } = new URL(admin);
-      if (request.headers.get('origin') !== origin) return new Response(null, { status: 403 });
-      const headers = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
-      const type = (await request.text()).trim();
+      if (request.headers.get('origin') !== adminOrigin) return new Response(null, { status: 403 });
+      const headers = { 'Access-Control-Allow-Origin': adminOrigin, Vary: 'Origin' };
+      const type = (await shortText(request))?.trim();
+      if (type === undefined) return new Response(null, { status: 413, headers });
       if (!Object.hasOwn(config.types, type)) return new Response(null, { status: 400, headers });
       // Only marks what Next.js remembers as old. It stays until there is a new answer, so the website
       // stays online when Firestore doesn't answer. With `expire: 0` every page would fail then.
@@ -347,6 +349,21 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       );
     },
   };
+}
+
+/** The name of a type has at most 40 letters. Anyone can send more, so this stops reading in time. */
+async function shortText(request: Request, max = 100): Promise<string | undefined> {
+  const reader = request.body?.getReader();
+  let bytes = new Uint8Array();
+  for (;;) {
+    const { done, value } = (await reader?.read()) ?? { done: true, value: undefined };
+    if (done) return new TextDecoder().decode(bytes);
+    if (bytes.length + value!.length > max) {
+      void reader!.cancel().catch(() => {});
+      return undefined;
+    }
+    bytes = new Uint8Array([...bytes, ...value!]);
+  }
 }
 
 /** The first photo of an item, for social media. */

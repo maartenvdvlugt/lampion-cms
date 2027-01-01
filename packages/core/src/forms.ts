@@ -319,7 +319,7 @@ export interface Message {
 }
 
 /** Characters that are invisible, or that turn the text after them around to mislead people. */
-const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 const clean = (value: string): string => value.replace(/\r\n?/g, '\n').replace(HIDDEN, '');
 
 /** Reads a stored message. Never fails, whatever a stranger stored. Show every value as text, never as HTML. */

@@ -37,8 +37,9 @@ export function lampionPlugins({ config, admin }: PluginOptions) {
     const address = defineSecret('LAMPION_REBUILD_ADDRESS');
     const options = { secrets: [address], timeoutSeconds: 180 };
     const afterChange = (collection: string) =>
-      onDocumentWritten(when(`${collection}/{id}`, options), async ({ id }) => {
-        await rebuildWhenQuiet(workWith(address.value()), id);
+      onDocumentWritten(when(`${collection}/{id}`, options), async ({ id: event }) => {
+        // Of this one change, and not of the document: two changes of one page are two events.
+        await rebuildWhenQuiet(workWith(address.value()), event);
       });
     return {
       rebuildAfterPublishing: afterChange(COLLECTIONS.published),

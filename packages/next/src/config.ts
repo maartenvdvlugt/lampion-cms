@@ -1,4 +1,5 @@
 /** For next.config.ts. */
+import { safeOrigin } from '@lampion-cms/core';
 import type { NextConfig } from 'next';
 
 /**
@@ -6,7 +7,7 @@ import type { NextConfig } from 'next';
  * for the preview. For others it stops clickjacking: your website hidden inside theirs.
  */
 export function withLampion({ admin }: { admin: string }, config: NextConfig = {}): NextConfig {
-  const { origin } = new URL(admin);
+  const origin = safeOrigin(admin);
   // Next.js keeps answers from the build before this one. See `request` in index.tsx.
   process.env.LAMPION_BUILD ??= String(Date.now());
   return {

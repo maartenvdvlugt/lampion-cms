@@ -8,6 +8,20 @@
 import type { Content } from './items.ts';
 import { isObject } from './problems.ts';
 
+/**
+ * Whether nobody on the way can read or change what goes to this address. Without https, anyone on the
+ * same network could. Only on your own computer that can't happen.
+ */
+export function isSafeOrigin(address: string): boolean {
+  const { protocol, hostname } = new URL(address);
+  return protocol === 'https:' || (protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname));
+}
+/** The origin of the admin or the website, for everything that drafts go through. */
+export function safeOrigin(address: string): string {
+  if (!isSafeOrigin(address)) throw new Error(`Lampion: "${address}" has to start with https://, because drafts go through it. Only "localhost" works without.`);
+  return new URL(address).origin;
+}
+
 /** What the admin hands over. Read `data` with `parseItem`, like everything else. */
 export interface Preview {
   id: string;
@@ -26,7 +40,7 @@ const GIVE = 'lampion:preview';
  */
 export function askForPreview(admin: string, patience = 2000): Promise<Preview | null> {
   if (window.parent === window) return Promise.resolve(null);
-  const origin = new URL(admin).origin;
+  const origin = safeOrigin(admin);
   return new Promise((resolve) => {
     const finish = (preview: Preview | null) => {
       removeEventListener('message', listen);
@@ -52,7 +66,7 @@ export function givePreview(
   preview: () => { id: string; data: PreviewContent },
   onAsked: () => void,
 ): () => void {
-  const { origin } = new URL(website);
+  const origin = safeOrigin(website);
   const listen = (event: MessageEvent<unknown>) => {
     if (event.origin !== origin || event.source !== frame.contentWindow) return;
     if (!isObject(event.data) || event.data.kind !== ASK) return;

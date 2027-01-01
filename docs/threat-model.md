@@ -87,6 +87,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
 - `examples/test-next/next.test.ts`: what is for members is nowhere for someone without a login
 - `examples/test-next/next.test.ts`: a member logs in, sees what is for members, and logs out
+- `examples/test-next/next.test.ts`: another member in the same browser never sees what was loaded for the one before
 - `examples/test-next/next.test.ts`: access ends at once, and a login for the admin never stays on the website
 - `examples/test-next/next.test.ts`: visitors search with the keyboard, in their own language, and never find what is not public
 - `firebase/test/admin.test.ts`: an old version of a page does not change who may see it
@@ -120,7 +121,7 @@ What stays: an editor whose login is stolen can publish what that editor can pub
 
 Through a field, a link, a photo or a file. In the browser of a visitor or an editor.
 
-What stops it: content is never HTML. `parseItem` only lets known kinds of values, links and addresses through, and limits how long they can be. Uploads are photos and PDF, and the kind fits the name. In the admin, the headers also refuse scripts from anywhere else.
+What stops it: content is never HTML. `parseItem` only lets known kinds of values, links and addresses through, and limits how long they can be. Uploads are photos and PDF, and the kind fits the name. Before an owner deletes a photo, the admin looks for it in the pages themselves, and not in the list that each page has. In the admin, the headers also refuse scripts from anywhere else.
 
 - `packages/core/test/content.test.ts`: links: only ordinary links are allowed
 - `packages/core/test/content.test.ts`: rich text: bad content is dropped and the rest stays
@@ -128,17 +129,19 @@ What stops it: content is never HTML. `parseItem` only lets known kinds of value
 - `packages/core/test/ready-made.test.ts`: structured data: nothing for members, nothing without a description of the type, and no way out of the script
 - `packages/core/test/threat-model.test.ts`: content never becomes HTML
 - `firebase/test/media.test.ts`: only photos and PDF, of a normal size, with an unguessable name
+- `firebase/test/uploads.test.ts`: what a page says about its own files is never believed
 
-What stays: a website that doesn't use `parseItem`. With `packages/website` or `packages/next` you can't forget it, because they only give checked content. Without them, [the instructions for AI tools](ai-instructions-for-websites.md) say it, and nothing enforces it.
+What stays: the rules can't look inside a file. So someone with the login of an editor can go around the admin, and store a photo that is small to download and huge to show. And a website that doesn't use `parseItem` has no protection. With `packages/website` or `packages/next` you can't forget it, because they only give checked content. Without them, [the instructions for AI tools](ai-instructions-for-websites.md) say it, and nothing enforces it.
 
 ### 5. Trick an editor, or listen in, from another website
 
 Put the admin invisibly inside a page, send a false preview, or catch a draft on its way to the preview.
 
-What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame.
+What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame. Both addresses need https, so nobody on the same network can read a draft on its way.
 
 - `examples/test/admin.test.ts`: another website can not show the admin inside itself
 - `examples/test/admin.test.ts`: preview, history and putting an old version back
+- `packages/core/test/content.test.ts`: config: drafts never go over an address without https
 - `examples/test-next/next.test.ts`: only the admin can show the website inside itself, and only the admin can ask for a refresh
 
 What stays: a website without Next.js has to send `frame-ancestors` itself.
@@ -169,8 +172,9 @@ What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in 
 
 The admin reads [one file about new versions](updating.md#what-the-admin-asks-and-what-it-tells) from docs.lampion.dev. Who gets hold of that website can show a false notice, or hide a real one. They can't add words or a link, and nothing is installed by itself: a developer does that.
 
-A release is made on GitHub, by a job that runs no packages. It only starts after all tests on `main`, and the code only gets there through a pull request.
+A release is made on GitHub, by a job that runs no packages. It only starts after all tests on `main`, and the code only gets there through a pull request. Who gets a release, and who hears about one, both only trust a tag on code that was on `main` itself and says it is that version.
 
+- `scripts/test/releases.test.ts`: releases: developers and owners only get what is released
 - `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
 - `packages/admin/test/updates.test.ts`: updates: a strange file is the same as no file, and nothing in it is ever shown
 - `packages/admin/test/updates.test.ts`: updates: the admin sends nothing along, and asks once a day
@@ -201,7 +205,7 @@ What stays: whoever fills the 30 places of an hour keeps real visitors out until
 
 What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the service in the config, and doesn't follow when that sends it on. Emails only go to the address that someone on the team logs in with, and the plug-in looks up who is on the team right then.
 
-[Login emails in our own words](plug-ins.md#login-emails-and-invitations-in-your-own-words) are different: a stranger can ask for one. So the request only has an address, a language and a page to go back to. The email only goes to the address of a login that exists, Firebase makes the link, and the page has to be on the website or the admin. What was asked is deleted right away. The words come from an owner, and never become HTML. When the service fails or a limit is reached, Firebase's standard emails take over, so nobody can keep others from a new password this way.
+[Login emails in our own words](plug-ins.md#login-emails-and-invitations-in-your-own-words) are different: a stranger can ask for one. So the request only has an address, a language and a page to go back to. The email only goes to the address of a login that exists, Firebase makes the link, and the page has to be on the website or the admin. What was asked is deleted right away. The words come from an owner, and never become HTML. When the service fails or a limit is reached, also the limit for one person, Firebase's standard emails take over, so nobody can keep others from a new password this way.
 
 - `firebase/test/plugins.test.ts`: only an owner can ask to build the website again, and only that
 - `firebase/test/plugins.test.ts`: only a plug-in says whether it works, and only owners read it

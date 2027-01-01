@@ -9,6 +9,7 @@ import { safeImageAddress } from './links.ts';
 import type { WebsitePhoto } from './media.ts';
 import { accountPath, LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 import { checkPlugins, type Plugins } from './plugins.ts';
+import { isSafeOrigin } from './preview.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
 export type KnownAudience = 'public' | 'members';
@@ -112,6 +113,8 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
 
   if (!URL.canParse(config.site.url) || !/^https?:$/.test(new URL(config.site.url).protocol)) {
     mistakes.push(`site.url is "${config.site.url}", but must be a full address such as "https://example.com".`);
+  } else if (!isSafeOrigin(config.site.url)) {
+    mistakes.push(`site.url is "${config.site.url}", but has to start with https://. The preview sends drafts there.`);
   }
   (config.photos ?? []).forEach(({ address, alt }, i) => {
     if (safeImageAddress(address) === null) mistakes.push(`photos.${i}.address is "${address}", but must look like "/photos/shop.jpg".`);

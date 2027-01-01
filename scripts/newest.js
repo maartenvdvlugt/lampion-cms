@@ -5,6 +5,7 @@
  * Plain JavaScript without packages, because it runs before "npm install", also on an old Node.js.
  */
 import { spawnSync } from 'node:child_process';
+import { newestRelease } from './releases.js';
 
 const windows = process.platform === 'win32';
 const git = (...options) => {
@@ -15,8 +16,8 @@ const git = (...options) => {
 
 if (git('status', '--porcelain', '--untracked-files=no')) stop('You changed something in this folder. Save it with Git first, or put it back with "git restore .".');
 git('fetch', '--quiet', '--tags', 'origin');
-const newest = git('tag', '--list', '--sort=-version:refname').split('\n').find((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
-if (newest) git('checkout', '--quiet', newest);
+const newest = newestRelease(git, 'origin/main');
+if (newest) git('checkout', '--quiet', `refs/tags/${newest}`);
 else {
   git('checkout', '--quiet', 'main');
   git('merge', '--quiet', '--ff-only', 'origin/main');

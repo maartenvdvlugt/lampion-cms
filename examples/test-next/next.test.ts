@@ -198,6 +198,7 @@ test('only the admin can show the website inside itself, and only the admin can 
   assert.equal((await refresh({ Origin: ADMIN })).status, 204);
   assert.equal((await refresh({ Origin: 'https://evil.example' })).status, 403);
   assert.equal((await refresh({})).status, 403);
+  assert.equal((await refresh({ Origin: ADMIN }, 'contact'.padEnd(5_000_000))).status, 413);
   for (const type of ['nope', '__proto__', '']) assert.equal((await refresh({ Origin: ADMIN }, type)).status, 400, type);
 });
 
@@ -508,6 +509,32 @@ test('access ends at once, and a login for the admin never stays on the website'
   await page.reload();
   await page.getByRole('heading', { name: 'Log in' }).waitFor();
   assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('firebase:authUser'))), false);
+  await page.context().close();
+});
+
+test('another member in the same browser never sees what was loaded for the one before', async () => {
+  const members = (...names: string[]) => ({ audiences: { mapValue: { fields: Object.fromEntries(names.map((name) => [name, { booleanValue: true }])) } } });
+  const login = () => Object.entries(localStorage).find(([key]) => key.startsWith('firebase:authUser'))!;
+  await change('visitors/sem', members('members'));
+  const sem = await open(`${WEBSITE}/account`);
+  await logInOnWebsite(sem, VISITORS.sem.email);
+  await sem.getByRole('heading', { name: 'You’re logged in' }).waitFor();
+  const [key, value] = await sem.evaluate(login);
+  await sem.context().close();
+
+  const page = await open(`${WEBSITE}/account`);
+  await logInOnWebsite(page, VISITORS.mila.email);
+  await page.getByRole('heading', { name: 'You’re logged in' }).waitFor();
+  await page.goto(`${WEBSITE}/club`);
+  await page.getByText('Please keep them between us.').waitFor();
+  const other = await page.context().newPage();
+  await other.goto(`${WEBSITE}/account`);
+  // In one step, so without a moment in which nobody is logged in.
+  const again = page.waitForRequest((request) => request.method() === 'POST' && request.url().startsWith(WEBSITE));
+  await other.evaluate(([name, login]) => localStorage.setItem(name!, login!), [key, value]);
+  await again;
+  await page.getByText('Please keep them between us.').waitFor();
+  await change('visitors/sem', members());
   await page.context().close();
 });
 

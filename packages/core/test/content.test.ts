@@ -14,6 +14,7 @@ import {
   parseBlocks,
   parseFields,
   parseItem,
+  safeOrigin,
   publication,
   restoredDraft,
   safeImageAddress,
@@ -268,6 +269,15 @@ test('fields: empty required fields are reported for every kind', () => {
   // A yes or no question always has an answer.
   const expected = Object.keys(everyKind).filter((name) => name !== 'yesNo');
   assert.deepEqual(codes(problems), expected.map((name) => `fields.${name}: required`));
+});
+
+test('config: drafts never go over an address without https', async () => {
+  const types = { contact: { label: 'Contact', amount: 'one' as const, path: '/contact', fields: { text: field.longText({ label: 'Text' }) } } };
+  const at = (url: string) => defineConfig({ site: { name: 'X', url, language: 'en' }, types });
+  assert.ok(at('http://localhost:3000') && at('https://shop.example'));
+  for (const url of ['http://shop.example', 'http://localhost.shop.example', 'http://192.168.1.5']) assert.throws(() => at(url), /https:\/\//, url);
+  assert.equal(safeOrigin('http://127.0.0.1:5174/#/x'), 'http://127.0.0.1:5174');
+  for (const admin of ['http://shop.web.app', 'http://localhost@shop.example', 'ftp://localhost']) assert.throws(() => safeOrigin(admin), /https:\/\//, admin);
 });
 
 test('config: mistakes are explained together', () => {

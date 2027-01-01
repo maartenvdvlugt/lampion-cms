@@ -81,12 +81,13 @@ export {
 export {
   EMAIL_SERVICES, MAX_RECIPIENTS, PLUGIN_PROBLEMS, REBUILD_HOSTS, type EmailPlugin, type EmailService, type PluginProblem, type Plugins, type RebuildHost,
 } from './plugins.ts';
-export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
+export { askForPreview, givePreview, safeOrigin, type Preview, type PreviewContent } from './preview.ts';
 export { isObject, type Parsed, type Problem, type ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightForType } from './rights.ts';
 export { sets } from './sets.ts';
 export { structuredData, websiteData, type StructuredDataOptions } from './structured-data.ts';
 export {
+  contentIn,
   isIn,
   isSame,
   slugIn,
