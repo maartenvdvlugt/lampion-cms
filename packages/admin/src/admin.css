@@ -292,6 +292,28 @@ select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); 
 .more ol { margin: 0; padding-inline-start: 20px; }
 .more li + li { margin-top: 4px; }
 
+/* ---------- Messages ---------- */
+/* Apart from the content: at the bottom, above the line. */
+.top nav.side { flex: 1 0 auto; }
+.top .low nav { flex: none; }
+.top .side .inbox { margin-top: auto; }
+.top .side a:has(+ .inbox) { margin-bottom: 14px; }
+.mail + .mail { border-top: 1px solid var(--hair); }
+.mail summary, .mail > .open { display: flex; align-items: center; gap: 4px 10px; min-height: 52px; padding: 8px 14px; }
+.mail summary:hover, .mail > .open:hover { background: #f8fafb; }
+.mail b { overflow-wrap: anywhere; }
+.mail .dot { background: var(--bad); }
+.mail .time { margin-inline-start: auto; font-size: 15px; text-align: end; }
+.mail details > div { padding: 4px 14px 0; }
+.mail dl { display: grid; gap: 10px; max-width: 65ch; }
+.mail dt { font-size: 14px; color: var(--soft); }
+.mail dd { white-space: pre-line; overflow-wrap: anywhere; }
+.picks { padding-top: 0; }
+.older { margin-top: 12px; }
+.open[data-indeterminate] .box { border-color: var(--slate2); background: linear-gradient(#fff, #fff) center/10px 2px no-repeat var(--slate2); }
+.btn[data-disabled] { opacity: .5; cursor: default; }
+.set .lab select { margin-inline-start: 4px; }
+
 /* ---------- Media ---------- */
 .ups { display: flex; flex-wrap: wrap; gap: 10px; }
 .cam { display: none; }
@@ -377,6 +399,9 @@ mark { padding: 0 2px; border-radius: 2px; background: var(--glow2); color: inhe
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: #fff; color: var(--ink);
   }
   .top .tabs a { flex: 1; flex-direction: column; justify-content: center; gap: 1px; min-height: 52px; font-size: 14px; }
+  .top .tabs a { position: relative; }
+  .top .tabs .num { position: absolute; top: 3px; inset-inline-start: calc(50% + 6px); min-width: 18px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 18px; }
+  .menu .inbox { margin-top: 20px; }
   .top .tabs a:hover { background: var(--ground); }
   .top .tabs a[aria-current] { background: var(--slate); color: #fff; }
   .top .tabs :focus-visible { outline-color: var(--slate2); }

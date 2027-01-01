@@ -152,6 +152,79 @@ test('a visitor sends a message in their own language', async () => {
   await page.context().close();
 });
 
+test('an editor reads messages and deletes one, and an owner switches forms off', async () => {
+  const visitor = await open();
+  const write = async (name: string) => {
+    await visitor.goto(`${WEBSITE}/contact`);
+    await visitor.getByLabel('Your name').fill(name);
+    await visitor.getByLabel('Your email address').fill('bo@example.com');
+    await visitor.getByLabel('Your message').fill('Hello <b>there</b>');
+    await visitor.getByRole('button', { name: 'Send' }).click();
+  };
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.daan.email);
+  await heading(page, 'Pages');
+  await write('Bo <img src=x onerror=alert(1)>');
+  await visitor.getByText('Thank you. We answer within two days.').waitFor();
+  const link = page.getByRole('link', { name: /^Messages/ });
+  await link.click();
+  await heading(page, 'Messages');
+  const bo = page.getByRole('listitem').filter({ hasText: 'Bo <img src=x onerror=alert(1)>' });
+  await bo.getByText('New:').waitFor();
+  const unread = async () => Number(/(\d+) new message/.exec((await link.textContent()) ?? '')?.[1] ?? 0);
+  const before = await unread();
+  assert.ok(before > 0);
+  await bo.locator('summary').click();
+  await bo.getByText('Hello <b>there</b>').waitFor();
+  await bo.getByText('New:').waitFor({ state: 'detached' });
+  assert.equal(await unread(), before - 1);
+  assert.equal(await bo.getByRole('link', { name: 'Reply by email' }).getAttribute('href'), 'mailto:bo%40example.com?subject=Kade%20Cycles');
+  await checkAccessibility(page);
+
+  await bo.getByRole('button', { name: 'Delete' }).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByText('Delete 1 message for good?').waitFor();
+  await question.getByRole('button', { name: 'Delete for good' }).click();
+  await page.getByText('1 message deleted').waitFor();
+  await bo.waitFor({ state: 'detached' });
+
+  const named = (name: string) => page.locator('.mail b', { hasText: name });
+  // Many at once, such as after a flood of spam.
+  for (const name of ['Spam one', 'Spam two']) {
+    await write(name);
+    await named(name).waitFor();
+  }
+  await page.getByRole('button', { name: 'Select' }).click();
+  for (const name of ['Spam one', 'Spam two']) await named(name).click();
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Delete (2)' }).click();
+  await question.getByRole('button', { name: 'Delete for good' }).click();
+  await page.getByText('2 messages deleted').waitFor();
+  assert.equal(await page.getByText('Spam').count(), 0);
+
+  const owner = await open();
+  await logIn(owner, PEOPLE.noor.email);
+  await owner.getByRole('link', { name: 'Settings' }).click();
+  await heading(owner, 'Settings');
+  await owner.getByLabel('Keep messages', { exact: true }).selectOption('30 days');
+  await checkAccessibility(owner);
+  await owner.getByRole('alertdialog').getByRole('button', { name: 'Delete older messages' }).click();
+  await owner.getByText('Saved', { exact: true }).waitFor();
+  const isOpen = owner.getByText('Visitors can send messages');
+  await isOpen.click();
+  await page.getByText('Forms are off.').waitFor();
+  await page.getByText('Deleted after 30 days.').waitFor();
+  await write('Too late');
+  await visitor.getByRole('alert').getByText('Your message wasn’t sent.').waitFor();
+  await owner.getByRole('link', { name: /^Messages/ }).click();
+  await heading(owner, 'Messages');
+  await checkAccessibility(owner);
+  await owner.getByRole('main').getByRole('link', { name: 'Settings' }).click();
+  await isOpen.click();
+  await owner.getByText('Saved', { exact: true }).waitFor();
+  await Promise.all([page, visitor, owner].map((one) => one.context().close()));
+});
+
 const { defaultBrowserType: _, ...PHONE } = devices['iPhone 13']!;
 for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
   test(`on a ${name}: change a page, check it, publish it, see it on the website`, async () => {
@@ -904,7 +977,7 @@ for (const [name, width, height] of [['a small phone', 320, 560], ['a computer a
     const page = await open({ viewport: { width, height } });
     await logIn(page, PEOPLE.noor.email);
     await heading(page, 'Pages');
-    const screens = ['', 'pages/repairs', 'pages/about', 'pages/about/in/nl', 'pages/home/check', 'pages/home/history', 'lists/news', 'lists/bikes', 'media', 'people', 'settings', 'menu', 'accessibility'];
+    const screens = ['', 'pages/repairs', 'pages/about', 'pages/about/in/nl', 'pages/home/check', 'pages/home/history', 'lists/news', 'lists/bikes', 'media', 'messages', 'people', 'settings', 'menu', 'accessibility'];
     for (const screen of screens) {
       await page.goto(`${ADMIN}/#/${screen}`);
       await page.getByRole('heading', { level: 1 }).waitFor();
