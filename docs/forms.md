@@ -98,7 +98,7 @@ A server function could ask for App Check only for forms, limit each visitor, an
 
 ## An email for each message
 
-Lampion doesn't send one yet. That needs an email service, and its key may never be in a browser. So it will be an optional plugin with a server function that runs when something new is in `messages`. It can read the message the same way as the admin:
+Lampion doesn't send one yet. That needs an email service, and its key may never be in a browser. So it will be an optional [plug-in](plug-ins.md) with a server function that runs when something new is in `messages`. It can read the message the same way as the admin:
 
 ```ts
 const { from, email, parts } = readMessage(config, data);

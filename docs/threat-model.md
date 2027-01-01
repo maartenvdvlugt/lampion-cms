@@ -13,11 +13,12 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 
 | Border | Who is on the other side | What guards it |
 | --- | --- | --- |
-| Firebase | Anyone, with or without a login, also without our website or admin | [The security rules](security-rules.md). Nothing else. There is no server |
+| Firebase | Anyone, with or without a login, also without our website or admin | [The security rules](security-rules.md). Nothing else |
 | The content | Whoever could write it, also around the admin | `parseItem` in `packages/core`. The rules only check the wrapper |
 | The admin | Other websites, and scripts on your own website | [Its own address and its headers](hosting-the-admin.md) |
 | The preview | Any website that puts yours in a frame, or the other way round | `packages/core/src/preview.ts` checks the sender in both directions |
 | The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
+| The plug-ins | Who may start one is decided by the rules. On the other side is the service, such as a host | They go around the rules, so they [get as little room as possible](plug-ins.md#how-they-stay-safe). No address on the internet, a fixed address to send to, and one key each |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
@@ -31,6 +32,9 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `settings/visitors` | Everyone | Owners |
 | `settings/project` | The team | Owners |
 | `settings/forms` | Everyone | Owners |
+| `settings/rebuild` | Nobody | Owners. It only holds the time, and starts a build of the website |
+| `plugins` | Owners. Only whether a plug-in works | Only the plug-in |
+| `usage` | Nobody. It counts what a plug-in did | Only the plug-in |
 | `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
 | `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
 | `blocked` | Owners. It holds email addresses of visitors without access | Owners |
@@ -146,7 +150,7 @@ Nothing stops this completely. On the free plan nobody gets a bill, and Next.js 
 
 Someone with access to the Firebase project goes around every rule. So does a service account key. A package that turns bad runs in the admin, with the login of an editor.
 
-What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
+What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. The keys of [plug-ins](plug-ins.md#keys) are in Google's Secret Manager, which everyone in the project can open. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
 
 - `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
 
@@ -163,9 +167,23 @@ What stops it: sending is closed until an owner opens it. At most 30 messages an
 
 What stays: whoever fills the 30 places of an hour keeps real visitors out until the next one. The rules can't tell people apart. And old messages are only deleted when an owner or editor opens the admin. See [Forms](forms.md#spam-and-floods).
 
+### 10. Get a key, or misuse a plug-in
+
+[A plug-in](plug-ins.md) has a key, and can do everything in the database. Someone could look for the key, start hundreds of builds, or have it send the key somewhere else.
+
+What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the host in the config, and doesn't follow when that sends it on.
+
+- `firebase/test/plugins.test.ts`: only an owner can ask to build the website again, and only that
+- `firebase/test/plugins.test.ts`: only a plug-in says whether it works, and only owners read it
+- `firebase/test-plugins/rebuild.test.ts`: rebuild: a few changes in a row are one build
+- `firebase/test-plugins/rebuild.test.ts`: rebuild: a secret that is not a build address is never called
+- `firebase/test-plugins/functions.test.ts`: plug-ins: no function can be called from the internet, and each has only its own secret
+
+What stays: functions in one project share the same rights, so a mistake in one can reach the key of another. And an editor whose login is stolen can publish again and again, and use up the builds of your host.
+
 ## One layer, and how we keep it right
 
-Lampion has no server, so there is no second check behind the rules. That makes it cheap and simple, and it makes a mistake in the rules serious. So:
+Without [plug-ins](plug-ins.md), Lampion has no server. So there is no second check behind the rules. That makes it cheap and simple, and it makes a mistake in the rules serious. So:
 
 - Every path is tried by every kind of person, and a path that isn't in that test fails it.
 - The roles in the rules and in the code are compared by a test, so they can't drift apart.

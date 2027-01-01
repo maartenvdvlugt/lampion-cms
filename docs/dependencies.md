@@ -28,6 +28,17 @@ The font, [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont
 
 Built ourselves: the screens, the forms, the toolbar and blocks of the text editor, how a text is stored, cleaning up pasted lists from Word, saving, comparing versions and the addresses of the screens.
 
+## What the plug-ins use
+
+Only for websites with a [plug-in](plug-ins.md). They run at Google, and never end up in the website or the admin.
+
+| Package | Why | Instead of |
+| --- | --- | --- |
+| `firebase-functions` | Starts our code when something changes in the database, and gives it the key. Made by Google | There is no other way that Firebase supports. It is what makes the key unreadable for a browser |
+| `firebase-admin` | Reads and writes the database from there. Made by Google. Together they bring about 210 packages, and that is the reason why they aren't installed with the website | Calling Google's API ourselves, which means building the login of the server |
+
+Left out: the packages of Netlify, Vercel, Cloudflare and email services. Each needs one request with `fetch`.
+
 ## What we only use to build and test Lampion
 
 These never end up in a website.

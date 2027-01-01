@@ -36,6 +36,7 @@ export const groups: readonly Group[] = [
       { name: 'nextjs', label: 'With Next.js', about: 'Pages, lists, preview, search engines and new content right after publishing.' },
       { name: 'languages', label: 'Languages and regions', about: 'More languages, translated addresses, and prices per country.' },
       { name: 'forms', label: 'Contact forms', about: 'Put a contact form on your website, and what stops spam.' },
+      { name: 'plug-ins', label: 'Plug-ins', about: 'Optional extras that need a secret key, such as building the website after publishing.' },
       { name: 'accessibility', label: 'Accessibility', about: 'The tips that editors see, what you check yourself, and how to try the admin with a screen reader.' },
       { name: 'ai-instructions-for-websites', label: 'Instructions for AI tools', about: 'The text for AGENTS.md in a website that uses Lampion. It says how to use it, and what never to do.' },
     ],

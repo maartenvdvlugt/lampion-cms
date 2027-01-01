@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  build: { ssr: 'index.ts', target: 'node24' },
   // Google installs these two itself, from package.json.
-  ssr: { noExternal: true, external: ['firebase-admin', 'firebase-functions'] },
+  build: { ssr: 'index.ts', target: 'node24', rolldownOptions: { external: [/^firebase-(admin|functions)\//] } },
+  ssr: { noExternal: true },
 });
