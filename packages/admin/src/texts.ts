@@ -124,6 +124,14 @@ const en = {
     add: (what: string) => `Add a ${what}`,
     remove: (what: string) => `Remove ${what}`,
     removed: (what: string) => `${what} removed`,
+    address: {
+      street: 'Street and number',
+      postalCode: 'Postal code',
+      city: 'City',
+      region: 'State or province, if needed',
+      country: 'Country',
+      sameCountry: 'Same as the website',
+    },
     emptyRow: 'Empty row',
     putBack: 'Put back',
   },
@@ -227,3 +235,10 @@ export function weekday({ locale }: Texts, day: Day, length: 'long' | 'short' = 
 /** Stored as "17:30". Shown as "17:30" or "5:30 pm". */
 export const clock = ({ locale }: Texts, time: string): string =>
   new Date(`2024-01-01T${time}:00Z`).toLocaleTimeString(locale, { timeStyle: 'short', timeZone: 'UTC' });
+
+/** Stored as "2027-05-01T19:30", the time on the clock at the place itself. */
+export const dateAndTime = ({ locale }: Texts, value: string): string =>
+  new Date(`${value}:00Z`).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
+/** "NL" becomes "Netherlands". */
+export const countryName = ({ locale }: Texts, code: string): string =>
+  new Intl.DisplayNames(locale, { type: 'region' }).of(code) ?? code;

@@ -123,8 +123,8 @@ test('rich text: bad content is dropped and the rest stays', () => {
 
 const everyKind = {
   text: field.text({ label: 'x', maxLength: 5 }),
-  email: field.text({ label: 'x', format: 'email' }),
-  phone: field.text({ label: 'x', format: 'phone' }),
+  email: field.email({ label: 'x' }),
+  phone: field.phone({ label: 'x' }),
   longText: field.longText({ label: 'x' }),
   richText: field.richText({ label: 'x' }),
   image: field.image({ label: 'x' }),

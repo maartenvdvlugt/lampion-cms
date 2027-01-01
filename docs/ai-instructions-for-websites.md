@@ -18,7 +18,8 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - `path` is '/contact' for one page, and must end in '/:slug' for many.
 - A blog needs two types: one for the page with the list ('/blog'), and one for the items ('/blog/:slug').
 - `order` is for many: 'title', 'by hand', or { field: 'date', first: 'highest' } for the newest first.
-- Fields: `field.text`, `longText`, `richText`, `image`, `file`, `number`, `price`, `yesNo`, `date`, `choice`, `link`, `openingHours`, `list`. There are no others. Don't invent options.
+- Fields: `field.text`, `longText`, `richText`, `image`, `file`, `number`, `price`, `yesNo`, `date`, `dateTime`, `email`, `phone`, `address`, `choice`, `link`, `openingHours`, `list`. There are no others. Don't invent options.
+- For a blog, products, events, a team, locations or questions, start from a set: `{ ...sets.en.product, path: '/products/:slug' }`. Also `blogPost`, `event`, `teamMember`, `location` and `faq`, and `sets.nl` for Dutch labels. Change labels to the words of the business, and leave out fields that nobody will fill in.
 - Labels are for the editor. Use the words of the business, such as "Price list", and never technical words such as "slug", "array" or "hero".
 - Don't rename a type, or change its `amount` or `section`, once there is content. Existing content would disappear from the website.
 
@@ -41,7 +42,10 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Empty fields are '', [], false or null. Handle each of them, for example by leaving out the heading above an empty list.
 - Opening hours can go past midnight. When `to` is earlier than `from`, it closes the next day.
 - Sort lists on the `sort` field of the stored document. For an order by hand, use `inOrder(config, type, items, order)` with the document `orders/<type>`.
-- Rich text is a list of blocks, not HTML. Never use `dangerouslySetInnerHTML` or `innerHTML`.
+- Rich text is a list of blocks, not HTML. Never use `dangerouslySetInnerHTML` or `innerHTML` for content.
+- Write addresses with `formatsOf(config, item.language).address(address)`, one line each, and dates with time with `.dateTime(value)`. Use `phoneLink(phone)` for the link of a phone number.
+- `dateTime` values have no time zone. To compare one with now, use `momentOf(value, config.site.timeZone)`, and never `new Date(value)`.
+- For search engines, put `structuredData(config, item)` in `<script type="application/ld+json">`. This text is made safe for a script, so here `dangerouslySetInnerHTML` is allowed. Don't write structured data yourself.
 - Use `alt=""` when `image.decorative` is true, and otherwise `image.alt`.
 - The title of the page is the only `<h1>`. Headings in rich text start at level 2.
 - Public content belongs in the HTML, so that search engines and AI assistants can read it. Content for members loads in the browser after login, and never goes in the HTML or the sitemap.

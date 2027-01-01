@@ -50,7 +50,7 @@ export const content: Record<string, Changes> = {
       },
       phone: '555 0142',
       email: 'hello@kadecycles.example',
-      address: 'Molenkade 12\nOudewaard',
+      address: { street: 'Molenkade 12', postalCode: '', city: 'Oudewaard', region: '', country: '' },
       photo: photo('shop', 'The front of our shop with a bike outside'),
     },
   },

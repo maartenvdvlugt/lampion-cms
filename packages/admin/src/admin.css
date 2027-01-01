@@ -175,6 +175,12 @@ main > .out, main > .help { padding: 0; }
 .open[data-selected] .box { border-color: var(--slate2); background: var(--slate2); }
 .open[data-selected] .box::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .open[data-focus-visible] .box { outline: 2px solid var(--slate2); outline-offset: 2px; }
+.address { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+.address label { display: block; margin-block-end: 4px; }
+.address .street, .address .region, .address .country { grid-column: 1 / -1; }
+.address select { width: 100%; }
+.address textarea.in { min-height: var(--tap); }
+.in.when { width: auto; max-width: 100%; }
 .times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .time { display: flex; align-items: center; gap: 8px; }
 select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
