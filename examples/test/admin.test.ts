@@ -232,7 +232,10 @@ test('a long text with a heading, a list, a link, a quote and a button', async (
   await page.getByText('Quote is now part 3 of 3').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Remove Quote, part 3' }).click();
   await page.getByRole('button', { name: 'Add a button' }).click();
+  // The cursor goes there a moment after the click. Typing sooner loses letters on a slow computer.
+  await page.locator('input:focus').waitFor();
   await page.keyboard.type('Call us');
+  assert.equal(await page.getByLabel('Words on the button').inputValue(), 'Call us');
   await page.getByLabel('Link', { exact: true }).last().fill('tel:5550142');
   await page.getByText('Saved', { exact: true }).waitFor();
   await checkAccessibility(page);
