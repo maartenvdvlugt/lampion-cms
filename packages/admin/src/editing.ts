@@ -2,10 +2,11 @@
  * One page while someone works on it. It lives longer than a screen, so typing isn't
  * lost when they go to another page before it is saved.
  */
-import { COLLECTIONS, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version } from '@lampion-cms/core';
+import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version, type What } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
-import { changedParts, partsOf, problemsIn, same, valuesOf, withEdits, type PageProblem, type Part, type Place, type Values } from './content.ts';
+import { changesOf, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
+import { canPublish, inLanguage, splitPath } from './translating.ts';
 
 export type Saving =
   | 'saved'
@@ -17,7 +18,7 @@ export type Saving =
   | 'refused'
   | 'conflict';
 
-export interface PageState {
+export interface PageState extends Changes {
   loaded: boolean;
   saving: Saving;
   /** What the editor sees: the saved draft with their newest typing on top. */
@@ -27,7 +28,7 @@ export interface PageState {
   publishedAt: Date | null;
   /** The version in the history that is on the website now. */
   version: string | null;
-  changes: Part[];
+  /** In the main language. */
   problems: PageProblem[];
   /** True for a new item without a letter in it. Nothing is stored yet. */
   isNew: boolean;
@@ -121,21 +122,26 @@ export class Page {
     if (!(path in this.#edits)) this.#from[path] = this.#saved()[path];
     const before = this.#state.values;
     this.#edits[path] = value;
-    if (path === 'title') this.#followTitle(before, String(value));
+    const place = splitPath(path);
+    if ((place?.path ?? path) === 'title') this.#followTitle(before, String(value ?? ''), place?.language);
     if (this.#saving !== 'conflict') this.#saveIn(PAUSE);
     this.#changed();
   }
 
   /** The address follows the title, until the item is on the website or someone chose another address. */
-  #followTitle(before: Values, title: string): void {
-    if (this.#state.live !== null || !this.parts.some(({ path }) => path === 'slug')) return;
-    const { language } = this.#config.site;
-    const made = slugFrom(String(before.title), language);
-    if (before.slug !== '' && String(before.slug).replace(/-\d+$/, '') !== made && before.slug !== made) return;
+  #followTitle(before: Values, title: string, other?: string): void {
+    const live = this.#published ?? null;
+    if (live !== null && (other === undefined || isIn(this.#config, live, other))) return;
+    if (!this.parts.some(({ path }) => path === 'slug')) return;
+    const language = other ?? this.#config.site.language;
+    const at = (path: string) => (other === undefined ? path : inLanguage(other, path));
+    const old = String(before[at('slug')] ?? '');
+    const made = slugFrom(String(before[at('title')] ?? ''), language);
+    if (old !== '' && old.replace(/-\d+$/, '') !== made && old !== made) return;
     const next = slugFrom(title, language);
     let slug = next;
     for (let copy = 2; slug !== '' && this.#isTaken(slug); copy++) slug = `${next.slice(0, MAX_SLUG - 4)}-${copy}`;
-    if (slug !== before.slug) this.change('slug', slug);
+    if (slug !== old) this.change(at('slug'), slug);
   }
 
   /** Something outside this page changed, such as which addresses are taken. */
@@ -171,8 +177,8 @@ export class Page {
     }
   }
 
-  /** Publishes what the editor sees now. Throws when that isn't what is saved. */
-  async publish(): Promise<string> {
+  /** Publishes what the editor sees now, in these languages. Throws when that isn't what is saved. */
+  async publish(what: Required<What> = { main: true, translations: this.#state.languages.filter(canPublish).map(({ language }) => language) }): Promise<string> {
     const seen = this.#state.values;
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
@@ -180,7 +186,7 @@ export class Page {
     return publishDraft(this.#db, this.#config, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
-    });
+    }, what);
   }
 
   /** What the website shows in a preview: the draft, also what isn't saved yet. */
@@ -288,7 +294,7 @@ export class Page {
   /** The draft with the newest typing on top. */
   #content(): Draft {
     const draft = this.#draft ?? null;
-    const merged = withEdits(draft, this.#edits);
+    const merged = withAllEdits(this.#config, this.type, draft, this.#edits);
     return draft ? { ...draft, ...merged } : newDraft(this.#config, this.type, { uid: '', now: null }, merged);
   }
 
@@ -296,6 +302,7 @@ export class Page {
     const published = this.#published ?? null;
     const content = this.#content();
     const values = valuesOf(this.#config, this.type, content);
+    const changes = changesOf(this.#config, this, content, published);
     const live = published && valuesOf(this.#config, this.type, published);
     const saved = this.#conflicts.length > 0 ? this.#saved() : {};
     return {
@@ -305,7 +312,12 @@ export class Page {
       live,
       publishedAt: (published?.publishedAt as { toDate(): Date } | undefined)?.toDate() ?? null,
       version: published?.version ?? null,
-      changes: changedParts(this.parts, live ?? valuesOf(this.#config, this.type, null), values),
+      ...changes,
+      languages: changes.languages.map((one) =>
+        one.slug !== content.slug && this.#isTaken(String(one.slug))
+          ? { ...one, problems: [...one.problems, { path: 'slug', code: 'slug-taken' as const }] }
+          : one,
+      ),
       problems: [
         ...problemsIn(this.#config, this.id, content),
         ...(content.slug !== null && this.#isTaken(content.slug) ? [{ path: 'slug', code: 'slug-taken' as const }] : []),

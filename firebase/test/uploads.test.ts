@@ -17,6 +17,8 @@ const files = (who: string) => storageAs(who) as unknown as FirebaseStorage;
 const ready = (kind: Kind = 'jpg'): Ready => ({ blob: new Blob(['photo']), kind, width: 800, height: 600 });
 const words = { name: 'canal', alt: ' A bike ', decorative: false };
 const add = (who = 'editor', audience = 'public') => upload(files(who), as(who), who, audience, ready(), words);
+/** Then a query is enough to find the pages that use a file. */
+const oneLanguage = { ...bikeShop, site: { ...bikeShop.site, otherLanguages: {} } };
 const ID = 'n'.repeat(32);
 const note = (who = 'editor', wrong: object = {}) => ({
   audience: 'public', kind: 'jpg', name: 'x', alt: 'x', decorative: false, width: 800, height: 600, size: 10, createdAt: now(), createdBy: who, ...wrong,
@@ -74,18 +76,18 @@ test('a file that is used stays, in a draft and on the website', async () => {
   const path = pathOfUpload(one);
   const before = await read<Draft>('drafts/home');
   await put(as('editor'), 'drafts/home', await edited('home', 'editor', { fields: { ...before.fields, photo: imageFrom(one) } }));
-  await assert.rejects(deleteUpload(files('owner'), as('owner'), bikeShop, one), StillUsed);
+  await assert.rejects(deleteUpload(files('owner'), as('owner'), oneLanguage, one), StillUsed);
   await publish(as('editor'), 'editor', 'home');
   await put(as('editor'), 'drafts/home', await edited('home', 'editor', { fields: { ...before.fields, photo: null } }));
   // Gone from the draft, but visitors still see it.
-  assert.deepEqual((await usesOf(as('owner'), bikeShop, path)).map(({ type }) => type), ['home']);
-  await assert.rejects(deleteUpload(files('owner'), as('owner'), bikeShop, one), StillUsed);
+  assert.deepEqual((await usesOf(as('owner'), oneLanguage, path)).map(({ type }) => type), ['home']);
+  await assert.rejects(deleteUpload(files('owner'), as('owner'), oneLanguage, one), StillUsed);
   await yes(storageAs('owner').ref(path).getMetadata());
 
   await publish(as('editor'), 'editor', 'home');
-  await no(deleteUpload(files('editor'), as('editor'), bikeShop, one));
+  await no(deleteUpload(files('editor'), as('editor'), oneLanguage, one));
   await no(remove(as('editor'), `media/${one.id}`));
-  await deleteUpload(files('owner'), as('owner'), bikeShop, one);
+  await deleteUpload(files('owner'), as('owner'), oneLanguage, one);
   await assert.rejects(async () => storageAs('owner').ref(path).getMetadata(), { code: 'storage/object-not-found' });
   assert.equal(await read(`media/${one.id}`), undefined);
 });
@@ -93,12 +95,11 @@ test('a file that is used stays, in a draft and on the website', async () => {
 test('a file that only a translation uses, stays too', async () => {
   const one = await add('owner');
   const path = pathOfUpload(one);
-  const languages = { ...bikeShop, site: { ...bikeShop.site, otherLanguages: { nl: {} } } };
   await withoutRules(async (db) => {
     const draft = await read<Draft>('drafts/home');
     await updateDoc(doc(db, 'drafts', 'home'), { translations: { nl: { ...draft, files: [path] } } });
   });
-  assert.equal((await usesOf(as('owner'), languages, path)).length, 1);
+  assert.equal((await usesOf(as('owner'), bikeShop, path)).length, 1);
 });
 
 test('deleting works again after a try that stopped halfway', async () => {

@@ -9,7 +9,16 @@ const heading = field.text({
 const photo = field.image({ label: 'Photo', shape: '16:9' });
 
 export default defineConfig({
-  site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'en', country: 'NL', currency: 'EUR', timeZone: 'Europe/Amsterdam' },
+  site: {
+    name: 'Kade Cycles',
+    url: 'https://kadecycles.example',
+    language: 'en',
+    // Leave this out on a website with one language. The admin then shows nothing about languages.
+    otherLanguages: { nl: {} },
+    country: 'NL',
+    currency: 'EUR',
+    timeZone: 'Europe/Amsterdam',
+  },
   // Editors can choose these, also without uploading.
   photos: [
     { address: '/photos/canal.svg', alt: 'A red bike beside the canal at sunset' },
@@ -37,6 +46,7 @@ export default defineConfig({
       about: 'Price list, explanation, photo',
       amount: 'one',
       path: '/repairs',
+      paths: { nl: '/reparaties' },
       fields: {
         heading,
         text: field.longText({ label: 'Explanation' }),
@@ -78,6 +88,7 @@ export default defineConfig({
       about: 'The heading above the list of news',
       amount: 'one',
       path: '/news',
+      paths: { nl: '/nieuws' },
       fields: { heading },
     },
     bikesPage: {
@@ -93,6 +104,7 @@ export default defineConfig({
       about: 'Short posts about the workshop',
       amount: 'many',
       path: '/news/:slug',
+      paths: { nl: '/nieuws/:slug' },
       order: { field: 'date', first: 'highest' },
       fields: {
         date: field.date({ label: 'Date', required: true }),

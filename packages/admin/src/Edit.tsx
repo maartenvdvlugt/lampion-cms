@@ -8,7 +8,9 @@ import { Status } from './Pages.tsx';
 import { AudienceProvider } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
+import { InLanguages } from './Translate.tsx';
 import { useSetup } from './setup.ts';
+import { asValue } from './translating.ts';
 import { Action, Ask, Explain, Go, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
 interface EditProps {
@@ -28,7 +30,7 @@ export const Edit = (props: EditProps) => (
 );
 
 /** The id of a part on the screen. */
-const idOf = (path: string) => `part-${path.replace('.', '-')}`;
+export const idOf = (path: string) => `part-${path.replace(/[./]/g, '-')}`;
 
 function Form({ page, at, onDone }: EditProps) {
   const { config, t } = useSetup();
@@ -74,6 +76,7 @@ function Form({ page, at, onDone }: EditProps) {
           <Links page={page} state={state} kind="text" />
         </div>
       </div>
+      <InLanguages page={page} />
       <div className="parts">
         {page.parts.filter((part) => !isForGoogle(part)).map(show)}
         {list && (
@@ -167,7 +170,7 @@ function Ends({ page, name, state, onDone }: { page: Page; name: string; state: 
   );
 }
 
-function Links({ page, state, kind }: { page: Page; state: PageState; kind: 'text' | 'plain' }) {
+function Links({ page, state, kind, language }: { page: Page; state: PageState; kind: 'text' | 'plain'; language?: string }) {
   const { t } = useSetup();
   return (
     <>
@@ -176,7 +179,7 @@ function Links({ page, state, kind }: { page: Page; state: PageState; kind: 'tex
           {t.history.title}
         </Go>
       )}
-      <PreviewOr page={page} kind={kind} />
+      <PreviewOr page={page} kind={kind} {...(language && { language })} />
     </>
   );
 }
@@ -194,9 +197,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   const name = labelOf(t, part);
   const hint = hintOf(t, part);
   const id = idOf(path);
-  const changed = state.live !== null && state.changes.includes(part);
-  const conflict = state.conflicts.find((other) => other.path === path);
-  const [theirs, mine] = conflict ? compare(t, part, conflict.theirs, state.values[path], false) : [];
+  const changed = state.live !== null && state.changes.some((other) => other.path === path);
   const Icon = iconOf(field);
   const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : FieldInput;
   const isLine = ['text', 'longText', 'email', 'phone', 'number', 'price', 'date', 'dateTime', 'choice'].includes(field.kind);
@@ -233,27 +234,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
         )}
       </div>
       <div className="field">
-        {conflict && (
-          <div className="fix bad" role="alert">
-            <p>
-              <b>{t.edit.conflict}</b> {t.edit.conflictQuestion}
-            </p>
-            <dl className="ba">
-              <div>
-                <dt>{t.edit.theirs}</dt>
-                <dd>{theirs}</dd>
-              </div>
-              <div>
-                <dt>{t.edit.yours}</dt>
-                <dd>{mine}</dd>
-              </div>
-            </dl>
-            <div className="acts">
-              <Action onPress={() => page.resolve(path, 'mine')}>{t.edit.keepMine}</Action>
-              <Action onPress={() => page.resolve(path, 'theirs')}>{t.edit.useTheirs}</Action>
-            </div>
-          </div>
-        )}
+        <Clash page={page} state={state} part={part} />
         <Input
           id={`${id}-in`}
           labelledBy={`${id}-label`}
@@ -273,13 +254,45 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   );
 }
 
-function Bar({ page, state }: { page: Page; state: PageState }) {
+/** Someone else changed the same part. The editor chooses. */
+export function Clash({ page, state, part }: { page: Page; state: PageState; part: Part }) {
   const { t } = useSetup();
+  const { path } = part;
+  const conflict = state.conflicts.find((other) => other.path === path);
+  if (!conflict) return null;
+  const nothing = asValue(part.field);
+  const [theirs, mine] = compare(t, part, conflict.theirs ?? nothing, state.values[path] ?? nothing, false);
+  return (
+    <div className="fix bad" role="alert">
+      <p>
+        <b>{t.edit.conflict}</b> {t.edit.conflictQuestion}
+      </p>
+      <dl className="ba">
+        <div>
+          <dt>{t.edit.theirs}</dt>
+          <dd>{theirs}</dd>
+        </div>
+        <div>
+          <dt>{t.edit.yours}</dt>
+          <dd>{mine}</dd>
+        </div>
+      </dl>
+      <div className="acts">
+        <Action onPress={() => page.resolve(path, 'mine')}>{t.edit.keepMine}</Action>
+        <Action onPress={() => page.resolve(path, 'theirs')}>{t.edit.useTheirs}</Action>
+      </div>
+    </div>
+  );
+}
+
+export function Bar({ page, state, language }: { page: Page; state: PageState; language?: string }) {
+  const { t } = useSetup();
+  const live = language ? state.languages.find((one) => one.language === language)?.isLive : state.live;
   const wrong = state.saving === 'waiting' || state.saving === 'refused' || state.saving === 'conflict';
   return (
     <div className="bar">
       <div className="state">
-        <Status {...state} />
+        <Status live={live} toPublish={state.toPublish} />
         <p className={wrong ? 'err' : 'soft'}>
           {wrong && <TriangleAlert className="ic" aria-hidden />}
           {t.edit.saving[state.saving]}
@@ -290,9 +303,9 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
         </span>
       </div>
       <div className="wide">
-        <Links page={page} state={state} kind="plain" />
+        <Links page={page} state={state} kind="plain" {...(language && { language })} />
       </div>
-      {state.changes.length > 0 && (
+      {state.toPublish > 0 && (
         <Go kind="go" icon={Send} href={to.check(page)}>
           {t.check.checkAndPublish}
         </Go>

@@ -4,24 +4,31 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { askForPreview, DAYS, formatsOf, inOrder, parseItem, phoneLink, slugKeys, structuredData, uploadAddress, type Block, type Download, type Image, type Item, type TextPiece } from '@lampion-cms/core';
+import { alternatesOf, askForPreview, DAYS, directionOf, formatsOf, inOrder, languageOfPath, parseItem, pathIn, phoneLink, slugKeys, structuredData, uploadAddress, type Block, type Download, type Image, type Item, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from '../local.ts';
+import { wordsIn } from './words.ts';
 
 const here = decodeURI(location.pathname).replace(/(.)\/$/, '$1');
+// Every language has its own addresses: "/contact" and "/nl/contact".
+const { language } = languageOfPath(config, here);
+const words = wordsIn(language);
+document.documentElement.lang = language;
+document.documentElement.dir = directionOf(language);
+
 const db = getFirestore(initializeApp(DEMO));
 connectFirestoreEmulator(db, LOCAL.host, LOCAL.firestorePort);
 
 // Inside the admin, this is the page with changes that aren't published yet. For visitors it is null.
 const preview = await askForPreview(`http://localhost:${LOCAL.adminPort}`);
 const read = async (id: string) =>
-  parseItem(config, id, preview?.id === id ? preview.data : (await getDoc(doc(db, 'published', id))).data()).item;
+  parseItem(config, id, preview?.id === id ? preview.data : (await getDoc(doc(db, 'published', id))).data(), language).item;
 
 type Shown = Item<(typeof config)['types']>;
 type List = 'news' | 'bikes';
-const formats = formatsOf(config, config.site.language);
+const formats = formatsOf(config, language);
 
 /** Everything visitors may see of a list, in the right order. */
 async function readList(type: List): Promise<Shown[]> {
@@ -31,24 +38,26 @@ async function readList(type: List): Promise<Shown[]> {
     where('type', '==', type),
     orderBy('sort', type === 'news' ? 'desc' : 'asc'),
   );
-  const items = (await getDocs(published)).docs.flatMap((found) => parseItem(config, found.id, found.data()).item ?? []);
+  const items = (await getDocs(published)).docs.flatMap((found) => parseItem(config, found.id, found.data(), language).item ?? []);
   return type === 'bikes' ? inOrder(config, type, items, (await getDoc(doc(db, 'orders', type))).data()) : items;
 }
+
+const isHere = (path: string | null) => path !== null && decodeURI(path) === here;
 
 /** One item at an address such as "/news/spring". */
 async function readAt(type: List, slug: string): Promise<Shown | null> {
   // A preview of a new item isn't in the database for visitors yet.
-  const shown = preview && parseItem(config, preview.id, preview.data).item;
-  if (shown?.path === here) return shown;
+  const shown = preview && parseItem(config, preview.id, preview.data, language).item;
+  if (shown && isHere(shown.path)) return shown;
   const found = await getDocs(query(
     collection(db, 'published'),
     where('audience', '==', 'public'),
     where('type', '==', type),
-    where('slugs', 'array-contains-any', slugKeys(config, config.site.language, slug)),
+    where('slugs', 'array-contains-any', slugKeys(config, language, slug)),
     limit(5),
   ));
-  const items = found.docs.flatMap((one) => parseItem(config, one.id, one.data()).item ?? []);
-  const exact = items.find(({ path }) => path === here);
+  const items = found.docs.flatMap((one) => parseItem(config, one.id, one.data(), language).item ?? []);
+  const exact = items.find(({ path }) => isHere(path));
   // An old address goes to the new one.
   if (!exact && items[0]?.path) location.replace(items[0].path);
   return exact ?? null;
@@ -67,30 +76,44 @@ function add<Name extends keyof HTMLElementTagNameMap>(
 }
 
 const main = document.querySelector('main')!;
-const nav = document.querySelector('nav')!;
+const [nav, menuOfLanguages] = document.querySelectorAll('nav');
 const notice = document.querySelector<HTMLElement>('#notice')!;
-const pages = { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News' } as const;
+const names = Object.keys(words.pages) as (keyof typeof words.pages)[];
 
-for (const [name, label] of Object.entries(pages)) {
-  const { path } = config.types[name as keyof typeof pages];
-  const link = add(nav, 'a', label, { href: path });
-  if (path === here) link.ariaCurrent = 'page';
+const fixed = new Map(await Promise.all(names.map(async (name) => [name, await read(name)] as const)));
+nav!.ariaLabel = words.menu;
+for (const [name, item] of fixed) {
+  // A page that isn't in this language isn't in the menu either.
+  if (item === null) continue;
+  const link = add(nav!, 'a', words.pages[name], { href: item.path ?? '' });
+  if (isHere(item.path)) link.ariaCurrent = 'page';
 }
 
-const home = await read('home');
+const home = fixed.get('home');
 if (home?.type === 'home' && home.fields.notice) {
   notice.textContent = home.fields.notice;
   notice.hidden = false;
 }
 
-const name = Object.keys(pages).find((page) => config.types[page as keyof typeof pages].path === here);
-const [, type, slug] = /^\/(news|bikes)\/([^/]+)$/.exec(here) ?? [];
-const page = name === 'home' ? home : name ? await read(name) : slug ? await readAt(type as List, slug) : null;
+/** The last part of the address, when it is an item of this list. */
+const slugIn = (type: List): string => {
+  const start = pathIn(config, config.types[type], language, 'x')!.slice(0, -1);
+  return here.startsWith(start) ? here.slice(start.length) : '';
+};
+const type = (['news', 'bikes'] as const).find(slugIn);
+const page = [...fixed.values()].find((item) => item && isHere(item.path)) ?? (type ? await readAt(type, slugIn(type)) : null);
 if (page === null) {
-  add(main, 'h1', 'This page isn’t on the website');
+  add(main, 'h1', words.missing);
 } else {
   document.title = page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`;
   add(document.head, 'meta', '', { name: 'description', content: page.description });
+  // The same page in other languages, for visitors and for search engines.
+  menuOfLanguages!.ariaLabel = words.languages;
+  for (const other of page.languages) {
+    if (other.language === language || other.path === null) continue;
+    add(menuOfLanguages!, 'a', formats.languageName(other.language), { href: other.path, lang: other.language, hreflang: other.language });
+  }
+  for (const { hreflang, href } of alternatesOf(config, page)) add(document.head, 'link', '', { rel: 'alternate', hreflang, href });
   // Tells search engines what this page is about.
   const data = structuredData(config, page, { addressOfUpload });
   if (data) add(document.head, 'script', data, { type: 'application/ld+json' });
@@ -127,29 +150,29 @@ function showList(items: Shown[]): void {
     add(add(row, 'h2'), 'a', item.title, { href: item.path ?? '' });
     add(row, 'p', factOf(item));
   }
-  if (items.length === 0) add(main, 'p', 'Nothing here right now.');
+  if (items.length === 0) add(main, 'p', words.nothing);
 }
 
 function show(item: NonNullable<typeof page>): void {
   const hero = add(main, 'section', '', { className: 'hero' });
-  const words = add(hero, 'div');
-  add(words, 'h1', 'heading' in item.fields ? item.fields.heading : item.title);
-  if (factOf(item)) add(words, 'p', factOf(item));
-  if (item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage') add(words, 'p', item.fields.text);
+  const text = add(hero, 'div');
+  add(text, 'h1', 'heading' in item.fields ? item.fields.heading : item.title);
+  if (factOf(item)) add(text, 'p', factOf(item));
+  if (item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage') add(text, 'p', item.fields.text);
   if (item.type === 'contact') {
     const { address, phone, email } = item.fields;
-    if (address) add(words, 'p', formatsOf(config, item.language).address(address).join('\n'));
-    if (phone) add(add(words, 'p'), 'a', phone, { href: phoneLink(phone) });
-    if (email) add(add(words, 'p'), 'a', email, { href: `mailto:${email}` });
+    if (address) add(text, 'p', formats.address(address).join('\n'));
+    if (phone) add(add(text, 'p'), 'a', phone, { href: phoneLink(phone) });
+    if (email) add(add(text, 'p'), 'a', email, { href: `mailto:${email}` });
   }
   if ('photo' in item.fields && item.fields.photo) showPhoto(hero, item.fields.photo);
   if ('leaflet' in item.fields && item.fields.leaflet) {
     const { leaflet } = item.fields;
-    add(add(words, 'p'), 'a', leaflet.label || 'Leaflet', { href: addressOf(leaflet) });
+    add(add(text, 'p'), 'a', leaflet.label || words.leaflet, { href: addressOf(leaflet) });
   }
   if (item.type === 'about' || item.type === 'news' || item.type === 'bikes') showBlocks(add(main, 'article'), item.fields.text);
   if (item.type === 'repairs') {
-    add(main, 'h2', 'What it costs');
+    add(main, 'h2', words.prices);
     const list = add(main, 'dl');
     for (const { name: repair, price } of item.fields.prices) {
       const row = add(list, 'div');
@@ -158,12 +181,12 @@ function show(item: NonNullable<typeof page>): void {
     }
   }
   if (item.type === 'contact') {
-    add(main, 'h2', 'Opening hours');
+    add(main, 'h2', words.hours);
     const list = add(main, 'dl');
     for (const day of DAYS) {
       const row = add(list, 'div');
-      add(row, 'dt', day);
-      add(row, 'dd', item.fields.hours[day].map(({ from, to }) => `${from} to ${to}`).join(', ') || 'closed');
+      add(row, 'dt', formats.day(day));
+      add(row, 'dd', item.fields.hours[day].map(({ from, to }) => words.times(formats.time(from), formats.time(to))).join(', ') || words.closed);
     }
   }
 }

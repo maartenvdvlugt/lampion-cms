@@ -4,6 +4,7 @@ import {
   isSlug,
   parseFields,
   parseItem,
+  pathIn,
   type Block,
   type Config,
   type Content,
@@ -16,6 +17,7 @@ import {
   type Link,
   type Price,
 } from '@lampion-cms/core';
+import { canPublish, languageStates, translatedValues, withTranslatedEdits, type LanguageState } from './translating.ts';
 import { dateAndTime, dayOf, weekday, type Texts } from './texts.ts';
 
 /** One thing an editor can change. `path` is the same as in a `Problem`: "fields.hours". */
@@ -24,7 +26,7 @@ export interface Part {
   field: Field;
 }
 export type Values = Readonly<Record<string, unknown>>;
-type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'slug'>>;
+type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'slug' | 'translations'>>;
 
 /** Where a piece of content is. For a fixed page, both are the name of its type. */
 export interface Place {
@@ -57,11 +59,10 @@ export const listOn = (config: Config, page: string): string | undefined => {
 };
 
 /** The address on the website, without the domain. Null when it has none, or not yet. */
-export function pathOf(config: Config, type: string, slug: unknown): string | null {
-  const { path, amount } = config.types[type] ?? {};
-  if (path === undefined) return null;
-  if (amount !== 'many') return path;
-  return isSlug(slug) ? path.replace(':slug', slug) : null;
+export function pathOf(config: Config, name: string, slug: unknown, language = config.site.language): string | null {
+  const type = config.types[name];
+  if (type === undefined || (type.amount === 'many' && !isSlug(slug))) return null;
+  return pathIn(config, type, language, typeof slug === 'string' ? slug : null);
 }
 
 const fieldsOf = (config: Config, type: string) => config.types[type]?.fields ?? {};
@@ -84,10 +85,21 @@ export function valuesOf(config: Config, type: string, stored: Editable | null):
     ...(config.types[type]?.amount === 'many' && { title: stored?.title ?? '', slug: stored?.slug ?? '' }),
     ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [`fields.${key}`, value])),
     description: stored?.description ?? '',
+    ...(config.types[type] && translatedValues(config, config.types[type], stored ?? {})),
   };
 }
 
-/** Puts edits into a stored page. Keeps stored fields that this config doesn't know. */
+/** Puts edits into a stored page, in every language. */
+export function withAllEdits(config: Config, name: string, stored: Editable | null, edits: Values): Editable {
+  const content = withEdits(stored, edits);
+  const type = config.types[name];
+  if (!type) return content;
+  const title = type.amount === 'one' ? type.label : '';
+  const translations = withTranslatedEdits(config, type, { title, ...stored, ...content }, edits);
+  return { ...content, translations };
+}
+
+/** Puts edits in the main language into a stored page. Keeps stored fields that this config doesn't know. */
 export function withEdits(stored: Editable | null, edits: Values): Editable {
   const fields: Record<string, unknown> = { ...stored?.fields };
   for (const [path, value] of Object.entries(edits)) {
@@ -107,9 +119,27 @@ export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === J
 export const changedParts = (parts: Part[], before: Values, after: Values): Part[] =>
   parts.filter(({ path }) => !same(before[path], after[path]));
 
+/** What is different from the website, in every language. */
+export interface Changes {
+  /** In the main language. */
+  changes: Part[];
+  /** The other languages. Empty on a website with one. */
+  languages: LanguageState[];
+  /** How many changes can be published, in all languages together. */
+  toPublish: number;
+}
+export function changesOf(config: Config, { id, type }: Place, draft: Content, live: Content | null): Changes {
+  const values = valuesOf(config, type, draft);
+  const liveValues = live && valuesOf(config, type, live);
+  const changes = changedParts(partsOf(config, type), liveValues ?? valuesOf(config, type, null), values);
+  const languages = languageStates(config, id, config.types[type]!, draft, live, values, liveValues);
+  const toPublish = languages.filter(canPublish).reduce((sum, { changes: inLanguage }) => sum + inLanguage.length, changes.length);
+  return { changes, languages, toPublish };
+}
+
 /** Everything that has to be solved before this can be published. */
-export function problemsIn(config: Config, id: string, draft: Content): Problem[] {
-  const { item, problems } = parseItem(config, id, draft);
+export function problemsIn(config: Config, id: string, draft: Content, language?: string): Problem[] {
+  const { item, problems } = parseItem(config, id, draft, language);
   if (item !== null || problems[0]?.code !== 'bad-slug') return problems;
   // Without an address nothing else is checked. An editor wants to see everything at once.
   const others = parseItem(config, id, { ...draft, slug: 'x' }).problems;

@@ -3,12 +3,12 @@ import { COLLECTIONS } from '@lampion-cms/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { CircleAlert, CircleCheck, Eye, History as HistoryIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { changedParts, labelOf, valuesOf } from './content.ts';
+import { changesOf, labelOf } from './content.ts';
 import type { Page } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import type { Entry } from './store.ts';
-import { momentOf } from './texts.ts';
+import { languageName, momentOf } from './texts.ts';
 import { Action, Ask, Go, Loading, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
 const STEP = 20;
@@ -51,8 +51,11 @@ function List({ page }: { page: Page }) {
   };
   const differences = (entry: Entry, older: Entry | undefined) => {
     if (!older) return t.history.first;
-    const changed = changedParts(page.parts, valuesOf(config, page.type, older.version), valuesOf(config, page.type, entry.version));
-    return changed.map((part) => labelOf(t, part)).join(', ') || t.history.same;
+    const { changes, languages } = changesOf(config, page, entry.version, older.version);
+    return [
+      ...changes.map((part) => labelOf(t, part)),
+      ...languages.filter((one) => one.changes.length > 0).map(({ language }) => languageName(t, language)),
+    ].join(', ') || t.history.same;
   };
 
   return (
@@ -101,7 +104,7 @@ function List({ page }: { page: Page }) {
                   <Action
                     icon={HistoryIcon}
                     about={t.history.useWhich(when)}
-                    onPress={() => (state.changes.length > 0 ? setAsking(entry) : void use(entry))}
+                    onPress={() => (state.toPublish > 0 ? setAsking(entry) : void use(entry))}
                   >
                     {t.history.use}
                   </Action>
@@ -123,7 +126,7 @@ function List({ page }: { page: Page }) {
         onYes={() => asking && void use(asking)}
         onClose={() => setAsking(undefined)}
       >
-        {t.history.replaceWhat(state.changes.length)}
+        {t.history.replaceWhat(state.toPublish)}
       </Ask>
     </>
   );

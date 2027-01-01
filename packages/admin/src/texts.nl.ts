@@ -353,6 +353,27 @@ export const nl: Texts = {
     badLink: 'Deze link werkt niet. Typ een adres zoals voorbeeld.nl.',
   },
 
+  translate: {
+    languages: 'Talen van deze pagina',
+    title: (page, language) => `${page} in het ${language}`,
+    toDo: (count) => many(count, { one: 'tekst te vertalen', other: 'teksten te vertalen' }),
+    pageToDo: (languages) => `Nog vertalen: ${languages}`,
+    notYet: (language) => `Staat nog niet op je website in het ${language}. Vertaal eerst de titel.`,
+    missing: 'Niet vertaald',
+    outdated: 'Origineel gewijzigd',
+    stillRight: 'Vertaling klopt nog',
+    copy: 'Begin met het origineel',
+    different: (language) => `Gebruik iets anders in het ${language}`,
+    sameAs: (language) => `Gebruik hetzelfde als in het ${language}`,
+    leaveOut: (language) => `Laat deze pagina weg in het ${language}`,
+    visible: 'In deze taal',
+    isIn: 'Op de website',
+    isOut: 'Weggelaten',
+    publishIn: 'Publiceren in',
+    sees: (count, language) =>
+      `${many(count, { one: 'tekst is', other: 'teksten zijn' })} niet bijgewerkt. Waar de vertaling ontbreekt, zien bezoekers ${language}.`,
+  },
+
   check: {
     title: (page) => `Controleer je wijzigingen in ${page}`,
     titleNew: (page) => `Controleer ${page}`,

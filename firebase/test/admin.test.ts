@@ -333,3 +333,75 @@ test('an order by hand is on the website after publishing it, and never over the
   // Someone without the newest order, because their connection is slow.
   await assert.rejects(publishOrder(as('owner'), bikeShop, 'bikes', ['a'], ['b', 'a']), NotWhatWasChecked);
 });
+
+test('each language is published on its own', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change('in/nl/title', 'Welkom');
+  page.change('in/nl/fields.heading', 'Hallo');
+  page.change(HEADING, 'Hello');
+  await page.publish({ main: false, translations: ['nl'] });
+  const live = await read<Published>('published/home');
+  assert.equal(live.fields.heading, undefined);
+  assert.deepEqual(live.translations.nl?.values, { title: 'Welkom', 'fields.heading': 'Hallo' });
+  await until(page, () => page.state.toPublish === 1);
+
+  page.change('in/nl/fields.heading', 'Dag');
+  await page.publish({ main: true, translations: [] });
+  const next = await read<Published>('published/home');
+  assert.equal(next.fields.heading, 'Hello');
+  assert.equal(next.translations.nl?.values['fields.heading'], 'Hallo');
+});
+
+test('putting the old version back after publishing keeps every language right', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change(HEADING, 'Hello');
+  await page.publish();
+  page.change('in/nl/title', 'Welkom');
+  const first = await page.publish();
+  await until(page, () => page.state.version === first);
+  // The version before it had no Dutch, so Dutch would stay on the website.
+  assert.equal(await page.canUndoPublishing(), false);
+
+  page.change('in/nl/title', 'Hoi');
+  const second = await page.publish();
+  await until(page, () => page.state.version === second);
+  assert.equal(await page.canUndoPublishing(), true);
+  // Someone is still working on the next translation. That must not get lost.
+  page.change('in/nl/title', 'Goedendag');
+  await page.flush();
+  await assert.rejects(page.undoPublishing(second), NotWhatWasChecked);
+  page.change('in/nl/title', 'Hoi');
+  const third = await page.publish();
+  await until(page, () => page.state.version === third);
+  page.change('in/nl/title', 'Dag');
+  const fourth = await page.publish();
+  await page.undoPublishing(fourth);
+  assert.equal((await read<Published>('published/home')).translations.nl?.values.title, 'Hoi');
+});
+
+test('two people translate the same text: nobody loses text without choosing', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change('in/nl/title', 'Mijn titel');
+  await save('owner', 'home', { 'in/nl/title': 'Hun titel' });
+  await page.flush();
+  assert.equal(page.state.saving, 'conflict');
+  page.resolve('in/nl/title', 'mine');
+  await page.flush();
+  assert.equal((await read<Draft>('drafts/home')).translations.nl?.values.title, 'Mijn titel');
+});
+
+test('the address in another language follows the title, until it is on the website', async (t) => {
+  const page = new Page(as('editor'), bikeShop, { id: 'spring', type: 'news' }, 'editor');
+  t.after(page.watch());
+  await until(page, () => page.state.loaded);
+  page.change('title', 'Spring ride');
+  page.change('fields.date', '2027-03-20');
+  page.change('fields.text', [{ id: 'a', type: 'quote', text: 'Hi', source: '' }]);
+  page.change('in/nl/title', 'Lenterit');
+  await page.publish();
+  const live = await read<Published>('published/spring');
+  assert.deepEqual(live.slugs, ['spring-ride', 'nl/lenterit']);
+  await until(page, () => page.state.toPublish === 0);
+  page.change('in/nl/title', 'Grote lenterit');
+  assert.equal(page.state.values['in/nl/slug'], 'lenterit');
+});

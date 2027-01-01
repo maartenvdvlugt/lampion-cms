@@ -6,9 +6,6 @@ A website with one language needs none of this. Set the language, and you're don
 site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'nl-NL' }
 ```
 
-> [!NOTE]
-> The content model and the security rules can do everything on this page. The screens to translate in the admin don't exist yet.
-
 ## More languages or countries
 
 ```ts
@@ -62,6 +59,16 @@ So someone who changes the opening hours does it once, and can't forget a langua
 | A country with the same language, such as `nl-BE` next to `nl-NL` | Everything from `nl-NL`, except what is filled in for Belgium |
 | A country without its own price yet | The original price, in its own currency. Lampion never changes the currency of an amount |
 | The item is hidden in a country | It isn't there |
+
+## Translating in the admin
+
+With more than one language, each page shows its languages at the top. A number says how many texts still need work. Choose a language to see the original with the translation below it.
+
+- **Not translated**: visitors see the original, or no page at all when it is the title.
+- **Original changed**: someone changed the original after it was translated. Change the translation, or say that it is still right.
+- **Leave this page out**: for a page that isn't meant for that language or country.
+
+Before publishing, the editor chooses which languages go on the website. The others keep what they have now.
 
 ## Addresses
 
