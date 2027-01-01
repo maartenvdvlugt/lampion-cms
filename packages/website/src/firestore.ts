@@ -13,12 +13,15 @@ export interface Stored {
   data: Record<string, unknown>;
 }
 
+/** `type` is the type of content that the answer depends on. Start from `headers` when you add one. */
+export type RequestOptions = (type: string, headers: Record<string, string>) => RequestInit;
+
 export interface Database {
   projectId: string;
   /** Only for Firebase's test version, such as "http://127.0.0.1:8080". */
   server: string | undefined;
-  /** More options for `fetch`. `type` is the type of content that the answer depends on. */
-  request: (type: string) => RequestInit;
+  /** More options for each `fetch`. */
+  request: RequestOptions;
 }
 
 type Filter = { fieldFilter: { field: { fieldPath: string }; op: string; value: Value } };
@@ -27,7 +30,6 @@ type Value = Record<string, unknown>;
 
 export interface Question {
   type: string;
-  id?: string;
   /** Any of these, in `slugs`. */
   slugs?: readonly string[];
   /** Only these parts, when a whole document isn't needed. */
@@ -46,7 +48,7 @@ const addressOf = (database: Database) =>
 
 /** Finds published items that everyone may see. */
 export async function findPublished(database: Database, question: Question): Promise<Stored[]> {
-  const { type, id, slugs, only, sort, limit, after } = question;
+  const { type, slugs, only, sort, limit, after } = question;
   const nameOf = (one: string): Value => ({ referenceValue: `${documents(database)}/${COLLECTIONS.published}/${one}` });
   const is = (fieldPath: string, value: Value, op = 'EQUAL'): Filter => ({ fieldFilter: { field: { fieldPath }, op, value } });
   const query = {
@@ -58,7 +60,6 @@ export async function findPublished(database: Database, question: Question): Pro
           // The rules refuse every question without this.
           is('audience', text('public')),
           is('type', text(type)),
-          ...(id === undefined ? [] : [is('__name__', nameOf(id))]),
           ...(slugs === undefined ? [] : [is('slugs', list(slugs), 'ARRAY_CONTAINS_ANY')]),
         ],
       },
@@ -68,11 +69,7 @@ export async function findPublished(database: Database, question: Question): Pro
     ...(limit !== undefined && { limit }),
     ...(after && { startAt: { values: [write(after.data.sort), nameOf(after.id)], before: false } }),
   };
-  const answer = await ask(database, type, ':runQuery', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ structuredQuery: query }),
-  });
+  const answer = await ask(database, type, ':runQuery', JSON.stringify({ structuredQuery: query }));
   const rows: unknown = await answer.json();
   return (Array.isArray(rows) ? rows : []).flatMap((row: unknown) => {
     const found = isObject(row) ? row.document : undefined;
@@ -84,14 +81,20 @@ export async function findPublished(database: Database, question: Question): Pro
 
 /** The order that an editor made by hand, or null. */
 export async function findOrder(database: Database, type: string): Promise<Record<string, unknown> | null> {
-  const answer = await ask(database, type, `/${COLLECTIONS.orders}/${type}`, {}, [404]);
+  const answer = await ask(database, type, `/${COLLECTIONS.orders}/${type}`, null, [404]);
   if (answer.status === 404) return null;
   const found: unknown = await answer.json();
   return isObject(found) ? readMap(found.fields) : null;
 }
 
-async function ask(database: Database, type: string, path: string, init: RequestInit, fine: number[] = []): Promise<Response> {
-  const answer = await fetch(addressOf(database) + path, { ...init, ...database.request(type) });
+async function ask(database: Database, type: string, path: string, body: string | null, fine: number[] = []): Promise<Response> {
+  const headers: Record<string, string> = body === null ? {} : { 'Content-Type': 'application/json' };
+  const answer = await fetch(addressOf(database) + path, {
+    method: body === null ? 'GET' : 'POST',
+    headers,
+    body,
+    ...database.request(type, headers),
+  });
   if (answer.ok || fine.includes(answer.status)) return answer;
   const why =
     answer.status === 403 ? 'The security rules refused it. Did you put them in this Firebase project? See "Set up Firebase" in the docs of Lampion.'

@@ -4,6 +4,7 @@ import { collection, doc, onSnapshot, query, where, type Firestore } from 'fireb
 import { isFixed, listsOf, pagesOf, same, type Place } from './content.ts';
 import { Page } from './editing.ts';
 import { publishOrder } from './store.ts';
+import type { TellWebsite } from './tell-website.ts';
 
 export interface Row {
   id: string;
@@ -27,6 +28,7 @@ export class ItemList {
   readonly byHand: boolean;
   readonly #db: Firestore;
   readonly #config: Config;
+  readonly #tellWebsite: TellWebsite;
   #drafts: Map<string, Draft> | undefined;
   #live: Map<string, Published> | undefined;
   #stored: string[] | undefined;
@@ -35,7 +37,8 @@ export class ItemList {
   #listeners = new Set<() => void>();
   #state: ListState = { loaded: false, rows: [], bin: [], orderChanged: false };
 
-  constructor(db: Firestore, config: Config, type: string) {
+  constructor(db: Firestore, config: Config, type: string, tellWebsite: TellWebsite) {
+    this.#tellWebsite = tellWebsite;
     this.type = type;
     this.byHand = config.types[type]?.order === 'by hand';
     this.#db = db;
@@ -99,6 +102,7 @@ export class ItemList {
     await publishOrder(this.#db, this.#config, this.type, ids, this.#stored ?? []);
     this.#stored = ids;
     this.undoOrder();
+    await this.#tellWebsite(this.type);
   }
 
   #changed(): void {
@@ -149,11 +153,11 @@ export class Desk {
   readonly #watching = new Map<object, () => void>();
   readonly #make: (place: Place) => Page;
 
-  constructor(db: Firestore, config: Config, uid: string) {
-    this.lists = listsOf(config).map((type) => new ItemList(db, config, type));
+  constructor(db: Firestore, config: Config, uid: string, tellWebsite: TellWebsite = async () => {}) {
+    this.lists = listsOf(config).map((type) => new ItemList(db, config, type, tellWebsite));
     this.#make = (place) => {
       const list = this.list(place.type);
-      return new Page(db, config, place, uid, (slug) => list?.isTaken(slug, place.id) ?? false);
+      return new Page(db, config, place, uid, (slug) => list?.isTaken(slug, place.id) ?? false, tellWebsite);
     };
     this.pages = pagesOf(config).map((name) => this.#make({ id: name, type: name }));
   }

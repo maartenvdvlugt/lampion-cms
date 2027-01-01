@@ -11,7 +11,7 @@ export const adminHeaders = (): Record<string, string> =>
     (hosting.hosting.headers[0]?.headers ?? []).map(({ key, value }) => [
       key,
       value
-        .replace(config.site.url, `http://localhost:${LOCAL.websitePort}`)
+        .replaceAll(config.site.url, `http://localhost:${LOCAL.websitePort}`)
         .replace('https://firestore.googleapis.com', `http://${LOCAL.host}:${LOCAL.firestorePort} http://${LOCAL.host}:${LOCAL.authPort}`)
         // Photos of a website on your own computer have no https.
         .replace('img-src', `img-src http://localhost:${LOCAL.websitePort}`),

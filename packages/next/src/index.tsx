@@ -22,7 +22,7 @@ import {
 import { createWebsite, type Website, type WebsiteOptions } from '@lampion-cms/website';
 import type { Metadata, MetadataRoute } from 'next';
 import { revalidateTag } from 'next/cache';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { photoWith, richTextWith, type PhotoProps, type RichTextProps } from './RichText.tsx';
 import type { ReactElement, ReactNode } from 'react';
@@ -48,7 +48,7 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   /** The language of this address, for `<html lang dir>`. */
   language(params: Params): Promise<{ lang: string; dir: 'ltr' | 'rtl' }>;
   /** Title, description, languages and what social media show. `title` replaces the one of the item. */
-  metadata(item: Item<T>, options?: { title?: string }): Metadata;
+  metadata(item: Item<T>, options?: { title?: string | undefined }): Metadata;
   /** For `generateStaticParams`, so every page is ready before the first visitor comes. */
   staticParams(): Promise<{ path: string[] }[]>;
   /** For app/sitemap.ts. */
@@ -68,6 +68,12 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
 }
 
 const tagOf = (type: string) => `lampion:${type}`;
+/**
+ * Next.js also keeps answers from one build to the next, and then a new build can show texts from
+ * before the last time someone published. Another header makes it ask again. Firestore ignores it.
+ */
+const thisBuild = (): Record<string, string> =>
+  process.env.NEXT_PHASE === 'phase-production-build' && process.env.LAMPION_BUILD ? { 'X-Lampion-Build': process.env.LAMPION_BUILD } : {};
 const pathOf = async (params: Params) => `/${((await params).path ?? []).join('/')}`;
 
 export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions): Lampion<T> {
@@ -75,7 +81,11 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   const website = createWebsite(config, {
     ...rest,
     // Next.js keeps each answer, until something of this type is published.
-    request: (type) => ({ cache: 'force-cache', next: { tags: [tagOf(type)], revalidate: refreshAfter } }),
+    request: (type, headers) => ({
+      cache: 'force-cache',
+      next: { tags: [tagOf(type)], revalidate: refreshAfter },
+      headers: { ...headers, ...thisBuild() },
+    }),
   });
   // `generateMetadata` and the page ask for the same.
   const at = cache(website.at);
@@ -95,7 +105,9 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       const found = await at(await pathOf(params));
       // Both of these stop here, by throwing something that Next.js understands.
       if (found === null) return notFound();
-      return found.movedTo === null ? found.item : permanentRedirect(found.movedTo);
+      // Not a permanent one: browsers remember that forever. Then an item that gets its old address
+      // back can't be opened anymore. Search engines find the right address in `canonical`.
+      return found.movedTo === null ? found.item : redirect(found.movedTo);
     },
 
     async language(params) {

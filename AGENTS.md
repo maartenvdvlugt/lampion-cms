@@ -8,9 +8,11 @@ Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and 
 npm install
 npm run typecheck     # TypeScript, no output files
 npm start             # example website and admin, with Firebase's test version
+npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
 npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
+npm run test:next     # the Next.js website in a real browser, needs the same
 npm test              # all of the above
 ```
 
@@ -23,9 +25,12 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
 | `packages/admin` | The admin. `content.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
+| `packages/website` | Reading published content with `fetch`, for any website. Only uses `core` |
+| `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
 | `examples/bike-shop` | Example config, content and admin, also used by the tests |
+| `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
 | `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |
 

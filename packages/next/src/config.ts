@@ -7,6 +7,8 @@ import type { NextConfig } from 'next';
  */
 export function withLampion({ admin }: { admin: string }, config: NextConfig = {}): NextConfig {
   const { origin } = new URL(admin);
+  // Next.js keeps answers from the build before this one. See `request` in index.tsx.
+  process.env.LAMPION_BUILD ??= String(Date.now());
   return {
     ...config,
     async headers() {

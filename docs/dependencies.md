@@ -7,6 +7,8 @@ Every package we use can break, stop or be hijacked, and its own packages can to
 | Part | Packages |
 | --- | --- |
 | `packages/core` | None |
+| `packages/website` | None. It reads Firebase with `fetch`, so visitors never download the Firebase package |
+| `packages/next` | None of its own. It uses the `next` and `react` that your website already has |
 
 ## What the admin uses
 
@@ -37,7 +39,10 @@ These never end up in a website.
 | `vite` | Turns the admin into files a browser understands, and starts the examples | – |
 | `playwright` | Uses the admin in a real browser, on a computer and a phone size | Testing by hand before every change |
 | `axe-core` | Finds common accessibility problems on every screen | – |
+| `next` | Only for the example in `examples/nextjs`, and to check `packages/next`. MIT licence, made by Vercel. Brings about 15 packages and a compiler for your computer. `sharp`, which makes photos smaller, is optional, and its `libvips` has the LGPL licence | – |
 | `@types/react`, `@types/react-dom` | Let TypeScript understand React | – |
+
+Built ourselves for the website: showing rich text, the sitemap, titles and the preview. They are small, and they are our own content model.
 
 Left out: a test runner (Node.js has one), a router and a form package (small jobs here), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it), and a list of every country's phone numbers and addresses such as `libphonenumber-js` (large, changes often, and a shop owner knows their own number; names of countries come from the browser).
 

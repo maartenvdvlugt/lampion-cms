@@ -20,7 +20,7 @@ import {
   type Download,
   type Item,
 } from '@lampion-cms/core';
-import { findOrder, findPublished, type Database, type Stored } from './firestore.ts';
+import { findOrder, findPublished, type Database, type RequestOptions, type Stored } from './firestore.ts';
 
 /** From the Firebase console: Project settings, Your apps. None of this is secret. */
 export interface FirebaseProject {
@@ -31,8 +31,8 @@ export interface FirebaseProject {
 
 export interface WebsiteOptions {
   firebase: FirebaseProject;
-  /** More options for each `fetch`. `type` is the type of content that the answer depends on. */
-  request?: (type: string) => RequestInit;
+  /** More options for each `fetch`, such as how long your framework may keep the answer. */
+  request?: RequestOptions;
   /** Only for trying Lampion on your own computer, with Firebase's test version. */
   local?: { host: string; firestorePort: number; storagePort?: number } | undefined;
 }
@@ -91,9 +91,15 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
     return item === null ? [] : [item];
   };
 
+  /**
+   * A fixed page has the name of its type as id. Asking for that id gives "refused" when the page
+   * isn't published yet, because the rules can't see whether it is public. Asking for the type doesn't.
+   */
+  const fixed = async (type: string, only?: readonly string[]) =>
+    (await findPublished(database, { type, ...(only && { only }) })).filter(({ id }) => id === type);
+
   async function one(type: string, language = main): Promise<Item<T> | null> {
-    const found = await findPublished(database, { type, id: type, limit: 1 });
-    return found.flatMap((stored) => read(stored, language))[0] ?? null;
+    return (await fixed(type)).flatMap((stored) => read(stored, language))[0] ?? null;
   }
 
   async function many(type: string, { language = main, limit = Infinity }: ManyOptions = {}): Promise<Item<T>[]> {
@@ -155,7 +161,7 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
       const only = ['type', 'section', 'audience', 'slug', 'title', 'translations', 'publishedAt'];
       const all = await Promise.all(
         types.filter(([, { path }]) => path !== undefined).map(async ([type, { amount }]) => {
-          const found = await findPublished(database, { type, only, ...(amount === 'one' && { id: type }) });
+          const found = await (amount === 'one' ? fixed(type, only) : findPublished(database, { type, only }));
           return found.flatMap((stored) =>
             languagesOf(config).flatMap((language) =>
               read(stored, language).flatMap(({ path, languages }) =>

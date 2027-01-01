@@ -20,8 +20,8 @@ import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' };
 
 export function Admin({ uid }: { uid: string }) {
-  const { auth, config, db, t } = useSetup();
-  const desk = useMemo(() => new Desk(db, config, uid), [config, db, uid]);
+  const { auth, config, db, t, tellWebsite } = useSetup();
+  const desk = useMemo(() => new Desk(db, config, uid, tellWebsite), [config, db, uid, tellWebsite]);
   const { pages, lists } = desk;
   const hash = useHash();
   const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type));

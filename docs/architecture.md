@@ -26,7 +26,9 @@ Three choices explain most of it:
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
 | `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists |
-| `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
+| `packages/website` | Reading published content, for any website. No framework, no Firebase package | Here |
+| `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here. Can't be installed yet |
+| `examples/nextjs` | The same example website, made with Next.js | Here |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
 | `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | Here |
@@ -34,7 +36,8 @@ Three choices explain most of it:
 ## Who may use what
 
 - `core` uses nothing. A test checks this.
-- `editor`, `admin` and `next` use `core`, and never each other. The one exception: `admin` uses `editor`.
+- `editor`, `admin`, `website` and `next` use `core`, and never each other. Two exceptions: `admin` uses `editor`, and `next` uses `website`.
+- `website` uses only `core` and `fetch`. What is special to a framework goes in the layer for it.
 - Only one file in `editor` touches ProseMirror. It reads and writes our own blocks, so ProseMirror can be replaced without changing anyone's content.
 - Nothing uses a plugin. Lampion has to work fully without them.
 
@@ -55,5 +58,6 @@ The address is the one of your admin. Messages from any other website are ignore
 1. The editor types. After a short pause the admin saves a **draft**, which only the team can read. It saves only the parts that changed. When someone else changed the same part, the editor sees both versions and chooses.
 2. They publish. The admin checks the draft with `parseItem`. Then it copies exactly what was checked to **published** and adds a **version** to the history, in one step.
 3. The website reads **published** without logging in, so it can only ever get public content. It shows what `parseItem` gives back.
+4. If the website remembers its pages, as one with Next.js does, the admin then tells it which type of content changed.
 
 Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap.
