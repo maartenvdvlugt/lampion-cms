@@ -24,6 +24,7 @@ export function Gate() {
     if (!user) return;
     return onSnapshot(
       doc(db, COLLECTIONS.team, user.uid),
+      { includeMetadataChanges: true },
       (member) => {
         if (member.exists() || !member.metadata.fromCache) setOnTeam(member.exists());
         // What they chose on another computer or phone.

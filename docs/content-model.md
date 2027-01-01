@@ -16,6 +16,7 @@ A type is one page, or a kind of item you have many of.
 | `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in |
 | `order` | The order of a list on the website. See [Lists](#lists) |
+| `itemLabel` | What one item of a list is called, such as "post". The admin makes "New post" of it |
 | `titleLabel` | What the title of an item is called, such as "Name". Without it: "Title" |
 | `describes` | What the items are, for search engines: `'product'`, `'event'` and so on. See [Ready-made sets](ready-made-sets.md#tell-search-engines-what-it-is) |
 | `fields` | What can be filled in |
@@ -44,7 +45,7 @@ blog: { label: 'Blog', amount: 'many', path: '/blog/:slug', order: { field: 'dat
 | `{ field: 'date', first: 'highest' }` | By a date, number or text field. This puts the newest first |
 | `'by hand'` | The editor decides |
 
-An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as it is saved. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
+An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as the editor chooses **Publish order**. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
 
 ## Fields
 
@@ -179,4 +180,4 @@ All versions are kept. That costs one extra write for each publish, and reading 
 
 Before an owner deletes an item for good, the admin has to delete its versions. The rules can't check that.
 
-Two items in a list can get the same slug, because the database can't prevent that. The admin has to check it before publishing.
+Two items in a list can get the same slug, because the database can't prevent that. The admin checks it before publishing.

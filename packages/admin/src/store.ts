@@ -5,6 +5,7 @@ import {
   newDraft,
   publication,
   restoredDraft,
+  sectionOf,
   type Config,
   type Draft,
   type Published,
@@ -12,6 +13,7 @@ import {
 } from '@lampion-cms/core';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -25,7 +27,7 @@ import {
   type Firestore,
   type Transaction,
 } from 'firebase/firestore';
-import { same, valuesOf, withEdits, type Values } from './content.ts';
+import { same, valuesOf, withEdits, type Place, type Values } from './content.ts';
 
 /** Someone else changed the same parts in the meantime. */
 export class Conflict extends Error {
@@ -61,15 +63,15 @@ async function withRetry<T>(attempt: () => Promise<T>, tries = 3): Promise<T> {
 export const saveEdits = (
   db: Firestore,
   config: Config,
-  page: string,
+  page: Place,
   uid: string,
   edits: Values,
   from: Values,
 ): Promise<Draft> =>
   withRetry(() => runTransaction(db, async (transaction) => {
-    const place = doc(db, COLLECTIONS.drafts, page);
+    const place = doc(db, COLLECTIONS.drafts, page.id);
     const stored = ((await transaction.get(place)).data() as Draft | undefined) ?? null;
-    const now = valuesOf(config, page, stored);
+    const now = valuesOf(config, page.type, stored);
     const conflicts = Object.keys(edits).filter(
       (path) => !same(now[path], from[path]) && !same(now[path], edits[path]),
     );
@@ -79,7 +81,7 @@ export const saveEdits = (
     const content = withEdits(stored, edits);
     const draft = stored
       ? changedDraft(config, stored, content, by)
-      : newDraft(config, page, by, content);
+      : newDraft(config, page.type, by, content);
     transaction.set(place, draft);
     return draft;
   }));
@@ -124,6 +126,36 @@ function putOnWebsite(
   transaction.set(doc(db, COLLECTIONS.published, ids.item), copies.published);
   transaction.set(doc(db, COLLECTIONS.versions, ids.version), copies.version);
 }
+
+// ---------- Lists ----------
+
+/** Visitors don't see it any more. The draft and the history stay. */
+export const takeOff = (db: Firestore, item: string): Promise<void> =>
+  deleteDoc(doc(db, COLLECTIONS.published, item));
+
+/** Into the bin, and off the website in the same step. Or out of the bin, and not back on the website. */
+export const setInBin = (db: Firestore, config: Config, item: string, uid: string, inBin: boolean): Promise<Draft> =>
+  withRetry(() => runTransaction(db, async (transaction) => {
+    const place = doc(db, COLLECTIONS.drafts, item);
+    const stored = (await transaction.get(place)).data() as Draft | undefined;
+    if (!stored) throw new NotWhatWasChecked();
+    const live = doc(db, COLLECTIONS.published, item);
+    const isLive = (await transaction.get(live)).exists();
+    const by = { uid, now: serverTimestamp() as unknown };
+    const draft = { ...changedDraft(config, stored, {}, by), deletedAt: inBin ? by.now : null };
+    transaction.set(place, draft);
+    if (inBin && isLive) transaction.delete(live);
+    return draft;
+  }));
+
+/** The order that an editor made by hand. Refused when someone else changed it in the meantime. */
+export const publishOrder = (db: Firestore, config: Config, type: string, ids: string[], from: string[]): Promise<void> =>
+  runTransaction(db, async (transaction) => {
+    const place = doc(db, COLLECTIONS.orders, type);
+    const stored = (await transaction.get(place)).data()?.ids ?? [];
+    if (!same(stored, from)) throw new NotWhatWasChecked();
+    transaction.set(place, { section: sectionOf(type, config.types[type]!), ids });
+  });
 
 // ---------- History ----------
 

@@ -1,11 +1,11 @@
 /** The input for each kind of field. */
-import { DAYS, parseFields, type Address, type Block, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
-import { AlignLeft, CalendarClock, Clock, FileQuestion, Image as Photo, List, Mail, MapPin, Phone, Plus, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
-import { useRef } from 'react';
-import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
-import { Blocks } from './Blocks.tsx';
+import { DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
+import { AlignLeft, Calendar, CalendarClock, Clock, Hash, Image as Photo, Link2, List, ListChecks, Mail, MapPin, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Checkbox, Input, NumberField, TextArea, TextField } from 'react-aria-components';
+import { Blocks, Line, LinkLine } from './Blocks.tsx';
 import { AddressInput, ContactInput, DateTimeInput } from './ContactFields.tsx';
-import { MAX_DESCRIPTION } from './content.ts';
+import { inWords, MAX_DESCRIPTION } from './content.ts';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
 import { Action, Explain, useBin } from './ui.tsx';
@@ -28,12 +28,24 @@ export function iconOf(field: Field): LucideIcon {
       return Photo;
     case 'richText':
       return TextQuote;
+    case 'number':
+      return Hash;
+    case 'price':
+      return Tag;
+    case 'date':
+      return Calendar;
+    case 'choice':
+      return ListChecks;
+    case 'yesNo':
+      return SquareCheck;
+    case 'link':
+      return Link2;
+    case 'file':
+      return Paperclip;
     case 'openingHours':
       return Clock;
     case 'list':
       return List;
-    default:
-      return FileQuestion;
   }
 }
 
@@ -70,9 +82,164 @@ export function FieldInput(props: InputProps) {
       return <Hours {...(props as Of<'openingHours', OpeningHours>)} />;
     case 'list':
       return <Rows {...(props as Of<'list', Row[]>)} />;
-    default:
-      return <p className="soft">{t.field.notYet}</p>;
+    case 'number':
+      return <NumberInput {...(props as Of<'number', number | null>)} />;
+    case 'price':
+      return <PriceInput {...(props as Of<'price', Price | null>)} />;
+    case 'yesNo':
+      return (
+        <Checkbox className="open" id={props.id} aria-labelledby={props.labelledBy} isSelected={props.value === true} onChange={props.onChange}>
+          <span className="box" aria-hidden="true" />
+          {t.field.yes}
+        </Checkbox>
+      );
+    case 'date':
+      return <DateInput {...(props as Of<'date', string | null>)} />;
+    case 'choice':
+      return <Choice {...(props as Of<'choice', string | null>)} />;
+    case 'link':
+      return <LinkInput {...(props as Of<'link', Link | null>)} />;
+    case 'file':
+      return <FileInput {...(props as Of<'file', Download | null>)} />;
   }
+}
+
+interface AmountProps extends Pick<InputProps, 'id' | 'labelledBy' | 'describedBy' | 'invalid'> {
+  value: number | null;
+  currency?: string;
+  onChange: (value: number | null) => void;
+}
+/** Reads and writes numbers the way the language does: 1,250.5 or 1.250,5. */
+const Amount = ({ id, labelledBy, describedBy, invalid, value, currency, onChange }: AmountProps) => (
+  <NumberField
+    className="short"
+    id={id}
+    aria-labelledby={labelledBy}
+    aria-describedby={describedBy}
+    isInvalid={invalid}
+    value={value ?? NaN}
+    onChange={(next) => onChange(Number.isNaN(next) ? null : next)}
+    formatOptions={currency ? { style: 'currency', currency } : { maximumFractionDigits: 10 }}
+    isWheelDisabled
+  >
+    <Input className="in" />
+  </NumberField>
+);
+const NumberInput = ({ field: _, ...props }: Of<'number', number | null>) => <Amount {...props} />;
+
+/** A price keeps the currency it was written in, also when the config changes. */
+function PriceInput({ field: _, value, onChange, ...props }: Of<'price', Price | null>) {
+  const { config } = useSetup();
+  const currency = value?.currency ?? config.site.currency ?? 'EUR';
+  return (
+    <Amount
+      {...props}
+      currency={currency}
+      value={value?.amount ?? null}
+      onChange={(amount) => onChange(amount === null ? null : { amount, currency })}
+    />
+  );
+}
+
+/** The browser has its own calendar for this, also on a phone. */
+function DateInput({ id, labelledBy, describedBy, invalid, value, onChange }: Of<'date', string | null>) {
+  const { t } = useSetup();
+  const today = () => {
+    const now = new Date();
+    const two = (number: number) => String(number).padStart(2, '0');
+    onChange(`${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`);
+  };
+  return (
+    <div className="line">
+      <TextField
+        id={id}
+        type="date"
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        isInvalid={invalid}
+        value={value ?? ''}
+        onChange={(date) => onChange(date || null)}
+      >
+        <Input className="in" />
+      </TextField>
+      {value === null && (
+        <Action kind="text" onPress={today}>
+          {t.field.today}
+        </Action>
+      )}
+    </div>
+  );
+}
+
+function Choice({ id, labelledBy, describedBy, invalid, field, value, onChange }: Of<'choice', string | null>) {
+  const { t } = useSetup();
+  return (
+    <select
+      id={id}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
+      value={value ?? ''}
+      onChange={(event) => onChange(event.target.value || null)}
+    >
+      <option value="">{t.field.choose}</option>
+      {Object.entries(field.options).map(([name, label]) => (
+        <option key={name} value={name}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Without an address there is no link, so the words alone stay on the screen and aren't saved. */
+function LinkInput({ id, labelledBy, value, onChange }: Of<'link', Link | null>) {
+  const { t } = useSetup();
+  const [label, setLabel] = useState(value?.label ?? '');
+  useEffect(() => {
+    if (value) setLabel(value.label);
+  }, [value]);
+  return (
+    <div className="two" id={id} role="group" aria-labelledby={labelledBy}>
+      <Line
+        label={t.field.linkLabel}
+        value={label}
+        onChange={(next) => {
+          setLabel(next);
+          if (value) onChange({ ...value, label: next });
+        }}
+      />
+      <LinkLine value={value?.href ?? null} onChange={(href) => onChange(href === null ? null : { label, href })} />
+    </div>
+  );
+}
+
+function FileInput({ value, onChange }: Of<'file', Download | null>) {
+  const { t } = useSetup();
+  if (value === null) return <p className="soft">{t.field.noFile}</p>;
+  return <Line label={t.field.fileLabel} value={value.label} onChange={(label) => onChange({ ...value, label })} />;
+}
+
+/** The last part of the address. Only letters, numbers and dashes, so it always works in a link. */
+export function SlugInput({ id, labelledBy, describedBy, invalid, value, onChange }: Of<'text', string>) {
+  const { config } = useSetup();
+  const [typed, setTyped] = useState<string>();
+  return (
+    <TextField
+      id={id}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      isInvalid={invalid}
+      value={typed ?? value}
+      onChange={setTyped}
+      onBlur={() => {
+        if (typed !== undefined && slugFrom(typed, config.site.language) !== value) onChange(slugFrom(typed, config.site.language));
+        setTyped(undefined);
+      }}
+    >
+      <Input className="in" dir="auto" autoCapitalize="none" spellCheck="false" enterKeyHint="done" />
+    </TextField>
+  );
 }
 
 function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }: Of<'text' | 'longText', string>) {
@@ -84,7 +251,9 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       isInvalid={invalid}
       value={value}
       onChange={onChange}
+      // The security rules refuse anything longer.
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
+      {...(id === 'part-title-in' && { maxLength: 200 })}
     >
       {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" dir="auto" enterKeyHint="done" />}
     </TextField>
@@ -195,18 +364,18 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
   const bin = useBin(value, onChange);
   const list = useRef<HTMLDivElement>(null);
   const columns = Object.entries(field.fields);
-  const words = columns.every(([, inner]) => inner.kind === 'text');
-  if (!words) return <p className="soft">{t.field.notYet}</p>;
+  /** Short texts fit next to each other. Anything else gets a box per row. */
+  const isTable = columns.every(([, inner]) => inner.kind === 'text');
 
   /** After the change is on the screen. */
   const focus = (selector: string) =>
     setTimeout(() => list.current?.querySelector<HTMLElement>(selector)?.focus(), 0);
-  const nameOfRow = (row: Row) => String(row[columns[0]?.[0] ?? ''] ?? '').trim();
+  const nameOfRow = (row: Row) => columns[0] ? inWords(t, columns[0][1], row[columns[0][0]]).trim() : '';
 
   const add = () => {
     const row = crypto.randomUUID();
-    onChange([...value, { id: row, ...Object.fromEntries(columns.map(([name]) => [name, ''])) }]);
-    focus(`[data-row="${row}"] input`);
+    onChange([...value, { id: row, ...parseFields(field.fields, {}).value }]);
+    focus(`[data-row="${row}"] :is(input, textarea, select)`);
   };
   const remove = (row: Row) => {
     bin.remove(row);
@@ -214,19 +383,51 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
   };
   const putBack = (gone: (typeof bin.removed)[number]) => {
     bin.putBack(gone);
-    focus(`[data-row="${gone.item.id}"] input`);
+    focus(`[data-row="${gone.item.id}"] :is(input, textarea, select)`);
   };
 
   return (
     <div ref={list} id={id} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
-      {value.length > 0 && (
+      {isTable && value.length > 0 && (
         <div className="line names" aria-hidden="true">
           {columns.map(([name, inner]) => (
             <span key={name}>{inner.label}</span>
           ))}
         </div>
       )}
-      {value.map((row, i) => (
+      {!isTable &&
+        value.map((row, i) => (
+          <div className="block" key={row.id} data-row={row.id}>
+            <div className="lab">
+              <h3>{nameOfRow(row) || t.field.row(i + 1)}</h3>
+              <span className="tools">
+                <Button className="i" aria-label={t.field.remove(nameOfRow(row) || t.field.row(i + 1))} onPress={() => remove(row)}>
+                  <Trash2 className="ic" aria-hidden />
+                </Button>
+              </span>
+            </div>
+            {columns.map(([name, inner]) => {
+              const inside = `${id}-${row.id}-${name}`;
+              return (
+                <div className="small" key={name}>
+                  <label id={`${inside}-label`} htmlFor={inside}>
+                    {inner.label}
+                  </label>
+                  <FieldInput
+                    id={inside}
+                    labelledBy={`${inside}-label`}
+                    describedBy={describedBy}
+                    invalid={false}
+                    field={inner}
+                    value={row[name]}
+                    onChange={(next) => onChange(value.map((old) => (old === row ? { ...old, [name]: next } : old)))}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      {isTable && value.map((row, i) => (
         <div className="line" key={row.id} data-row={row.id}>
           {columns.map(([name, inner]) => (
             <TextField

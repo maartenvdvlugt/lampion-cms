@@ -14,6 +14,8 @@ export interface ContentType<F extends Fields = Fields> {
   label: string;
   /** What you can change there, in a few words. Shown under the label. */
   about?: string;
+  /** What one of many is called, such as "post" or "product". For the button "New post". */
+  itemLabel?: string;
   /** `one` is a fixed page such as Contact. `many` is a list such as news posts. */
   amount: 'one' | 'many';
   /**

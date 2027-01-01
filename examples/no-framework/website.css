@@ -28,3 +28,6 @@ blockquote::before { content: '“'; }
 blockquote::after { content: '”'; }
 figcaption { margin-top: 6px; font-size: 16px; }
 .button { display: inline-block; margin-top: 12px; padding: 12px 22px; background: #c7341a; color: #fff; font-weight: 700; text-decoration: none; }
+.items { margin: 30px 0 0; padding: 0; list-style: none; }
+.items li { padding: 18px 0; border-bottom: 1px solid #b9cbd6; }
+.items h2, .items p { margin: 0; }

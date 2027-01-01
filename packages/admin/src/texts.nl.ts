@@ -3,6 +3,8 @@ import { plural } from './plurals.ts';
 import type { Texts } from './texts.ts';
 
 const many = plural('nl-NL');
+const number = new Intl.NumberFormat('nl-NL');
+const capital = (word: string) => word.charAt(0).toLocaleUpperCase('nl-NL') + word.slice(1);
 
 export const nl: Texts = {
   locale: 'nl-NL',
@@ -56,10 +58,38 @@ export const nl: Texts = {
   pages: {
     list: 'Je pagina’s',
     all: 'Alle pagina’s',
+    back: 'Terug naar de lijst',
     page: 'Pagina',
     status: 'Status',
     lastPublished: 'Laatst gepubliceerd',
     notPublished: 'wijzigingen niet gepubliceerd',
+  },
+  // "Nieuw" or "nieuwe" depends on the word the developer chose, so these avoid it.
+  lists: {
+    add: (one) => (one ? `${capital(one)} toevoegen` : 'Toevoegen'),
+    untitled: (one) => (one ? `${capital(one)} zonder titel` : 'Zonder titel'),
+    empty: 'Hier staat nog niets.',
+    up: (what) => `Verplaats ${what} omhoog`,
+    down: (what) => `Verplaats ${what} omlaag`,
+    moved: (what, place, of) => `${what} is nu nummer ${place} van ${of}`,
+    newOrder: 'Nieuwe volgorde niet gepubliceerd',
+    undoOrder: 'Ongedaan maken',
+    publishOrder: 'Volgorde publiceren',
+    orderFailed: 'De volgorde is niet gepubliceerd. Misschien heeft iemand anders hem net gewijzigd. Kijk er nog eens naar.',
+    itemsAreIn: 'Wat er in de lijst staat:',
+    takeOff: 'Van website halen',
+    takeOffAsk: (what) => `${what} van je website halen?`,
+    takeOffWhat: 'Bezoekers zien het dan niet meer. Je kunt het later opnieuw publiceren.',
+    isOff: (what) => `${what} staat niet meer op je website`,
+    delete: 'Verwijderen',
+    deleteAsk: (what) => `${what} verwijderen?`,
+    deleteWhat: 'Het gaat van je website af en naar de prullenbak. Je kunt het later terugzetten.',
+    isDeleted: (what) => `${what} ligt in de prullenbak`,
+    putBack: 'Terugzetten',
+    isBack: (what) => `${what} staat weer in de lijst`,
+    bin: (count) => `Prullenbak (${number.format(count)})`,
+    inBin: 'Dit ligt in de prullenbak.',
+    failed: 'Dat is niet gelukt. Controleer je verbinding en probeer het opnieuw.',
   },
   status: {
     off: 'Niet op je website',
@@ -77,6 +107,9 @@ export const nl: Texts = {
 
   edit: {
     inGoogle: 'In Google',
+    title: 'Titel',
+    slug: 'Adres',
+    slugHint: 'Het laatste deel van het adres. Als je het wijzigt, blijven oude links werken.',
     description: 'Omschrijving in Google',
     descriptionHint: 'Een of twee zinnen over wat mensen hier vinden.',
     changed: 'Gewijzigd',
@@ -98,13 +131,19 @@ export const nl: Texts = {
   },
 
   field: {
-    notYet: 'Je kunt dit hier nog niet aanpassen.',
     noPhoto: 'Nog geen foto. Foto’s toevoegen komt later.',
     photo: 'Wat staat er op de foto?',
     photoHint: 'Voor bezoekers die de foto niet kunnen zien, en voor Google.',
     photoUnknown: 'Foto zonder omschrijving',
     open: 'Open',
     closed: 'Gesloten',
+    yes: 'Ja',
+    no: 'Nee',
+    choose: 'Kies',
+    today: 'Vandaag',
+    noFile: 'Nog geen bestand. Bestanden toevoegen komt later.',
+    fileLabel: 'Tekst van de link',
+    linkLabel: 'Tekst van de link',
     until: 'tot',
     nextDay: 'volgende dag',
     opensAt: (day) => `${day}, open vanaf`,
@@ -176,7 +215,6 @@ export const nl: Texts = {
     notInList: 'Staat niet in de lijst',
     removed: 'verwijderd',
     added: (what) => `Nieuw: ${what}`,
-    changed: 'Gewijzigd',
     onlyLook: 'Alleen de opmaak van de tekst is gewijzigd',
   },
 
@@ -189,6 +227,10 @@ export const nl: Texts = {
       'bad-phone': (what) => `${what} mag alleen cijfers en + ( ) - . / bevatten.`,
       'bad-link': (what) => `${what} heeft een link die niet werkt.`,
       'bad-image': (what) => `${what} heeft een foto die niet gebruikt kan worden.`,
+      'out-of-range': (what) => `${what} is te hoog of te laag.`,
+      'bad-date': (what) => `${what} is geen bestaande dag.`,
+      'bad-slug': (what) => `${what} is leeg.`,
+      'slug-taken': (what) => `${what} is al in gebruik. Kies een ander.`,
       'closes-before-opening': (what) => `${what} sluit voor de openingstijd.`,
       'file-not-visible': (what) => `${what} heeft een bestand dat bezoekers niet kunnen zien.`,
     },

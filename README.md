@@ -65,10 +65,11 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 3. Choose **Preview** to see the page with your change. Visitors don't see it yet.
 4. Choose **Check and publish**, and then **Publish**.
 5. Choose **See it** to open the example website with your new price. Or choose **Put the old version back**. **History** has every version.
+6. Open **News** and choose **New post**. Or open **Bikes for sale**, move a bike with the arrows, and choose **Publish order**.
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
-Not there yet: lists such as news, and uploading photos.
+Not there yet: uploading photos and files, adding people, and settings.
 
 ## Work on Lampion
 
