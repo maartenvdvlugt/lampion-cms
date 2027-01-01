@@ -21,7 +21,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts` and `editing.ts` hold the logic, `store.ts` every write, the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts` and `editing.ts` hold the logic, `store.ts` every write, `texts.ts` every word on the screens, the `.tsx` files the screens |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
 | `examples/bike-shop` | Example config, content and admin, also used by the tests |
@@ -77,6 +77,8 @@ Write for a beginner developer, and in the admin for a shop owner. Short sentenc
 | Publish | Push, Sync, Submit |
 | Put the old version back | Revert, Roll back |
 | What is in the photo? | Alt text |
+
+Every text of the admin goes in `packages/admin/src/texts.ts`, also labels for screen readers. Dates, times, numbers and plurals go through the functions there, so they follow the language. In CSS, use `margin-inline-start` instead of `margin-left`, so a language that reads from right to left works too.
 
 A button says what happens. An error says what is wrong and how to fix it. Lampion aims for WCAG 2.2 level AA, in the admin and in the HTML it makes.
 

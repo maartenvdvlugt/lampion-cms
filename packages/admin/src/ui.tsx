@@ -35,26 +35,32 @@ interface GoProps {
   children: string;
 }
 /** A link that looks like a button. It goes somewhere, an `Action` does something. */
-export const Go = ({ href, kind = 'plain', icon: Icon, about, className, outside, children }: GoProps) => (
-  <a href={href} className={look(kind, className)} {...(outside ? { target: '_blank', rel: 'noopener' } : {})}>
-    {Icon && <Icon className="ic" aria-hidden />}
-    {children}
-    {about && <span className="hide"> {about}</span>}
-    {outside && <span className="hide"> (opens in a new tab)</span>}
-  </a>
-);
+export function Go({ href, kind = 'plain', icon: Icon, about, className, outside, children }: GoProps) {
+  const { t } = useSetup();
+  return (
+    <a href={href} className={look(kind, className)} {...(outside ? { target: '_blank', rel: 'noopener' } : {})}>
+      {Icon && <Icon className="ic" aria-hidden />}
+      {children}
+      {about && <span className="hide"> {about}</span>}
+      {outside && <span className="hide"> {t.newTab}</span>}
+    </a>
+  );
+}
 
 /** Explanation that stays closed until someone asks. Works with mouse, touch and keyboard. */
-export const Explain = ({ about, children }: { about: string; children: string }) => (
-  <DialogTrigger>
-    <Button className="i" aria-label={`Explain: ${about}`}>
-      <Info className="ic" aria-hidden />
-    </Button>
-    <Popover className="pop" placement="bottom start">
-      <Dialog aria-label={about}>{children}</Dialog>
-    </Popover>
-  </DialogTrigger>
-);
+export function Explain({ about, children }: { about: string; children: string }) {
+  const { t } = useSetup();
+  return (
+    <DialogTrigger>
+      <Button className="i" aria-label={t.explain(about)}>
+        <Info className="ic" aria-hidden />
+      </Button>
+      <Popover className="pop" placement="bottom start">
+        <Dialog aria-label={about}>{children}</Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
+}
 
 export function Brand() {
   const { config } = useSetup();
@@ -90,14 +96,13 @@ export function Title({ children }: { children: string }) {
   );
 }
 
-export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
-
 export const Soft = ({ children }: { children: ReactNode }) => <span className="soft">{children}</span>;
 
 export const usePage = (page: Page) => useSyncExternalStore(page.subscribe, page.getState);
 
 /** After a while, says what is probably wrong. */
 export function Loading() {
+  const { t } = useSetup();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 6000);
@@ -105,7 +110,7 @@ export function Loading() {
   }, []);
   return (
     <p className="loading" role="status">
-      {slow ? 'This takes long. Check your internet connection.' : 'Loading…'}
+      {slow ? t.slow : t.loading}
     </p>
   );
 }
@@ -113,7 +118,3 @@ export function Loading() {
 /** Waits until a page is known, so "empty" is never shown by mistake. */
 export const WhenLoaded = ({ page, children }: { page: Page; children: () => ReactNode }) =>
   usePage(page).loaded ? <>{children()}</> : <Loading />;
-
-/** "1 January 2027 at 14:05". `time` is what Firestore stores as a time. */
-export const moment = (time: unknown): string =>
-  (time as { toDate(): Date }).toDate().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' });

@@ -6,8 +6,9 @@ import {
   type Content,
   type Field,
   type Problem,
-  type ProblemCode,
+  type Day,
 } from '@lampion-cms/core';
+import { weekday, type Texts } from './texts.ts';
 
 /** One thing an editor can change. `path` is the same as in a `Problem`: "fields.hours". */
 export interface Part {
@@ -19,11 +20,8 @@ type Editable = Pick<Content, 'description' | 'fields'>;
 
 /** The security rules refuse a longer one. */
 export const MAX_DESCRIPTION = 500;
-const DESCRIPTION: Field = {
-  kind: 'longText',
-  label: 'Description in Google',
-  hint: 'One or two sentences that tell people what they’ll find here.',
-};
+/** Its label and hint come from the language of the admin. See `labelOf`. */
+const DESCRIPTION: Field = { kind: 'longText', label: '' };
 
 /** Fixed pages, in the order of the config. */
 export const pagesOf = (config: Config): string[] =>
@@ -64,31 +62,24 @@ export const changedParts = (parts: Part[], before: Values, after: Values): Part
 export const problemsIn = (config: Config, id: string, draft: Content): Problem[] =>
   parseItem(config, id, draft).problems;
 
-const WORDS: Partial<Record<ProblemCode, string>> = {
-  required: 'is empty',
-  'too-long': 'is too long',
-  'bad-email': 'isn’t a complete email address',
-  'bad-phone': 'can only have numbers and + ( ) - . /',
-  'bad-link': 'has a link that doesn’t work',
-  'bad-image': 'has a photo that can’t be used',
-  'closes-before-opening': 'closes before it opens',
-  'file-not-visible': 'has a file that visitors can’t see',
-};
+/** The developer names the fields in the config. Lampion itself names the rest. */
+export const labelOf = (t: Texts, { path, field }: Part): string =>
+  path === 'description' ? t.edit.description : field.label;
+export const hintOf = (t: Texts, { path, field }: Part): string | undefined =>
+  path === 'description' ? t.edit.descriptionHint : field.hint;
 
-/** "Price list, row 2: Price is empty". Falls back to words that are always true. */
-export function explain(parts: Part[], problem: Problem): string {
+/** "Price list, row 2: Price is empty." */
+export function explain(t: Texts, parts: Part[], problem: Problem): string {
+  const say = t.problem.in[problem.code] ?? t.problem.other;
   const part = partOf(parts, problem);
-  const says = WORDS[problem.code] ?? 'can’t be used. Ask the person who made your website';
-  if (part === undefined) return `This page ${says}.`;
+  if (part === undefined) return say(t.problem.page);
   const [first, second] = problem.path.slice(part.path.length + 1).split('.');
-  if (part.field.kind === 'openingHours' && first) {
-    return `${first[0]?.toUpperCase()}${first.slice(1)} ${says}.`;
-  }
+  if (part.field.kind === 'openingHours' && first) return say(weekday(t, first as Day));
   if (part.field.kind === 'list' && first) {
     const inner = second === undefined ? undefined : part.field.fields[second];
-    return `${part.field.label}, row ${Number(first) + 1}: ${inner?.label ?? 'this row'} ${says}.`;
+    return t.problem.inRow(part.field.label, Number(first) + 1, say(inner?.label ?? t.problem.thisRow));
   }
-  return `${part.field.label} ${says}.`;
+  return say(labelOf(t, part));
 }
 
 export const partOf = (parts: Part[], problem: Problem): Part | undefined =>
