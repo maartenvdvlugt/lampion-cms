@@ -12,6 +12,8 @@ export const RIGHTS = [
   /** Approve, block and remove visitors. */
   'visitors.manage',
   'settings.manage',
+  /** Read and delete what visitors sent with a form. Messages hold personal data. */
+  'messages.manage',
 ] as const;
 export type Right = (typeof RIGHTS)[number];
 
@@ -21,7 +23,7 @@ export type Right = (typeof RIGHTS)[number];
  */
 export const ROLES: Readonly<Record<'owner' | 'editor', readonly Right[]>> = {
   owner: RIGHTS,
-  editor: ['content.edit', 'content.publish'],
+  editor: ['content.edit', 'content.publish', 'messages.manage'],
 };
 
 /** Rights that can also be given for one section, written as "content.edit:news". */

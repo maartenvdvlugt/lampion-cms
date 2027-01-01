@@ -25,6 +25,7 @@ export const COLLECTIONS = {
   published: 'published',
   versions: 'versions',
   orders: 'orders',
+  messages: 'messages',
   media: 'media',
 } as const;
 

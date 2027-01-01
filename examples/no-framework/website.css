@@ -32,3 +32,11 @@ figcaption { margin-top: 6px; font-size: 16px; }
 .items { margin: 30px 0 0; padding: 0; list-style: none; }
 .items li { padding: 18px 0; border-bottom: 1px solid #b9cbd6; }
 .items h2, .items p { margin: 0; }
+.form { max-width: 480px; }
+.form label, .form small { display: block; font-weight: 700; }
+.form small { font-weight: 500; }
+.form :is(input, textarea, select) { width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #5c7486; background: #fff; color: inherit; font: inherit; }
+.form input[type=checkbox] { float: inline-start; width: 24px; min-height: 24px; margin-inline-end: 10px; }
+.form button { margin-top: 20px; padding: 12px 22px; border: 0; background: #c7341a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.form button[disabled], .form button[aria-disabled=true] { background: #5c7486; }
+.form [role=alert] { color: #a3172e; font-weight: 700; }
