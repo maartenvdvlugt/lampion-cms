@@ -1191,13 +1191,17 @@ for (const [name, options] of [['on a computer', {}], ['on a phone', PHONE]] as 
     if (isPhone) await page.getByRole('link', { name: 'Menu' }).click();
     await page.getByRole('link', { name: 'Settings' }).click();
     await heading(page, 'Settings');
-    await page.getByRole('radio', { name: /Nobody new/ }).check({ force: true });
+    // It changes once it is saved.
+    await page.getByRole('radio', { name: /Nobody new/ }).click({ force: true });
+    await page.getByRole('radio', { name: /Nobody new/, checked: true }).waitFor({ state: 'attached' });
     await page.getByText('Saved', { exact: true }).waitFor();
     await checkAccessibility(page);
     await page.goto(`${ADMIN}/#/people`);
     await page.getByText('Nobody can sign up now.').waitFor();
     await page.goto(`${ADMIN}/#/settings`);
-    await page.getByRole('radio', { name: /Who you approve/ }).check({ force: true });
+    // It changes once it is saved.
+    await page.getByRole('radio', { name: /Who you approve/ }).click({ force: true });
+    await page.getByRole('radio', { name: /Who you approve/, checked: true }).waitFor({ state: 'attached' });
     await page.getByText('Saved', { exact: true }).waitFor();
 
     // For the next test.
