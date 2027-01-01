@@ -7,6 +7,8 @@
 
 You build a website for someone. With Lampion, they can change the text, photos and prices themselves, without calling you and without seeing a database. It runs on your own Firebase project.
 
+**[Read the docs](https://docs.lampion.dev)**
+
 > [!WARNING]
 > Lampion is in early development. Don't use it for a real client yet. You can [try it on your own computer](#try-it), or [set up a website](docs/set-up.md) with your own Firebase project.
 
@@ -71,7 +73,7 @@ npm test
 
 The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:docs`, `npm run test:rules`, `npm run test:admin`, `npm run test:next` or `npm run test:starter`.
 
-To read the docs as a website, with search: `npm run docs`.
+The docs are also a website with search: [docs.lampion.dev](https://docs.lampion.dev). To see your own changes to them, use `npm run docs`.
 
 | Read this | To learn |
 | --- | --- |
