@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { collection, deleteField, doc, getDocs, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDocs, query, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { RIGHTS, ROLES } from '../../packages/core/src/index.ts';
 import {
   as, draftBy, inDays, INVITE, join, manage, no, now, put, read, remove, see, setUp, stranger, TEAM, withoutRules, yes,
@@ -48,6 +48,15 @@ test('an invitation only works as it was written', async () => {
   await no(join(db, 'new'));
   await withoutRules((all) => updateDoc(doc(all, 'invites', INVITE), { expiresAt: inDays(1), role: 'boss' }));
   await no(join(db, 'new', { role: 'boss' })); // A role that doesn't exist.
+});
+
+test('only the person who is invited can look at an invitation, and can not find others', async () => {
+  await yes(see(as('new'), `invites/${INVITE}`));
+  await no(see(as('new', { email_verified: false }), `invites/${INVITE}`));
+  await no(see(as('someoneElse'), `invites/${INVITE}`));
+  await no(see(as('new'), `invites/${CODE2}`));
+  await no(getDocs(collection(as('new'), 'invites')));
+  await no(getDocs(query(collection(as('new'), 'invites'), where('email', '==', 'new@x.nl'))));
 });
 
 test('an invitation works once, whatever the capitals in the address', async () => {

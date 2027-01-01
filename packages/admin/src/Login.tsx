@@ -17,10 +17,11 @@ function explain({ problem }: Texts['logIn'], error: unknown): string {
   return problem.other;
 }
 
-export function Login() {
-  const { auth, config, t: { logIn: t } } = useSetup();
+/** `onNew` is for someone with an invitation, who doesn't have a login yet. */
+export function Login({ email: start = '', onNew }: { email?: string; onNew?: () => void }) {
+  const { auth, config, t: { logIn: t, join: { newLogin } } } = useSetup();
   const [forgot, setForgot] = useState(false);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(start);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -89,6 +90,11 @@ export function Login() {
       <Action kind="text" onPress={() => turn(!forgot)}>
         {forgot ? t.back : t.forgot}
       </Action>
+      {onNew && (
+        <Action kind="text" onPress={onNew}>
+          {newLogin}
+        </Action>
+      )}
       <p className="soft">{config.site.name}</p>
       <ChooseLanguage />
     </main>

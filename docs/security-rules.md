@@ -37,6 +37,8 @@ Everything is closed, unless a rule opens it.
 
 The only way in is an invitation. It works once, for at most 7 days, and only for someone with that confirmed email address. You get the role in the invitation and nothing else.
 
+An owner makes the invitation in the admin, and sends the link themselves. So it works without a server and on Firebase's free plan. Two things are needed to use it: the code in the link, which can't be guessed, and the email address it was made for. A link that ends up with someone else is useless to them. Only the person with that confirmed address can look at the invitation, and only with the code.
+
 The first owner has no one to invite them. The developer makes that first invitation by hand in the Firebase console. If the first person to sign up became owner, a stranger could get there first.
 
 ### One owner always remains
@@ -73,6 +75,7 @@ Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has 
 - **Publishing something that isn't finished.** The admin checks a draft right before it publishes, but the rules can't look inside the fields. Someone on the team who goes around the admin can publish a page with an empty heading. Their name is in the history.
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. Lampion must not use `getDownloadURL` for protected photos.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
+- **A login that someone else made with your email address.** Anyone can do that, but without the link and your mailbox it opens nothing. When you find that your address already has a login, choose a new password. That logs the other person out, which can take up to an hour. So do it before you accept the invitation.
 - **Server functions.** They go around these rules, so every plugin has to check rights itself.
 - **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
 - **High costs.** Public content can be read by anyone, as often as they like, and Firebase counts every read. A budget alert warns you, but doesn't stop it.
