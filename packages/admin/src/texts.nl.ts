@@ -196,6 +196,21 @@ export const nl: Texts = {
     noBucket: 'De admin weet niet waar bestanden moeten staan. Vraag de maker van je website om “storageBucket” toe te voegen.',
   },
 
+  plugins: {
+    rebuild: 'Website bijwerken',
+    rebuildWhat: (service) => `Ongeveer een minuut nadat je publiceert, maakt ${service} je website opnieuw. Dat kan een paar minuten duren.`,
+    rebuildNow: 'Website nu bijwerken',
+    rebuilt: (when) => `Werkt. Laatste keer: ${when}.`,
+    waiting: 'Wachten op antwoord…',
+    notTested: 'Nog niet geprobeerd. Gebruik de knop hieronder.',
+    silent: 'Geen antwoord. Vraag de maker van je website om de plug-ins te installeren.',
+    problem: {
+      'no-key': (service) => `De sleutel voor ${service} ontbreekt of klopt niet. Vraag de maker van je website.`,
+      refused: (service) => `${service} weigerde het. Vraag de maker van je website om de sleutel te controleren.`,
+      unavailable: (service) => `${service} gaf geen antwoord. Probeer het later opnieuw.`,
+    },
+  },
+
   people: {
     title: 'Mensen',
     team: 'Team',
@@ -327,6 +342,7 @@ export const nl: Texts = {
   published: {
     done: (page) => `${page} is gepubliceerd`,
     see: 'Bekijk',
+    soon: 'Bezoekers zien het over een paar minuten.',
     putBack: 'Zet de oude versie terug',
     isBack: (page) => `De oude versie van ${page} staat er weer`,
     notBack: (page) =>

@@ -901,6 +901,42 @@ test('an owner switches uploading on, adds a photo and a PDF on a phone, and del
   await Promise.all([page, owner, visitor].map((one) => one.context().close()));
 });
 
+test('an owner has the website built again, and sees whether that works', async () => {
+  // The plug-in itself is in firebase/test-plugins. Here the test answers in its place.
+  const answer = async (problem: string | null) => {
+    const fields = {
+      problem: problem === null ? { nullValue: null } : { stringValue: problem },
+      [problem === null ? 'workedAt' : 'failedAt']: { timestampValue: new Date().toISOString() },
+    };
+    const mask = Object.keys(fields).map((name) => `updateMask.fieldPaths=${name}`).join('&');
+    const address = `http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/plugins/rebuild?${mask}`;
+    const saved = await fetch(address, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
+    });
+    assert.equal(saved.status, 200);
+  };
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.noor.email);
+  await heading(page, 'Pages');
+  await page.goto(`${ADMIN}/#/settings`);
+  await page.getByRole('radio', { name: /Blaze/ }).click({ force: true });
+  await page.getByRole('heading', { name: 'Website update' }).waitFor();
+  await page.getByText('Not tried yet.').waitFor();
+  await checkAccessibility(page);
+  const again = page.getByRole('button', { name: 'Update the website now' });
+  await again.click();
+  await page.getByText('Waiting for an answer…').waitFor();
+  await answer('no-key');
+  await page.getByText('The key for Netlify is missing or wrong.').waitFor();
+  await checkAccessibility(page);
+  await again.click();
+  await page.getByText('Waiting for an answer…').waitFor();
+  await answer(null);
+  await page.getByText('Works. Last time:').waitFor();
+  await checkAccessibility(page);
+  await page.context().close();
+});
+
 test('tips: beside the field, before publishing, and for the whole website', async () => {
   const page = await open();
   await logIn(page, PEOPLE.noor.email);

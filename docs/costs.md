@@ -1,6 +1,6 @@
 # What a website can cost
 
-Short version: stay on Firebase's free plan (Spark) if you can. Then nobody ever gets a bill. Only [uploading photos](set-up.md#uploading-photos-and-what-that-can-cost) needs the paid plan (Blaze).
+Short version: stay on Firebase's free plan (Spark) if you can. Then nobody ever gets a bill. Only [uploading photos](set-up.md#uploading-photos-and-what-that-can-cost) and [plug-ins](plug-ins.md) need the paid plan (Blaze).
 
 ## What is free
 
@@ -27,6 +27,12 @@ It does take effort. In October 2026, Google asked $0.03 for 100,000 reads, and 
 1. Set a [budget alert](set-up.md#uploading-photos-and-what-that-can-cost) with a low amount, such as 5. It warns you, and stops nothing.
 2. Let it go to a mailbox that someone reads, also after you hand over the website.
 3. Got an alert that you don't understand? In the Firebase console, **Usage and billing** shows what is used.
+
+## Plug-ins
+
+Google counts how often a [plug-in](plug-ins.md) runs and for how long. In January 2027, 2 million runs a month were free, with a good amount of computer time, and a website for a shop uses a tiny part of that. Look at [the prices of today](https://firebase.google.com/pricing). Storing the code of the plug-in, and its keys, can cost a few cents a month.
+
+The service behind it has its own price or limit, such as the number of builds at your host.
 
 ## What we don't advise
 

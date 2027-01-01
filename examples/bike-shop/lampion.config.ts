@@ -179,4 +179,9 @@ export default defineConfig({
       },
     },
   },
+  // Extras that need Firebase's Blaze plan. See docs/plug-ins.md.
+  plugins: {
+    region: 'europe-west1',
+    rebuild: { host: 'netlify' },
+  },
 });

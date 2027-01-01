@@ -33,6 +33,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:core
       - run: npm run test:rules
+      - run: npm run test:plugins
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:docs
       - run: npm run test:admin

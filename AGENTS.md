@@ -13,6 +13,7 @@ npm run test:core     # content model and admin logic, under a second
 npm run docs          # docs.lampion.dev on your own computer
 npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
+npm run test:plugins  # the plug-ins in the Firebase emulator, needs Java 25
 npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
 npm run test:next     # the Next.js website in a real browser, needs the same
 npm run test:starter  # makes a new website, installs it and publishes its first page
@@ -32,8 +33,10 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
 | `packages/search` | Search for visitors, in their own browser. Only uses `core` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
+| `packages/plugins` | Optional server functions. They go around the rules. `docs/architecture.md` says how to add one |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
+| `firebase/test-plugins` | Tests for the plug-ins, with a made-up service |
 | `examples/bike-shop` | Example config, content and admin, also used by the tests |
 | `starter` | What a new website starts with. `scripts/new-website.ts` copies it and adds the packages, made by `scripts/packages.ts` |
 | `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
@@ -51,7 +54,7 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 
 Before you build, read [the threat model](docs/threat-model.md) and ask: which border does this touch, what could someone try with it, and which test proves that it is stopped? Answer these in the pull request, and update the page in the same change. To look for mistakes in what exists, follow [the security review](docs/security-review.md).
 
-1. **The security rules are the only real protection.** There is no server. Hiding a button in the admin protects nothing.
+1. **The security rules are the only real protection.** Lampion works without a server. Hiding a button in the admin protects nothing.
 2. **Every change to a rules file needs a test that fails without it.** Test what must be refused, not only what must work. Never loosen a rule to make a feature or test pass.
 3. **The rules and the code describe the same data.** Change these together:
    - the wrapper around items: `packages/core/src/items.ts` and `validContent` in `firestore.rules`
@@ -67,7 +70,8 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
 7. **What is for members never goes where others can get it**: not in HTML, a cache, the sitemap, structured data, search or the preview. The website reads it only with `forMember`, and never keeps the answer.
 8. **Storage rules can do two database lookups per check.** A custom role already uses both.
 9. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
-10. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+10. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is, and so is the key of a plug-in: that only goes in Google's Secret Manager.
+11. **A plug-in goes around the rules.** It only starts from a change in the database, never from an address on the internet. It checks itself what the rules can't, sends only to a fixed address, has a limit, and logs no key, address or content.
 
 ## Languages
 

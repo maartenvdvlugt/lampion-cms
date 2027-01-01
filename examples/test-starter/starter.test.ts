@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -47,6 +47,13 @@ test('the new website has no mistakes, and its admin can be built', () => {
   run('npm', ['run', 'typecheck'], folder);
   change('lampion.config.ts', 'https://my-website.example', 'https://annas-bikes.example');
   run(process.execPath, [join(folder, 'node_modules/vite/bin/vite.js'), 'build', 'admin'], folder);
+  // The plug-ins are optional, so the website doesn't install what only they need.
+  change('lampion.config.ts', 'export default defineConfig({', "export default defineConfig({\n  plugins: { region: 'europe-west1', rebuild: { host: 'netlify' } },");
+  run(process.execPath, [join(folder, 'node_modules/vite/bin/vite.js'), 'build', 'plugins'], folder);
+  const plugins = readFileSync(join(folder, 'plugins/dist/index.js'), 'utf8');
+  assert.match(plugins, /from "firebase-admin\/firestore"/);
+  assert.doesNotMatch(plugins, /from "@lampion-cms|from "\.\./);
+  assert.ok(!existsSync(join(folder, 'node_modules/firebase-admin')));
   const hosting = readFileSync(join(folder, 'firebase.json'), 'utf8');
   assert.match(hosting, /connect-src [^;]*https:\/\/annas-bikes\.example[ ;]/);
   assert.match(hosting, /frame-src https:\/\/annas-bikes\.example;/);

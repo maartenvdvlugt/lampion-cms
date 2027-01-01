@@ -30,8 +30,10 @@ export interface Me {
   isOwner: boolean;
   /** An owner has switched on uploading. */
   uploads: boolean;
+  /** An owner says that Firebase has the Blaze plan, so plug-ins can run. */
+  blaze: boolean;
 }
-const MeContext = createContext<Me>({ uid: '', isOwner: false, uploads: false });
+const MeContext = createContext<Me>({ uid: '', isOwner: false, uploads: false, blaze: false });
 export const MeProvider = MeContext.Provider;
 export const useMe = (): Me => useContext(MeContext);
 

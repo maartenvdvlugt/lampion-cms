@@ -72,6 +72,7 @@ export {
 export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, uploadAddress, uploadsIn, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
+export { PLUGIN_PROBLEMS, REBUILD_HOSTS, type PluginProblem, type Plugins, type RebuildHost } from './plugins.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export { isObject, type Parsed, type Problem, type ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';

@@ -5,7 +5,7 @@ From nothing to a website that your client can change. You need about an hour, a
 > [!WARNING]
 > Lampion is in early development. Use this to try it, and not for a real client yet.
 
-**What it costs:** nothing to start. Everything here works on Firebase's free plan (Spark) and a free plan for the website. You don't need to give a credit card to Firebase. Only [uploading photos](#uploading-photos-and-what-that-can-cost) needs another plan.
+**What it costs:** nothing to start. Everything here works on Firebase's free plan (Spark) and a free plan for the website. You don't need to give a credit card to Firebase. Only [uploading photos](#uploading-photos-and-what-that-can-cost) and [plug-ins](plug-ins.md) need another plan.
 
 **You need:** [Node.js](https://nodejs.org) 24.12 or newer, [Git](https://git-scm.com), a Google account and a GitHub account.
 
@@ -152,6 +152,7 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 - **The look:** `app/Show.tsx` and `app/website.css`. See [Lampion in a Next.js website](nextjs.md).
 - **What can be changed:** `lampion.config.ts`. See [the content model](content-model.md). Run `npm run deploy:admin` after a change, so that the admin knows it too.
 - **Pages for members:** visitors can sign up and log in. See [Pages for members](nextjs.md#pages-for-members).
+- **Extras that need a key:** see [Plug-ins](plug-ins.md).
 - **AI tools:** the new website has an `AGENTS.md` that explains Lampion to them.
 
 ## 10. Hand it over
