@@ -39,6 +39,7 @@ export {
 export { formatsOf, type Formats } from './formats.ts';
 export {
   alternatesOf,
+  baseOf,
   countryOf,
   currencyOf,
   directionOf,
@@ -57,6 +58,9 @@ export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts
 export { sets } from './sets.ts';
 export { structuredData, websiteData, type StructuredDataOptions } from './structured-data.ts';
 export {
+  isIn,
+  isSame,
+  slugIn,
   toTranslate,
   withTranslation,
   type Piece,

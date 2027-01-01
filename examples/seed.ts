@@ -1,8 +1,8 @@
 /** Fills Firebase's test version with the example website and two people who can log in. */
-import { COLLECTIONS, newDraft, publication, sectionOf, type Changes, type Config } from '@lampion-cms/core';
+import { COLLECTIONS, newDraft, publication, sectionOf, withTranslation, type Changes, type Config } from '@lampion-cms/core';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getFirestore, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { content, items, orders } from './bike-shop/content.ts';
+import { content, dutch, items, orders } from './bike-shop/content.ts';
 import bikeShop from './bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from './local.ts';
 
@@ -25,7 +25,10 @@ export async function seed(): Promise<void> {
   batch.set(doc(db, COLLECTIONS.settings, 'project'), { plan: 'spark', uploads: false });
   const by = { uid: 'noor', now: serverTimestamp() as unknown };
   const add = (type: string, id: string, changes: Changes, isPublished: boolean) => {
-    const draft = newDraft(config, type, by, changes);
+    const first = newDraft(config, type, by, changes);
+    const inDutch = dutch[id];
+    const translations = inDutch ? withTranslation(config, config.types[type]!, first, 'nl', inDutch) : {};
+    const draft = { ...first, translations };
     batch.set(doc(db, COLLECTIONS.drafts, id), draft);
     if (!isPublished) return;
     const ids = { item: id, version: `first-version-of-${id}` };

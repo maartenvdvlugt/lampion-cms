@@ -11,7 +11,6 @@ export interface Row {
   title: string;
   draft: Draft;
   live: Published | null;
-  hasChanges: boolean;
 }
 export interface ListState {
   loaded: boolean;
@@ -80,9 +79,9 @@ export class ItemList {
     return () => stops.forEach((stop) => stop());
   }
 
-  /** True when another item on the website uses this address, now or in the past. */
+  /** True when another item on the website uses this address, now or in the past, in any language. */
   isTaken(slug: string, by: string): boolean {
-    return [...(this.#live ?? [])].some(([id, { slugs }]) => id !== by && slugs.includes(slug));
+    return [...(this.#live ?? [])].some(([id, { slugs }]) => id !== by && slugs.some((one) => one === slug || one.endsWith(`/${slug}`)));
   }
 
   move(id: string, step: -1 | 1): void {
@@ -114,7 +113,7 @@ export class ItemList {
     const { language } = this.#config.site;
     const all = [...(this.#drafts ?? [])].map(([id, draft]): Row => {
       const live = this.#live?.get(id) ?? null;
-      return { id, title: draft.title, draft, live, hasChanges: live !== null && live.revision !== draft.revision };
+      return { id, title: draft.title, draft, live };
     });
     const order = this.#config.types[this.type]?.order;
     const shown = all.filter(({ draft }) => draft.deletedAt === null);

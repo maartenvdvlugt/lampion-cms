@@ -1,6 +1,6 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, people). Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, people, translate). Don't describe planned parts as if they work.
 
 ## Commands
 
@@ -23,7 +23,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content with `fetch`, for any website. Only uses `core` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |

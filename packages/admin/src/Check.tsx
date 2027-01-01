@@ -2,6 +2,7 @@
 import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
 import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { Checkbox } from 'react-aria-components';
 import { difference, explain, inWords, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf, PhotoView } from './Fields.tsx';
@@ -9,7 +10,8 @@ import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { NotWhatWasChecked } from './store.ts';
-import { clock, countryName, dateAndTime, weekday, type Texts } from './texts.ts';
+import { clock, countryName, dateAndTime, languageName, weekday, type Texts } from './texts.ts';
+import { asValue, canPublish, labelOfPiece, splitPath } from './translating.ts';
 import { Action, Go, Soft, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
 interface CheckProps {
@@ -20,24 +22,81 @@ export const Check = (props: CheckProps) => (
   <WhenLoaded page={props.page}>{() => <Changes {...props} />}</WhenLoaded>
 );
 
+/** What can be published on its own: the page in one language. */
+interface Group {
+  language: string;
+  /** False when it has to come along: a new page starts in the main language. */
+  isFree: boolean;
+  changes: { part: Part; label: string; before: unknown; after: unknown }[];
+  toFix: { href: string; text: string }[];
+  toDo: number;
+}
+
 function Changes({ page, onPublished }: CheckProps) {
-  const { t } = useSetup();
-  const { changes, problems, conflicts, live, values } = usePage(page);
+  const { config, t } = useSetup();
+  const { changes, problems, conflicts, live, values, languages } = usePage(page);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
+  const [left, setLeft] = useState<readonly string[]>([]);
   const label = useName(page);
+  const main = config.site.language;
+
+  const groups: Group[] = [
+    {
+      language: main,
+      isFree: live !== null,
+      changes: changes.map((part) => ({ part, label: labelOf(t, part), before: live?.[part.path], after: values[part.path] })),
+      toFix: problems.map((problem) => ({ href: to.edit(page, partOf(page.parts, problem)?.path), text: explain(t, page.parts, problem) })),
+      toDo: 0,
+    },
+    ...languages.filter(canPublish).map((one): Group => ({
+      language: one.language,
+      isFree: true,
+      changes: one.changes.map((part) => {
+        const nothing = asValue(part.field);
+        const show = (value: unknown) => (part.piece === 'hidden' ? (value ? t.translate.isOut : t.translate.isIn) : (value ?? nothing));
+        return {
+          part: part.piece === 'hidden' ? { ...part, field: { kind: 'text', label: '' } } : part,
+          label:
+            part.piece === 'hidden'
+              ? t.translate.visible
+              : labelOfPiece(t, page.parts, values, one.pieces.find(({ path }) => path === part.piece) ?? { path: part.piece, only: null }),
+          before: show(live?.[part.path]),
+          after: show(values[part.path]),
+        };
+      }),
+      toFix: one.problems.map((problem) => ({ href: to.translate(page, one.language), text: explain(t, page.parts, problem) })),
+      toDo: one.toDo,
+    })),
+  ].filter((group) => group.changes.length > 0);
+  // Without more languages there is nothing to choose, and this screen looks like there is only one.
+  const isOne = groups.length === 1 && groups[0]?.language === main;
+  const chosen = groups.filter(({ language, isFree }) => !isFree || !left.includes(language));
+  const nameOf = (language: string) => languageName(t, language);
+  const withLanguage = (language: string, text: string) => (isOne ? text : `${nameOf(language)}: ${text}`);
+
   const toFix = [
-    ...page.parts
-      .filter(({ path }) => conflicts.some((conflict) => conflict.path === path))
-      .map((part) => ({ path: part.path, text: t.check.conflict(labelOf(t, part)) })),
-    ...problems.map((problem) => ({ path: partOf(page.parts, problem)?.path, text: explain(t, page.parts, problem) })),
+    ...conflicts.map(({ path }) => {
+      const other = splitPath(path);
+      const part = page.parts.find((one) => one.path === path);
+      const what = part ? labelOf(t, part) : labelOfPiece(t, page.parts, values, { path: other?.path ?? '', only: null });
+      return { href: other ? to.translate(page, other.language) : to.edit(page, path), text: t.check.conflict(what) };
+    }),
+    ...chosen.flatMap((group) => group.toFix.map(({ href, text }) => ({ href, text: withLanguage(group.language, text) }))),
   ];
 
   const publish = async () => {
     setBusy(true);
     setFailed('');
+    const names = chosen.map(({ language }) => language);
     try {
-      onPublished(await page.publish());
+      onPublished(
+        await page.publish({
+          // Without changes of its own it can always come along.
+          main: names.includes(main) || changes.length === 0,
+          translations: names.filter((language) => language !== main),
+        }),
+      );
     } catch (error) {
       setFailed(
         error instanceof NotWhatWasChecked
@@ -49,7 +108,7 @@ function Changes({ page, onPublished }: CheckProps) {
   };
 
   // While publishing, the changes disappear one moment before the screen closes.
-  if (changes.length === 0 && !busy) {
+  if (groups.length === 0 && !busy) {
     return (
       <>
         <div className="head">
@@ -79,6 +138,23 @@ function Changes({ page, onPublished }: CheckProps) {
           </p>
         )}
       </div>
+      {!isOne && groups.length > 0 && (
+        <fieldset className="in-langs">
+          <legend>{t.translate.publishIn}</legend>
+          {groups.map(({ language, isFree }) => (
+            <Checkbox
+              key={language}
+              className="open"
+              isSelected={!isFree || !left.includes(language)}
+              isDisabled={!isFree}
+              onChange={(yes) => setLeft(yes ? left.filter((one) => one !== language) : [...left, language])}
+            >
+              <span className="box" aria-hidden="true" />
+              {nameOf(language)}
+            </Checkbox>
+          ))}
+        </fieldset>
+      )}
       {toFix.length > 0 && (
         <section className="fix bad">
           <h2>
@@ -86,21 +162,32 @@ function Changes({ page, onPublished }: CheckProps) {
             {t.check.fixFirst}
           </h2>
           <ul>
-            {toFix.map(({ path, text }) => (
+            {toFix.map(({ href, text }) => (
               <li key={text}>
-                <a href={to.edit(page, path)}>{text}</a>
+                <a href={href}>{text}</a>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <div className="sheet">
-        {changes.map((part) => (
-          <Change key={part.path} page={page} part={part} before={live?.[part.path]} after={values[part.path]} isNew={!live} />
-        ))}
-      </div>
+      {chosen.map((group) => (
+        <div key={group.language} className="group">
+          {!isOne && <h2>{nameOf(group.language)}</h2>}
+          {group.toDo > 0 && (
+            <p className="soft">
+              {t.translate.sees(group.toDo, nameOf(languages.find(({ language }) => language === group.language)?.base ?? main))}{' '}
+              <a href={to.translate(page, group.language)}>{t.check.keepEditing}</a>
+            </p>
+          )}
+          <div className="sheet">
+            {group.changes.map((change) => (
+              <Change key={change.part.path} page={page} {...change} isNew={!live} isUnder={!isOne} />
+            ))}
+          </div>
+        </div>
+      ))}
       <div className="acts pub">
-        {toFix.length === 0 && (
+        {toFix.length === 0 && chosen.length > 0 && (
           <Action kind="go" icon={Send} isPending={busy} onPress={() => void publish()}>
             {busy ? t.check.publishing : t.check.publish}
           </Action>
@@ -112,19 +199,30 @@ function Changes({ page, onPublished }: CheckProps) {
   );
 }
 
-function Change({ page, part, before, after, isNew }: { page: Page; part: Part; before: unknown; after: unknown; isNew: boolean }) {
+interface ChangeProps {
+  page: Page;
+  part: Part;
+  label: string;
+  before: unknown;
+  after: unknown;
+  isNew: boolean;
+  /** Below the heading of a language. */
+  isUnder: boolean;
+}
+function Change({ page, part, label, before, after, isNew, isUnder }: ChangeProps) {
   const { t } = useSetup();
   const Icon = iconOf(part.field);
+  const Heading = isUnder ? 'h3' : 'h2';
   const [old, next] = compare(t, part, before, after, isNew);
   return (
     <section className="chg">
       <div className="lab">
-        <h2>
+        <Heading>
           <Icon className="ic" aria-hidden />
-          {labelOf(t, part)}
-        </h2>
+          {label}
+        </Heading>
         {!isNew && (
-          <Action kind="text" icon={Undo2} about={t.edit.undoWhat(labelOf(t, part))} onPress={() => page.undo(part.path)}>
+          <Action kind="text" icon={Undo2} about={t.edit.undoWhat(label)} onPress={() => page.undo(part.path)}>
             {t.edit.undo}
           </Action>
         )}

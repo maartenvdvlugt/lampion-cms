@@ -25,7 +25,7 @@ Three choices explain most of it:
 | `firebase` | Security rules and their tests | Here |
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
-| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists, people |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists, people, translate |
 | `packages/website` | Reading published content, for any website. No framework, no Firebase package | Here |
 | `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here. Can't be installed yet |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
