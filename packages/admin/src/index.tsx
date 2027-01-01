@@ -19,6 +19,8 @@ export interface AdminOptions {
   firebase: FirebaseOptions;
   /** Who the editor can ask for help. On the Help screen. */
   help?: { name: string; phone?: string; email?: string };
+  /** False to never look for a new version of Lampion. See docs/updating.md. */
+  updates?: boolean;
   /**
    * True when your website is made with `@lampion-cms/next`. Publishing then tells the website to
    * show the change right away. Don't forget its address in `connect-src`, see docs/hosting-the-admin.md.
@@ -30,7 +32,7 @@ export interface AdminOptions {
   local?: { host: string; authPort: number; firestorePort: number; storagePort: number; website: string };
 }
 
-export function startAdmin(element: HTMLElement, { config, firebase, help, refresh = false, local, ...more }: AdminOptions): void {
+export function startAdmin(element: HTMLElement, { config, firebase, help, updates = true, refresh = false, local, ...more }: AdminOptions): void {
   const website = more.website ?? local?.website ?? config.site.url;
   // Before anything else, so nobody is logged in yet.
   const reason = whyClosed(window, website);
@@ -54,7 +56,7 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, refre
   const tellWebsite = refresh ? tellWebsiteAt(website, config) : async () => {};
   createRoot(element).render(
     <StrictMode>
-      <InLanguage {...{ config, auth, db, storage, help, website, tellWebsite }} storageServer={local && `http://${local.host}:${local.storagePort}`}>
+      <InLanguage {...{ config, auth, db, storage, help, updates, website, tellWebsite }} storageServer={local && `http://${local.host}:${local.storagePort}`}>
         <Gate />
       </InLanguage>
     </StrictMode>,

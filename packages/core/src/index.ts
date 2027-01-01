@@ -98,3 +98,4 @@ export {
   type TranslationChanges,
   type Translations,
 } from './translations.ts';
+export { isOlder, isVersion, VERSION } from './version.ts';

@@ -64,6 +64,12 @@ The address is the one of your admin. Messages from any other website are ignore
 
 Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap. The website reads them with the login of that one visitor, so the security rules decide. See [Pages for members](nextjs.md#pages-for-members).
 
+## A new version
+
+`npm run release -- 1.2.0` writes the new version in every package, in `packages/core/src/version.ts` and in `updates.json`. Add `--security` when it solves a security problem: then owners of an older version see that, and can't put it away. Once it is on `main`, `updates.json` is on docs.lampion.dev a few minutes later, and [every admin reads it](updating.md#what-the-admin-asks-and-what-it-tells). There is nothing else to keep running.
+
+The file holds two version numbers and no text. So someone who gets hold of it can show a false notice, and never their own words or link. For a security update, publish a security advisory on GitHub after the merge, and never before.
+
 ## Plug-ins
 
 ```

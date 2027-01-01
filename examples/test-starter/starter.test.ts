@@ -5,12 +5,13 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright';
-import { run } from '../../scripts/packages.ts';
+import { VERSION } from '../../packages/core/src/version.ts';
+import { PACKAGES, run } from '../../scripts/packages.ts';
 import { DEMO, LOCAL } from '../local.ts';
 
 const WEBSITE = 'http://localhost:3000';
@@ -27,8 +28,19 @@ const change = (file: string, from: string, to: string) => {
 const begin = (script: string, options: string[]) =>
   started.push(spawn(process.execPath, [join(folder, 'node_modules', script), ...options], { cwd: folder, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } }));
 
+/** As if the website was made with an earlier version, and the developer changed a few things. */
+function makeOlder(): void {
+  for (const file of readdirSync(join(folder, 'lampion'))) renameSync(join(folder, 'lampion', file), join(folder, 'lampion', file.replace(VERSION, '0.0.1')));
+  const text = readFileSync(join(folder, 'package.json'), 'utf8');
+  writeFileSync(join(folder, 'package.json'), text.replaceAll(`-${VERSION}.tgz`, '-0.0.1.tgz').replace('"scripts": {', '"scripts": {\n    "mine": "echo",'));
+  change('firebase.json', ' https://docs.lampion.dev/updates.json', ' https://www.google.com/recaptcha/');
+  writeFileSync(join(folder, 'firebase/firestore.rules'), '// old');
+}
+
 before(async () => {
   run(process.execPath, ['scripts/new-website.ts', folder, 'Anna’s "Bikes"', DEMO.projectId]);
+  makeOlder();
+  run(process.execPath, ['scripts/update-website.ts', folder]);
   run('npm', ['install', '--no-audit', '--no-fund'], folder);
   const installed = process.env.CHROMIUM;
   browser = await chromium.launch(installed ? { executablePath: installed } : {});
@@ -41,6 +53,20 @@ after(async () => {
     await once(one, 'exit');
   }
   rmSync(join(folder, '..'), { recursive: true, force: true });
+});
+
+test('updating gives it the new version, and keeps what the developer changed', () => {
+  assert.deepEqual(readdirSync(join(folder, 'lampion')).sort(), PACKAGES.map((name) => `lampion-cms-${name}-${VERSION}.tgz`).sort());
+  const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
+  for (const name of PACKAGES) assert.equal(manifest.dependencies[`@lampion-cms/${name}`], `file:lampion/lampion-cms-${name}-${VERSION}.tgz`);
+  assert.equal(manifest.scripts.mine, 'echo');
+  const headers = readFileSync(join(folder, 'firebase.json'), 'utf8');
+  assert.match(headers, /connect-src 'self' [^;]*recaptcha\/ [^;]*https:\/\/docs\.lampion\.dev\/updates\.json/);
+  assert.match(headers, /default-src 'none'; /);
+  assert.match(headers, /frame-ancestors 'none'; /);
+  // Nothing to do a second time, and not in a folder that is something else.
+  assert.throws(() => run(process.execPath, ['scripts/update-website.ts', folder]), /already/);
+  assert.throws(() => run(process.execPath, ['scripts/update-website.ts', join(folder, 'app')]), /isn't a website made with/);
 });
 
 test('the new website has no mistakes, and its admin can be built', () => {

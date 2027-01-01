@@ -97,7 +97,7 @@ test('texts: every language is complete, and nothing was left in English', () =>
     : Object.entries(value as object).flatMap(([key, part]) => flat(part, `${at}.${key}`));
   const english = Object.fromEntries(flat(TEXTS.en));
   // Words that are the same in both languages.
-  const same = ['.direction', '.media.title', '.settings.plans.spark.name', '.settings.plans.blaze.name', '.people.team', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link', '.tips.tip', '.tips.tips', '.tips.count', '.tips.count 1'];
+  const same = ['.direction', '.media.title', '.settings.plans.spark.name', '.settings.plans.blaze.name', '.people.team', '.menu.title', '.updates.version', '.updates.version 1', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link', '.tips.tip', '.tips.tips', '.tips.count', '.tips.count 1'];
   const dutch = flat(TEXTS.nl);
   assert.deepEqual(dutch.map(([at]) => at).sort(), Object.keys(english).sort());
   assert.deepEqual(dutch.filter(([at, text]) => text === english[at]).map(([at]) => at), same);

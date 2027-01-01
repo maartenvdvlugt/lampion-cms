@@ -377,7 +377,10 @@ li.tip h3 { margin: 0; font-size: 16px; line-height: 1.35; }
 .is-accessibility .group, .checking, .below, .what { margin-top: 20px; }
 .fix.optional { margin-block: 16px; }
 .msg.below { margin-bottom: 0; }
-.msg > p { flex: 1 1 200px; }
+.msg > p, .msg > div { flex: 1 1 200px; }
+.msg.update > .ic { color: var(--warm); }
+.msg.update.security > .ic { color: var(--bad); }
+.update p { font-size: 15px; }
 .num { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--badge); color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
 a > .num { margin-inline-start: auto; }
 

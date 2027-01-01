@@ -341,6 +341,24 @@ const en = {
   },
 
   /** Words in “ ” are names of buttons and screens. A test checks that they exist. */
+  updates: {
+    title: 'Version',
+    version: (version: string) => `Lampion ${version}.`,
+    state: { none: 'This is the newest one.', new: 'There is a newer one.', security: 'There is a security update.' },
+    news: { new: 'There is a new version of Lampion', security: 'There is a security update for your website' },
+    ask: (name: string) => `Ask ${name} to install it.`,
+    askMaker: 'Ask the person who made your website to install it.',
+    mail: (name: string) => `Email ${name}`,
+    how: 'How to update',
+    later: 'Not now',
+    off: 'Looking for new versions is off.',
+    subject: {
+      new: (website: string) => `New version of Lampion for ${website}`,
+      security: (website: string) => `Security update for ${website}`,
+    },
+    body: (now: string, next: string, how: string) => `Hello,\n\nCan you update Lampion on our website? We have version ${now}, and ${next} is out.\n\nHow to do it: ${how}\n`,
+  },
+
   help: {
     title: 'Help',
     madeBy: (name: string) => `${name} made your website`,

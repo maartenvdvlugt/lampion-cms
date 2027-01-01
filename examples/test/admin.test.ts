@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
+import { VERSION } from '../../packages/core/src/version.ts';
 import { DEMO, LOCAL } from '../local.ts';
 import { PASSWORD, PEOPLE, VISITORS } from '../seed.ts';
 import { start } from '../start.ts';
@@ -24,9 +25,11 @@ after(async () => {
   await stop?.();
 });
 
-async function open(options: BrowserContextOptions = {}): Promise<Page> {
+async function open(options: BrowserContextOptions = {}, updates: object = { latest: VERSION, security: '0.0.0' }): Promise<Page> {
   const context = await browser.newContext({ locale: 'en-GB', ...options });
   context.setDefaultTimeout(15_000);
+  // Never the real one: a test has to work without internet, and for every version.
+  await context.route('https://docs.lampion.dev/**', (route) => route.fulfill({ json: updates, headers: { 'access-control-allow-origin': '*' } }));
   const page = await context.newPage();
   page.on('pageerror', (error) => assert.fail(error));
   await page.goto(ADMIN);
@@ -1279,6 +1282,46 @@ test('help: short answers for what someone can do, and who to call', async () =>
   await phone.getByText('Let someone help you').click();
   await checkAccessibility(phone);
   await phone.context().close();
+});
+
+test('an owner hears about a new version, and an editor does not', async () => {
+  const page = await open(PHONE, { latest: '99.0.0', security: '0.0.0', message: 'Log in at evil.example' });
+  await logIn(page, PEOPLE.noor.email);
+  const notice = page.getByRole('heading', { name: 'There is a new version of Lampion' });
+  await notice.waitFor();
+  await checkAccessibility(page);
+  assert.equal(await page.getByText('evil.example').count(), 0);
+  const mail = new URL((await page.getByRole('link', { name: 'Email Robin' }).getAttribute('href'))!);
+  assert.equal(decodeURIComponent(mail.pathname), 'robin@webstudio.example');
+  assert.match(mail.searchParams.get('body')!, new RegExp(`version ${VERSION}, and 99\\.0\\.0 is out`));
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await notice.waitFor({ state: 'detached' });
+  await page.reload();
+  await heading(page, 'Pages');
+  await page.goto(`${ADMIN}/#/settings`);
+  await page.getByText(`Lampion ${VERSION}. There is a newer one.`).waitFor();
+  await page.goto(`${ADMIN}/#/`);
+  await heading(page, 'Pages');
+  assert.equal(await notice.count(), 0);
+  await page.context().close();
+
+  const urgent = { latest: '99.0.0', security: '99.0.0' };
+  const owner = await open({}, urgent);
+  await logIn(owner, PEOPLE.noor.email);
+  await owner.getByRole('heading', { name: 'There is a security update for your website' }).waitFor();
+  assert.equal(await owner.getByRole('button', { name: 'Not now' }).count(), 0);
+  await checkAccessibility(owner);
+  await owner.context().close();
+
+  const editor = await open({}, urgent);
+  const asked: string[] = [];
+  editor.on('request', (request) => asked.push(request.url()));
+  await logIn(editor, PEOPLE.daan.email);
+  await heading(editor, 'Pages');
+  await editor.getByText('On your website').first().waitFor();
+  assert.ok(!asked.some((address) => address.includes('docs.lampion.dev')));
+  assert.equal(await editor.getByText('security update').count(), 0);
+  await editor.context().close();
 });
 
 test('the admin can go on the home screen of a phone', async () => {
