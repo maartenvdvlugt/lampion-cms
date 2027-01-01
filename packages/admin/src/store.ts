@@ -41,6 +41,8 @@ export class Conflict extends Error {
     this.paths = paths;
   }
 }
+/** Someone deleted it for good while it was open here. Saving would bring it back. */
+export class Gone extends Error {}
 /** The page is no longer what the editor checked. */
 export class NotWhatWasChecked extends Error {}
 
@@ -62,7 +64,8 @@ async function withRetry<T>(attempt: () => Promise<T>, tries = 3): Promise<T> {
  * Saves edits on top of the newest draft. When someone else changed other parts, both
  * changes stay. When they changed the same part, nothing is saved and `Conflict` says which.
  *
- * `from` holds what each edited part was when the editor started on it.
+ * `from` holds what each edited part was when the editor started on it. `isNew` is false when
+ * there was a draft before: then a missing one was deleted for good, and it stays away.
  */
 export const saveEdits = (
   db: Firestore,
@@ -71,10 +74,12 @@ export const saveEdits = (
   uid: string,
   edits: Values,
   from: Values,
+  isNew = true,
 ): Promise<Draft> =>
   withRetry(() => runTransaction(db, async (transaction) => {
     const place = doc(db, COLLECTIONS.drafts, page.id);
     const stored = ((await transaction.get(place)).data() as Draft | undefined) ?? null;
+    if (!stored && !isNew) throw new Gone();
     const now = valuesOf(config, page.type, stored);
     const conflicts = Object.keys(edits).filter(
       (path) => !same(now[path], from[path]) && !same(now[path], edits[path]),

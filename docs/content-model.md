@@ -13,7 +13,7 @@ A type is one page, or a kind of item you have many of.
 | `amount` | `'one'` for a fixed page such as Contact, `'many'` for a list such as news |
 | `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
 | `paths` | The address in other languages. See [Languages and regions](languages.md) |
-| `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
+| `section` | The part of the website it belongs to. Without it: "pages" for a fixed page, and its own name for a list |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in. Needs `visitors: { account: '/account' }` in the config. See [Pages for members](nextjs.md#pages-for-members) |
 | `order` | The order of a list on the website. See [Lists](#lists) |
 | `itemLabel` | What one item of a list is called, such as "post". The admin makes "New post" of it |
@@ -166,7 +166,7 @@ Every item has the same small wrapper around your fields:
 | Name | What |
 | --- | --- |
 | `schema` | The version of this wrapper |
-| `type`, `section`, `audience` | From your config. The security rules use the last two |
+| `type`, `section`, `audience` | From your config. The security rules use the first and the last |
 | `slug` | The last part of the address, or `null` |
 | `title`, `description` | For lists, search engines and social media |
 | `fields` | Your fields |

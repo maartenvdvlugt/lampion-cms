@@ -33,9 +33,10 @@ service cloud.firestore {
         : get(docPath('roles', role)).data.rights;
     }
     function can(right) { return isTeam() && right in rightsOf(myRole()); }
-    // True for "content.edit" and for "content.edit:news" when the section is "news".
-    function canIn(right, section) {
-      return isTeam() && rightsOf(myRole()).hasAny([right, right + ':' + section]);
+    // True for "content.edit", and for "content.edit:news" when the type is "news". Not by section:
+    // the rules can't see the config, so they can't check which section belongs to a type.
+    function canIn(right, type) {
+      return isTeam() && rightsOf(myRole()).hasAny([right, right + ':' + type]);
     }
     function roleExists(role) { return role in ['owner', 'editor'] || exists(docPath('roles', role)); }
 
@@ -372,16 +373,18 @@ service cloud.firestore {
           && data.updatedAt == request.time
           && data.updatedBy == me();
       }
-      allow create: if canIn('content.edit', request.resource.data.section)
+      allow create: if canIn('content.edit', request.resource.data.type)
         && id.matches('^[A-Za-z0-9_-]{1,64}$')
+        // A fixed page has the name of its type as id. Nothing else can take that place: the id of
+        // an item in a list has something that a name can't have, such as a "-".
+        && (id == request.resource.data.type || !isName(id))
         && validDraft(request.resource.data)
         && request.resource.data.revision == 1
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == me()
         && request.resource.data.deletedAt == null;
 
-      allow update: if canIn('content.edit', resource.data.section)
-        && canIn('content.edit', request.resource.data.section)
+      allow update: if canIn('content.edit', resource.data.type)
         && validDraft(request.resource.data)
         // Refused when someone else saved in the meantime.
         && request.resource.data.revision == resource.data.revision + 1
@@ -403,15 +406,15 @@ service cloud.firestore {
 
       allow create: if mayPublish(request.resource.data, getAfter(docPath('drafts', id)).data)
         && request.resource.data.firstPublishedAt == request.time;
-      allow update: if canIn('content.publish', resource.data.section)
+      allow update: if canIn('content.publish', resource.data.type)
         && mayPublish(request.resource.data, getAfter(docPath('drafts', id)).data)
         && request.resource.data.firstPublishedAt == resource.data.firstPublishedAt;
-      allow delete: if canIn('content.publish', resource.data.section);
+      allow delete: if canIn('content.publish', resource.data.type);
 
       // Only the saved draft can go on the website, and only together with a new version.
       // Each language is either the one in the draft, or the one that is on the website already.
       function mayPublish(data, draft) {
-        return canIn('content.publish', draft.section)
+        return canIn('content.publish', draft.type)
           && draft.deletedAt == null
           && (sameContent(data, draft)
             || (resource != null && sameContent(data, resource.data) && data.audience == draft.audience))
@@ -435,7 +438,7 @@ service cloud.firestore {
     match /versions/{version} {
       allow read: if isTeam();
       // Always an exact copy of what goes on the website in the same step.
-      allow create: if canIn('content.publish', request.resource.data.section)
+      allow create: if canIn('content.publish', request.resource.data.type)
         && version.matches('^[A-Za-z0-9_-]{20,64}$')
         && copies(request.resource.data, getAfter(docPath('published', request.resource.data.item)).data);
       function copies(data, published) {
@@ -455,10 +458,9 @@ service cloud.firestore {
     // Apart from the items, so moving one doesn't publish its unfinished changes.
     match /orders/{type} {
       allow get: if true;
-      allow create: if validOrder(request.resource.data);
-      allow update: if canIn('content.publish', resource.data.section) && validOrder(request.resource.data);
+      allow create, update: if validOrder(request.resource.data);
       function validOrder(data) {
-        return canIn('content.publish', data.section)
+        return canIn('content.publish', type)
           && isName(type)
           && isName(data.section)
           && data.keys().hasOnly(['section', 'ids'])

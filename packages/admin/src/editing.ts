@@ -6,7 +6,7 @@ import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draf
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
 import { changesOf, hasOpenFiles, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
 import type { TellWebsite } from './tell-website.ts';
-import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
+import { Conflict, Gone, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
 import { solvedIn, tipsIn, type Tip } from './tips.ts';
 import { canPublish, inLanguage, splitPath } from './translating.ts';
 
@@ -18,7 +18,9 @@ export type Saving =
   | 'waiting'
   /** Firebase refused it. Trying again won't help. */
   | 'refused'
-  | 'conflict';
+  | 'conflict'
+  /** Someone deleted it for good. What was typed here is gone too. */
+  | 'deleted';
 
 export interface PageState extends Changes {
   loaded: boolean;
@@ -63,6 +65,8 @@ export class Page {
   // `undefined` means: not loaded yet.
   #draft: Draft | null | undefined;
   #published: Published | null | undefined;
+  /** True after the database had it. When it is missing later, someone deleted it. */
+  #wasThere = false;
   #edits: Record<string, unknown> = {};
   #from: Record<string, unknown> = {};
   #conflicts: string[] = [];
@@ -118,7 +122,11 @@ export class Page {
       );
     const stops = [
       follow<Draft>(COLLECTIONS.drafts, (draft) => {
+        if (!draft && this.#wasThere) return this.#end();
         if (!draft || !this.#draft || draft.revision >= this.#draft.revision) this.#draft = draft;
+        if (!draft) return;
+        this.#wasThere = true;
+        if (this.#saving === 'deleted') this.#saving = 'saved';
       }),
       follow<Published>(COLLECTIONS.published, (published) => (this.#published = published)),
     ];
@@ -129,6 +137,7 @@ export class Page {
   }
 
   change(path: string, value: unknown): void {
+    if (this.#saving === 'deleted') return;
     if (!(path in this.#edits)) this.#from[path] = this.#saved()[path];
     const before = this.#state.values;
     this.#edits[path] = value;
@@ -266,6 +275,16 @@ export class Page {
     delete this.#from[path];
   }
 
+  /** It was deleted for good. Nothing that is still open here may bring it back. */
+  #end(): void {
+    clearTimeout(this.#timer);
+    this.#draft = null;
+    this.#edits = {};
+    this.#from = {};
+    this.#conflicts = [];
+    this.#saving = 'deleted';
+  }
+
   #saveIn(wait: number): void {
     clearTimeout(this.#timer);
     this.#saving = 'busy';
@@ -278,6 +297,7 @@ export class Page {
   }
 
   async #saveOnce(): Promise<void> {
+    if (this.#saving === 'deleted') return;
     if (!this.hasUnsaved) {
       this.#saving = 'saved';
       return this.#changed();
@@ -287,7 +307,7 @@ export class Page {
     this.#changed();
     try {
       if (globalThis.navigator?.onLine === false) throw new Error('No connection.');
-      const draft = await saveEdits(this.#db, this.#config, this, this.#uid, sent, this.#from);
+      const draft = await saveEdits(this.#db, this.#config, this, this.#uid, sent, this.#from, !this.#draft && !this.#wasThere);
       if (!this.#draft || draft.revision >= this.#draft.revision) this.#draft = draft;
       for (const path of Object.keys(sent)) {
         // Typed more while it was saving? Then that still has to be saved.
@@ -297,7 +317,9 @@ export class Page {
       if (this.hasUnsaved) this.#saveIn(PAUSE);
       else this.#saving = 'saved';
     } catch (error) {
-      if (error instanceof Conflict) {
+      if (error instanceof Gone) {
+        this.#end();
+      } else if (error instanceof Conflict) {
         this.#conflicts = error.paths;
         this.#saving = 'conflict';
       } else if (REFUSED.has((error as { code?: unknown }).code)) {

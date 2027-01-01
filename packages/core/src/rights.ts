@@ -26,15 +26,15 @@ export const ROLES: Readonly<Record<'owner' | 'editor', readonly Right[]>> = {
   editor: ['content.edit', 'content.publish', 'messages.manage'],
 };
 
-/** Rights that can also be given for one section, written as "content.edit:news". */
-export type RightInSection = `${'content.edit' | 'content.publish'}:${string}`;
+/** Rights that can also be given for one type of content, written as "content.edit:news". */
+export type RightForType = `${'content.edit' | 'content.publish'}:${string}`;
 
 export const can = (
-  rights: readonly (Right | RightInSection)[],
+  rights: readonly (Right | RightForType)[],
   right: Right,
-  section?: string,
+  type?: string,
 ): boolean =>
   rights.includes(right) ||
-  (section !== undefined &&
+  (type !== undefined &&
     (right === 'content.edit' || right === 'content.publish') &&
-    rights.includes(`${right}:${section}`));
+    rights.includes(`${right}:${type}`));

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Button, Dialog, DialogTrigger, Heading, Modal, ModalOverlay, Popover, type ButtonProps } from 'react-aria-components';
 import { isFixed } from './content.ts';
 import type { Page } from './editing.ts';
+import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 
 type Kind = 'plain' | 'go' | 'web' | 'text';
@@ -117,8 +118,22 @@ export function Loading() {
 }
 
 /** Waits until a page is known, so "empty" is never shown by mistake. */
-export const WhenLoaded = ({ page, children }: { page: Page; children: () => ReactNode }) =>
-  usePage(page).loaded ? <>{children()}</> : <Loading />;
+export function WhenLoaded({ page, children }: { page: Page; children: () => ReactNode }) {
+  const { config, t } = useSetup();
+  const { loaded, saving } = usePage(page);
+  if (saving === 'deleted') {
+    return (
+      <>
+        <div className="head">
+          <Title>{t.edit.deleted}</Title>
+        </div>
+        <p role="status">{t.edit.deletedMeans}</p>
+        <Go href={to.overview(page)}>{isFixed(page) ? t.pages.all : (config.types[page.type]?.label ?? page.type)}</Go>
+      </>
+    );
+  }
+  return loaded ? <>{children()}</> : <Loading />;
+}
 
 /** Removing a row or block, with a way to put it back in the same place. */
 export function useBin<T extends { id: string }>(value: T[], onChange: (value: T[]) => void) {
