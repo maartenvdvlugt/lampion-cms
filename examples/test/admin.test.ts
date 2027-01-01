@@ -956,11 +956,11 @@ test('an owner tests the emails, and then chooses who gets one for a new message
   await answerAs('email', null);
   await page.getByText('Last email sent:').waitFor();
   await who.getByText('Daan').click();
-  assert.ok(await who.getByRole('checkbox', { name: 'Daan' }).isChecked());
+  await who.getByRole('checkbox', { name: 'Daan', checked: true }).waitFor({ state: 'attached' });
   await checkAccessibility(page);
   await page.reload();
   await who.waitFor();
-  assert.ok(await who.getByRole('checkbox', { name: 'Daan' }).isChecked());
+  await who.getByRole('checkbox', { name: 'Daan', checked: true }).waitFor({ state: 'attached' });
   assert.ok(!(await who.getByRole('checkbox', { name: 'Noor' }).isChecked()));
   await page.context().close();
 });
