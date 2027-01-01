@@ -7,11 +7,12 @@
     "node": ">=24.12"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "examples/nextjs"
   ],
   "scripts": {
     "start": "node examples/check-setup.js && firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node examples/start.ts\"",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p examples/nextjs",
     "test": "node examples/check-setup.js && npm run typecheck && npm run test:core && npm run test:rules && npm run test:admin",
     "test:core": "node --test \"packages/*/test/*.test.ts\"",
     "test:rules": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only firestore,storage \"node --test --test-timeout=20000 --test-concurrency=1 firebase/test/*.test.ts\"",

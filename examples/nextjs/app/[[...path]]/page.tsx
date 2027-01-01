@@ -1,0 +1,11 @@
+import type { Params } from '@lampion-cms/next';
+import { lampion } from '../../lampion.ts';
+import { Show } from '../Show.tsx';
+
+/** Every page of the website comes through here. */
+export default async function Page({ params }: { params: Params }) {
+  return <Show item={await lampion.find(params)} />;
+}
+
+export const generateMetadata = async ({ params }: { params: Params }) => lampion.metadata(await lampion.find(params));
+export const generateStaticParams = () => lampion.staticParams();
