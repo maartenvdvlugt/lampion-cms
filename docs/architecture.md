@@ -66,9 +66,21 @@ Pages for members are the exception. They load in the browser after login, and s
 
 ## A new version
 
-`npm run release -- 1.2.0` writes the new version in every package, in `packages/core/src/version.ts` and in `updates.json`. Add `--security` when it solves a security problem: then owners of an older version see that, and can't put it away. Once it is on `main`, `updates.json` is on docs.lampion.dev a few minutes later, and [every admin reads it](updating.md#what-the-admin-asks-and-what-it-tells). There is nothing else to keep running.
+Every change that people notice gets a line in `CHANGELOG.md`, under "Not released yet". Then, for a new version:
 
-The file holds two version numbers and no text. So someone who gets hold of it can show a false notice, and never their own words or link. For a security update, publish a security advisory on GitHub after the merge, and never before.
+1. On a new branch, run `npm run release -- 1.2.0`. It writes the version everywhere, and puts those lines under it. Add `--security` when it solves a security problem: then owners of an older version see that, and can't put it away.
+2. Make a pull request of it. **Merging it is the release.**
+3. The rest goes by itself. After all tests on `main`, GitHub makes the tag and the [release](https://github.com/maartenvdvlugt/lampion-cms/releases). Then docs.lampion.dev gets the new `updates.json`, and [every admin reads it](updating.md#what-the-admin-asks-and-what-it-tells).
+
+| From 1.0.0 to | When |
+| --- | --- |
+| 1.0.1 | It only repairs something |
+| 1.1.0 | There is something new, and a website keeps working without changes |
+| 2.0.0 | The developer of a website has to do something. `CHANGELOG.md` says what |
+
+Developers get the newest release with `npm run newest`, and never what is on `main`. Owners only hear about a version that is released. Until the first release, developers get `main`.
+
+`updates.json` holds two version numbers and no text. So someone who gets hold of it can show a false notice, and never their own words or link. For a security update, publish a security advisory on GitHub after the release, and never before.
 
 ## Plug-ins
 

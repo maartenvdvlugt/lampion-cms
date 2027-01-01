@@ -10,6 +10,7 @@ import { transformWithOxc } from 'vite';
 import { groups, HOME } from './pages.ts';
 import { addressOf, markdownAddressOf, readDocs, SITE, type Document } from './markdown.ts';
 import { notFoundHtml, pageHtml } from './layout.ts';
+import { newestUpdates } from './updates.ts';
 
 const here = new URL('./', import.meta.url);
 const root = new URL('../', here);
@@ -49,7 +50,7 @@ ${pages.map(({ name }) => `<url><loc>${address(name)}</loc></url>`).join('\n')}
 write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 
 // What every admin reads, to see whether there is a newer version. See docs/updating.md.
-copy('updates.json', 'updates.json');
+write('updates.json', newestUpdates(fileURLToPath(root)));
 
 // For AI tools, see https://llmstxt.org.
 const INTRO = `# Lampion CMS

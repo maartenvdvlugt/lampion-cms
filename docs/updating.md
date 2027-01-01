@@ -7,15 +7,16 @@ There are two kinds of message:
 - **A new version.** An owner can put it away with "Not now", until the next one.
 - **A security update.** It stays until the website has it. Do these first.
 
+The number says what to expect. From 1.0.0 to 1.0.1 is a fix, and to 1.1.0 is something new. To 2.0.0 asks work from you, and [the release](https://github.com/maartenvdvlugt/lampion-cms/releases) says what. Versions that start with 0 are a preview.
+
 ## Update a website
 
 You need the folder of Lampion, and the folder of the website with everything committed in Git. Then you can always go back.
 
-1. In the folder of Lampion, get the newest version:
+1. In the folder of Lampion, get the newest release, and give it to the website:
 
    ```sh
-   git pull
-   npm install
+   npm run newest
    npm run update -- ../my-website
    ```
 

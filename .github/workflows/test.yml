@@ -39,3 +39,24 @@ jobs:
       - run: npm run test:admin
       - run: npm run test:next
       - run: npm run test:starter
+
+  # Only does something after "npm run release" is merged. Apart from the tests, and without any
+  # package, because it has the right to change the repository.
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/publish-release.ts
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -9,7 +9,7 @@ You need [Node.js](https://nodejs.org) 24.12 or newer, and [Java](https://adopti
 ```sh
 git clone https://github.com/maartenvdvlugt/lampion-cms
 cd lampion-cms
-npm install
+npm run newest
 npm start
 ```
 

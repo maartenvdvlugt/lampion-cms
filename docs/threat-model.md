@@ -169,6 +169,8 @@ What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in 
 
 The admin reads [one file about new versions](updating.md#what-the-admin-asks-and-what-it-tells) from docs.lampion.dev. Who gets hold of that website can show a false notice, or hide a real one. They can't add words or a link, and nothing is installed by itself: a developer does that.
 
+A release is made on GitHub, by a job that runs no packages. It only starts after all tests on `main`, and the code only gets there through a pull request.
+
 - `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
 - `packages/admin/test/updates.test.ts`: updates: a strange file is the same as no file, and nothing in it is ever shown
 - `packages/admin/test/updates.test.ts`: updates: the admin sends nothing along, and asks once a day

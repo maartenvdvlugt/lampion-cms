@@ -56,7 +56,7 @@ Check what you have with `node -v` and `java -version`.
 ```sh
 git clone https://github.com/maartenvdvlugt/lampion-cms
 cd lampion-cms
-npm install
+npm run newest
 npm start
 ```
 
@@ -64,9 +64,11 @@ Wait until you see "Lampion is running", and open the admin at <http://localhost
 
 ## Work on Lampion
 
-You need the same as above, and once a browser for the tests:
+You need the same as above, but then the newest code instead of the newest release, and once a browser for the tests:
 
 ```sh
+git switch main
+npm install
 npx playwright install chromium
 npm test
 ```
