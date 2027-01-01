@@ -23,6 +23,8 @@ export interface SetupValue {
   website: string;
   tellWebsite: TellWebsite;
   help: { name: string; phone?: string; email?: string } | undefined;
+  /** Whether owners hear about a new version of Lampion. */
+  updates: boolean;
 }
 /** What the person who is logged in can use. Only hides what won't work: the security rules decide. */
 export interface Me {

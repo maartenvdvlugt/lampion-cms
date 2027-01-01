@@ -7,6 +7,7 @@ import { useMe, useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
 import { ToTranslate } from './Translate.tsx';
 import { ForMembers } from './Visitors.tsx';
+import { UpdateMessage } from './Updates.tsx';
 import { Action, Go, Title, useName, usePage } from './ui.tsx';
 
 export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
@@ -16,6 +17,7 @@ export function Pages({ pages, published }: { pages: Page[]; published: { page: 
       <div className="head">
         <Title>{t.menu.pages}</Title>
       </div>
+      <UpdateMessage />
       {published && <Published key={published.version} {...published} />}
       <div className="sheet">
         <div className="cols" aria-hidden="true">

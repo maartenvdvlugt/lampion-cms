@@ -7,6 +7,7 @@ import { checkStorage, saveProject, type Project } from './media.ts';
 import { saveEmailSettings } from './emails.ts';
 import { Emails, Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
+import { Version } from './Updates.tsx';
 import { Ask, Explain, Go, Loading, More, Title } from './ui.tsx';
 import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors.ts';
 
@@ -163,6 +164,7 @@ export function Settings({ project, forms }: { project: Project | undefined; for
           {config.visitors && <WhoCanJoin isDisabled={state === 'busy'} onChange={changeSignUp} />}
           {project.plan === 'blaze' && <Emails />}
           {project.plan === 'blaze' && <Rebuild />}
+          <Version />
           <p className="err" role="alert">
             {state === 'failed' ? t.failed : state === 'noStorage' ? (storage ? t.noStorage : t.noBucket) : ''}
           </p>

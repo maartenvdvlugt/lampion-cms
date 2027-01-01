@@ -7,11 +7,9 @@
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { fileURLToPath } from 'node:url';
-import hosting from '../examples/bike-shop/admin/firebase.json' with { type: 'json' };
-import { buildPackages, PACKAGES } from './packages.ts';
+import { buildPackages } from './packages.ts';
+import { copyRules, hostingFor, ourPackages, root } from './website-files.ts';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const given = process.argv[2];
 if (given === undefined) stop('Say where the website should go, such as: npm run new -- ../my-website');
 // npm runs this in the folder of Lampion, and not in the one you are in.
@@ -37,16 +35,13 @@ const files = buildPackages(join(folder, 'lampion'));
 const change = (file: string, edit: (text: string) => string) => writeFileSync(join(folder, file), edit(readFileSync(join(folder, file), 'utf8')));
 const json = (file: string, value: unknown) => writeFileSync(join(folder, file), `${JSON.stringify(value, null, 2)}\n`);
 
-// The same rules for everyone, and never changed for one website.
-cpSync(join(root, 'firebase/firestore.rules'), join(folder, 'firebase/firestore.rules'));
-cpSync(join(root, 'firebase/firestore.indexes.json'), join(folder, 'firebase/firestore.indexes.json'));
-cpSync(join(root, 'firebase/storage.rules'), join(folder, 'firebase/storage.rules'));
+copyRules(folder);
 json('.firebaserc', { projects: { default: project } });
 json('firebase.json', {
   firestore: { rules: 'firebase/firestore.rules', indexes: 'firebase/firestore.indexes.json' },
   storage: { rules: 'firebase/storage.rules' },
   functions: { source: 'plugins', ignore: ['node_modules', '*.ts', '*.log', '.*'] },
-  hosting: JSON.parse(JSON.stringify(hosting.hosting).replaceAll('https://kadecycles.example', 'https://my-website.example').replace('"dist"', '"admin/dist"')) as unknown,
+  hosting: hostingFor('https://my-website.example'),
 });
 // In quotes in the code, so a name with a quote stays one text.
 change('lampion.config.ts', (text) => text.replace("'My website'", () => JSON.stringify(name)));
@@ -74,7 +69,7 @@ json('package.json', {
     'deploy:admin': `vite build admin && npx firebase-tools@${versions['firebase-tools']} deploy --only hosting`,
   },
   dependencies: {
-    ...Object.fromEntries(PACKAGES.map((one, i) => [`@lampion-cms/${one}`, `file:lampion/${files[i]}`])),
+    ...ourPackages(files),
     ...pick(next, 'next', 'react', 'react-dom'),
   },
   devDependencies: pick(versions, '@types/node', '@types/react', '@types/react-dom', 'typescript', 'vite'),

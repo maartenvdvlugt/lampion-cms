@@ -48,6 +48,7 @@ export const groups: readonly Group[] = [
       { name: 'before-you-go-live', label: 'Before you go live', about: 'A list to tick off: access, security, costs, accessibility and handing it over.' },
       { name: 'hosting-the-admin', label: 'Hosting the admin', about: 'Why the admin needs its own address, and the headers that protect it.' },
       { name: 'security-rules', label: 'The security rules', about: 'Who can read and change what, and what the rules don’t protect against.' },
+      { name: 'updating', label: 'Update Lampion', about: 'How an owner hears about a new version, how to update a website, and what the admin asks for that.' },
       { name: 'costs', label: 'What it can cost', about: 'What is free, what happens when that is used up, and how to avoid a surprise.' },
     ],
   },

@@ -8,7 +8,7 @@ Tell us what someone could do with it and how you found it. Lampion is maintaine
 
 ## Versions
 
-There is no release yet. Until there is, only the newest code on `main` is supported.
+Only the newest version is supported. Owners hear about a security update in their admin, and [Update Lampion](docs/updating.md) says how to install it.
 
 ## What protects a Lampion website
 

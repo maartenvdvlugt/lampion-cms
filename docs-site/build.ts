@@ -48,6 +48,9 @@ ${pages.map(({ name }) => `<url><loc>${address(name)}</loc></url>`).join('\n')}
 `);
 write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 
+// What every admin reads, to see whether there is a newer version. See docs/updating.md.
+copy('updates.json', 'updates.json');
+
 // For AI tools, see https://llmstxt.org.
 const INTRO = `# Lampion CMS
 

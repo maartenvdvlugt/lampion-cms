@@ -10,6 +10,8 @@ npm run typecheck     # TypeScript, no output files
 npm start             # example website and admin, with Firebase's test version
 npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
+npm run update        # gives a website made with "npm run new" this version
+npm run release       # a new version, in every package and in updates.json
 npm run docs          # docs.lampion.dev on your own computer
 npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
@@ -27,7 +29,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `visitors.ts` who is a member of the website, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `visitors.ts` who is a member of the website, `updates.ts` whether there is a newer version, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content and sending forms with `fetch`, for any website. Only uses `core` |
 | `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
@@ -63,6 +65,7 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
    - everything that is stored: the rules, the tables in `firebase/test/access.test.ts` and `docs/threat-model.md`, and `COLLECTIONS` in `items.ts`
    - messages from visitors: `packages/core/src/forms.ts` and `/messages` in `firestore.rules`
    - the words of emails: `EMAIL_LENGTHS` in `packages/core/src/emails.ts` and `/templates` in `firestore.rules`
+   - the version: only with `npm run release`, which also writes `updates.json` for every admin
    - paths and kinds of files: `packages/core/src/media.ts`, `storage.rules` and `/media` in `firestore.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
    A message from a form comes from a stranger. Read it with `readMessage`, show it as text, and make no links from it except with `email` of `readMessage` and `phoneLink`.

@@ -1,14 +1,14 @@
 {
   "name": "@lampion-cms/admin",
-  "version": "0.0.0",
+  "version": "0.9.0",
   "private": true,
   "description": "The admin of Lampion CMS: log in, change pages, publish.",
   "license": "MIT",
   "type": "module",
   "exports": "./src/index.tsx",
   "dependencies": {
-    "@lampion-cms/core": "0.0.0",
-    "@lampion-cms/editor": "0.0.0",
+    "@lampion-cms/core": "0.9.0",
+    "@lampion-cms/editor": "0.9.0",
     "firebase": "13.5.1",
     "lucide-react": "1.96.0",
     "react": "19.3.1",

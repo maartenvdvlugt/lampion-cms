@@ -25,6 +25,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 
 - [ ] The admin has [its own address](hosting-the-admin.md#its-own-address), and isn't in a folder of the website.
 - [ ] It sends [the headers](hosting-the-admin.md#headers). With `npm run deploy:admin` on Firebase Hosting this is done for you. On another host, check it.
+- [ ] Someone will [update Lampion](updating.md) when there is a security update. The `help` option in `admin/main.ts` has their email address, so an owner can write them.
 - [ ] The address of the admin is in **Authentication**, **Settings**, **Authorized domains**. An address of Firebase itself, such as `web.app`, is in there already.
 
 ## What it can cost

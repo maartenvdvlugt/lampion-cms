@@ -20,6 +20,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
 | The plug-ins | Who may start one is decided by the rules. On the other side is the service, such as a host or an email service | They go around the rules, so they [get as little room as possible](plug-ins.md#how-they-stay-safe). No address on the internet, a fixed address to send to, and one key each |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
+| The file with the newest version | Who can change docs.lampion.dev | Two version numbers, and nothing else. All words and links are in the admin |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
 ## What is stored
@@ -166,7 +167,12 @@ Someone with access to the Firebase project goes around every rule. So does a se
 
 What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. The keys of [plug-ins](plug-ins.md#keys) are in Google's Secret Manager, which everyone in the project can open. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
 
+The admin reads [one file about new versions](updating.md#what-the-admin-asks-and-what-it-tells) from docs.lampion.dev. Who gets hold of that website can show a false notice, or hide a real one. They can't add words or a link, and nothing is installed by itself: a developer does that.
+
 - `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
+- `packages/admin/test/updates.test.ts`: updates: a strange file is the same as no file, and nothing in it is ever shown
+- `packages/admin/test/updates.test.ts`: updates: the admin sends nothing along, and asks once a day
+- `packages/admin/test/updates.test.ts`: updates: the headers of the admin allow this one file, and not the rest of that website
 
 ### 9. Flood or misuse a form
 

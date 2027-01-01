@@ -1,6 +1,6 @@
 {
   "name": "@lampion-cms/visitors",
-  "version": "0.0.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Signing up and logging in on a website with Lampion CMS. No framework.",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "./texts": "./src/texts.ts"
   },
   "dependencies": {
-    "@lampion-cms/core": "0.0.0",
+    "@lampion-cms/core": "0.9.0",
     "firebase": "13.5.1"
   }
 }

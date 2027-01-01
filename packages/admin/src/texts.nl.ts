@@ -324,6 +324,24 @@ export const nl: Texts = {
     noPages: 'Er staan nog geen pagina’s in lampion.config.ts.',
   },
 
+  updates: {
+    title: 'Versie',
+    version: (version) => `Lampion ${version}.`,
+    state: { none: 'Dit is de nieuwste.', new: 'Er is een nieuwere.', security: 'Er is een beveiligingsupdate.' },
+    news: { new: 'Er is een nieuwe versie van Lampion', security: 'Er is een beveiligingsupdate voor je website' },
+    ask: (name) => `Vraag ${name} om die te installeren.`,
+    askMaker: 'Vraag wie je website gemaakt heeft om die te installeren.',
+    mail: (name) => `Mail ${name}`,
+    how: 'Zo werk je Lampion bij',
+    later: 'Niet nu',
+    off: 'Zoeken naar nieuwe versies staat uit.',
+    subject: {
+      new: (website) => `Nieuwe versie van Lampion voor ${website}`,
+      security: (website) => `Beveiligingsupdate voor ${website}`,
+    },
+    body: (now, next, how) => `Hallo,\n\nKun je Lampion bijwerken op onze website? We hebben versie ${now}, en ${next} is er nu.\n\nZo werkt het: ${how}\n`,
+  },
+
   help: {
     title: 'Hulp',
     madeBy: (name) => `${name} heeft je website gemaakt`,

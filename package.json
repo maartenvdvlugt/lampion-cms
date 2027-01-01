@@ -14,6 +14,8 @@
     "start": "node examples/check-setup.js && firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore,storage \"node examples/start.ts\"",
     "start:next": "node examples/check-setup.js && firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore,storage \"node examples/start.ts next\"",
     "new": "node scripts/new-website.ts",
+    "update": "node scripts/update-website.ts",
+    "release": "node scripts/release.ts",
     "docs": "node docs-site/build.ts --show",
     "docs:build": "node docs-site/build.ts",
     "typecheck": "tsc && tsc -p examples/nextjs",
