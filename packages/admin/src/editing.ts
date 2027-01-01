@@ -79,6 +79,11 @@ export class Page {
 
   // ---------- For the screens ----------
 
+  /** Who may see it on the website. */
+  get audience(): string {
+    return this.#draft?.audience ?? this.#config.types[this.type]?.audience ?? 'public';
+  }
+
   get state(): PageState {
     return this.#state;
   }

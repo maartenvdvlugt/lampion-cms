@@ -10,6 +10,7 @@ const en = {
   times: (from: string, to: string) => `${from} to ${to}`,
   closed: 'closed',
   search: { label: 'Search', none: 'Nothing found. Try another word.', failed: 'Searching doesn’t work right now.', count: { one: 'page found', other: 'pages found' } },
+  leaflet: 'Leaflet',
 };
 const nl: typeof en = {
   pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws' },
@@ -22,5 +23,6 @@ const nl: typeof en = {
   times: (from, to) => `${from} tot ${to}`,
   closed: 'gesloten',
   search: { label: 'Zoeken', none: 'Niets gevonden. Probeer een ander woord.', failed: 'Zoeken lukt nu even niet.', count: { one: 'pagina gevonden', other: 'pagina’s gevonden' } },
+  leaflet: 'Folder',
 };
 export const wordsIn = (language: string): typeof en => (language === 'nl' ? nl : en);

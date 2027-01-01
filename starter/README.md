@@ -8,6 +8,7 @@ Made with [Lampion](https://github.com/maartenvdvlugt/lampion-cms).
 | `npm run admin` | The admin on your own computer, at <http://localhost:5174> |
 | `npm run deploy:admin` | Puts the admin on Firebase Hosting |
 | `npm run deploy:rules` | Puts the security rules in your Firebase project |
+| `npm run deploy:storage` | The same for uploaded photos and files, when you switch on uploading |
 
 On your own computer you see and change the real content, in your Firebase project.
 

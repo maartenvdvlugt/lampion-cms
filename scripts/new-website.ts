@@ -66,6 +66,7 @@ json('package.json', {
     admin: 'vite admin',
     typecheck: 'tsc',
     'deploy:rules': `npx firebase-tools@${versions['firebase-tools']} deploy --only firestore`,
+    'deploy:storage': `npx firebase-tools@${versions['firebase-tools']} deploy --only storage`,
     'deploy:admin': `vite build admin && npx firebase-tools@${versions['firebase-tools']} deploy --only hosting`,
   },
   dependencies: {

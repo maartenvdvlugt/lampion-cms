@@ -25,8 +25,8 @@ export type Download = Place & {
   label: string;
 };
 
-const IMAGES = ['jpg', 'png', 'webp', 'avif', 'gif'];
-const DOWNLOADS = ['pdf'];
+export const IMAGES = ['jpg', 'png', 'webp', 'avif', 'gif'];
+export const DOWNLOADS = ['pdf'];
 
 /** Must match the path and file names in firebase/storage.rules. */
 const UPLOAD_PATH = new RegExp(
@@ -40,6 +40,16 @@ export const audienceOfUpload = (path: string): string | null =>
 /** Where a browser finds an uploaded file. `server` is only for Firebase's test version. */
 export const uploadAddress = (bucket: string, path: string, server = 'https://firebasestorage.googleapis.com'): string =>
   `${server}/v0/b/${bucket}/o/${encodeURIComponent(path)}?alt=media`;
+
+/** A photo that is part of the website itself. Without uploads, an editor can choose from these. */
+export interface WebsitePhoto {
+  /** In the public folder of the website: "/photos/shop.jpg". */
+  address: string;
+  /** What is in the photo. The editor can change it for each page. */
+  alt: string;
+  width?: number;
+  height?: number;
+}
 
 function parsePlace(
   raw: Record<string, unknown>,

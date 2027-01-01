@@ -6,9 +6,10 @@ import { Button, Checkbox, Input, NumberField, TextArea, TextField } from 'react
 import { Blocks, Line, LinkLine } from './Blocks.tsx';
 import { AddressInput, ContactInput, DateTimeInput } from './ContactFields.tsx';
 import { inWords, MAX_DESCRIPTION } from './content.ts';
+import { AltFields, ChooseFile, ChoosePhoto, FileLink, PhotoView } from './Photos.tsx';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
-import { Action, Explain, useBin } from './ui.tsx';
+import { Action, useBin } from './ui.tsx';
 
 export function iconOf(field: Field): LucideIcon {
   switch (field.kind) {
@@ -218,10 +219,26 @@ function LinkInput({ id, labelledBy, value, onChange }: Of<'link', Link | null>)
   );
 }
 
-function FileInput({ value, onChange }: Of<'file', Download | null>) {
+function FileInput({ id, value, onChange }: Of<'file', Download | null>) {
   const { t } = useSetup();
-  if (value === null) return <p className="soft">{t.field.noFile}</p>;
-  return <Line label={t.field.fileLabel} value={value.label} onChange={(label) => onChange({ ...value, label })} />;
+  const [choosing, setChoosing] = useState(false);
+  return (
+    <>
+      {value && (
+        <>
+          <FileLink file={value}>{t.media.view}</FileLink>
+          <Line label={t.field.fileLabel} value={value.label} onChange={(label) => onChange({ ...value, label })} />
+        </>
+      )}
+      <div className="acts">
+        <Action id={id} icon={Paperclip} onPress={() => setChoosing(true)}>
+          {value ? t.media.another : t.media.chooseFile}
+        </Action>
+        {value && <Action kind="text" icon={Trash2} onPress={() => onChange(null)}>{t.media.removeFile}</Action>}
+      </div>
+      <ChooseFile isOpen={choosing} onClose={() => setChoosing(false)} onChoose={(file) => onChange(value ? { ...file, label: value.label } : file)} />
+    </>
+  );
 }
 
 /** The last part of the address. Only letters, numbers and dashes, so it always works in a link. */
@@ -268,38 +285,37 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
 type PhotoInputProps = Pick<Of<'image', Image | null>, 'id' | 'describedBy' | 'invalid' | 'value' | 'onChange'>;
 export function PhotoInput({ id, describedBy, invalid, value, onChange }: PhotoInputProps) {
   const { t } = useSetup();
-  if (value === null) return <p className="soft">{t.field.noPhoto}</p>;
+  const [choosing, setChoosing] = useState(false);
   return (
-    <div className="pic">
-      <PhotoView image={value} />
-      <div>
-        <div className="lab">
-          <label id={`${id}-label`} htmlFor={id}>
-            {t.field.photo}
-          </label>
-          <Explain about={t.field.photo}>{t.field.photoHint}</Explain>
+    <>
+      {value && (
+        <div className="pic">
+          <PhotoView image={value} />
+          <div>
+            <AltFields
+              id={id}
+              describedBy={describedBy}
+              invalid={invalid}
+              alt={value.alt}
+              decorative={value.decorative}
+              onChange={(words) => onChange({ ...value, ...words })}
+            />
+          </div>
         </div>
-        <TextField
-          id={id}
-          aria-labelledby={`${id}-label`}
-          aria-describedby={describedBy}
-          isInvalid={invalid}
-          value={value.alt}
-          onChange={(alt) => onChange({ ...value, alt })}
-        >
-          <TextArea className="in" dir="auto" rows={2} />
-        </TextField>
+      )}
+      <div className="acts">
+        <Action {...(!value && { id })} icon={Photo} onPress={() => setChoosing(true)}>
+          {value ? t.media.another : t.media.choosePhoto}
+        </Action>
+        {value && (
+          <Action kind="text" icon={Trash2} onPress={() => onChange(null)}>
+            {t.media.removePhoto}
+          </Action>
+        )}
       </div>
-    </div>
+      <ChoosePhoto isOpen={choosing} onClose={() => setChoosing(false)} onChoose={onChange} />
+    </>
   );
-}
-
-export function PhotoView({ image }: { image: Image }) {
-  const { website, t } = useSetup();
-  const alt = image.alt || t.field.photoUnknown;
-  // Uploaded photos come with the Media screen.
-  if (image.source === 'upload') return <p className="soft">{alt}</p>;
-  return <img src={new URL(image.address, website).href} alt={alt} />;
 }
 
 const QUARTERS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
