@@ -35,7 +35,7 @@ function useAsk(health: Health | null | undefined, ask: () => Promise<void>) {
 }
 
 const State = ({ good, children }: { good: boolean; children: ReactNode }) => (
-  <p className="state">
+  <p className="works">
     {good ? <CircleCheck className="ic good" aria-hidden /> : <TriangleAlert className="ic warn" aria-hidden />}
     <span>{children}</span>
   </p>

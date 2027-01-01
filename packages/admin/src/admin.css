@@ -292,8 +292,8 @@ select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); 
 .more ol { margin: 0; padding-inline-start: 20px; }
 .more li + li { margin-top: 4px; }
 
-.state { display: flex; align-items: flex-start; gap: 8px; margin-block: 8px 12px; }
-.state .ic { flex: none; margin-top: 3px; }
+.works { display: flex; align-items: flex-start; gap: 8px; margin-block: 8px 12px; }
+.works .ic { flex: none; margin-top: 3px; }
 .warn { color: var(--bad); }
 
 /* ---------- Messages ---------- */
