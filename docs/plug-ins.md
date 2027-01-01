@@ -149,7 +149,7 @@ After a test that worked, an owner can switch on **Own login emails and invitati
 An owner changes the words below that switch, for each language of the website, and sees right away what people get. Lampion adds the name of the website and the link. The words are plain text, so nobody can break the email or change where the button goes.
 
 - **Firebase takes over when something is wrong.** After an email that fails, Firebase sends its standard emails for an hour, or until a test works. The same happens after 30 login emails in an hour or 100 in a day. So people can always choose a new password.
-- Someone gets at most three of these emails an hour. Who asks again from the same screen gets the one from Firebase.
+- Someone gets at most three of these emails an hour. After the third, Firebase sends its standard emails for the rest of that hour, to everyone. Who asks again from the same screen also gets that one.
 - Visitors only get them when the website has the same `plugins` in its config, so put the website online again too.
 - The page behind the button is still Firebase's own, in the language of the email. To go back to your website after that, its domain has to be in [the authorized domains](nextjs.md).
 - Choosing the free plan in **Settings** switches them off.

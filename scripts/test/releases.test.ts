@@ -82,7 +82,14 @@ test('releases: developers and owners only get what is released', (t) => {
     git(origin, 'tag', `v${version}`);
   }
   git(origin, 'tag', 'v9.0.0-test');
+  // A tag on code that was never on main itself, or that says it is another version.
+  git(origin, 'checkout', '-q', '-b', 'other');
+  commit('8.0.0');
+  git(origin, 'tag', 'v8.0.0');
+  git(origin, 'checkout', '-q', 'main');
+  git(origin, 'tag', 'v7.0.0');
   commit('2.0.0');
+  git(origin, 'merge', '-q', '--no-ff', '-s', 'ours', '-m', 'Merge', 'other');
   assert.equal(newest().status, 0);
   assert.equal(has(), '1.10.0');
   assert.equal(JSON.parse(newestUpdates(mine)).latest, '1.10.0');

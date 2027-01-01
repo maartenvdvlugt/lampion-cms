@@ -26,7 +26,7 @@ export interface MembersOnlyProps {
   children: ReactNode;
 }
 
-type Shown = { path: string } & ({ title: string; page: ReactNode } | { page: null } | { failed: true });
+type Shown = { path: string; who: string } & ({ title: string; page: ReactNode } | { page: null } | { failed: true });
 
 export function MembersOnly({ connection, config, places, texts, show, children }: MembersOnlyProps) {
   const path = usePathname();
@@ -35,25 +35,27 @@ export function MembersOnly({ connection, config, places, texts, show, children 
   const { visitors, visitor } = useVisitor(connection, language);
   const [shown, setShown] = useState<Shown>();
   const [tries, setTries] = useState(0);
-  const isMember = visitor?.status === 'member';
+  // Who it is, and not only whether there is someone: another member can log in after this one.
+  const who = visitor?.status === 'member' ? visitor.email : null;
+  const isMember = who !== null;
   // Nothing of it may stay on the screen of who logs out, also in another window.
-  const now = isMember && shown?.path === path ? shown : undefined;
+  const now = isMember && shown?.path === path && shown.who === who ? shown : undefined;
 
   useEffect(() => {
-    if (!isMember || !visitors) return setShown(undefined);
+    if (who === null || !visitors) return setShown(undefined);
     let isGone = false;
     const load = async () => {
       const token = await visitors.token();
       return token === null ? null : await show(token, path);
     };
     load().then(
-      (found) => !isGone && setShown({ path, ...(found ?? { page: null }) }),
-      () => !isGone && setShown({ path, failed: true }),
+      (found) => !isGone && setShown({ path, who, ...(found ?? { page: null }) }),
+      () => !isGone && setShown({ path, who, failed: true }),
     );
     return () => {
       isGone = true;
     };
-  }, [isMember, visitors, show, path, tries]);
+  }, [who, visitors, show, path, tries]);
 
   // The page for "not found" has no title of its own.
   const title = (words: string) => <title>{`${words} | ${config.site.name}`}</title>;

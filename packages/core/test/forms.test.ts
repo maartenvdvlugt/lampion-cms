@@ -126,7 +126,7 @@ test('message: nothing a stranger stores can break or mislead the admin', () => 
   // No answer button for something that isn't one address.
   for (const email of ['a@b.nl?bcc=c@d.nl, e@f.nl', 'a@b.nl, c@d.nl', 'x', '']) assert.equal(read({ email }).email, null, email);
   // Text that turns around, and invisible signs.
-  assert.equal(read({ name: 'gpj.\u202eexe\u0000\u200b' }).from, 'gpj.exe');
+  assert.equal(read({ name: 'gpj.\u202eexe\u0000\u200b\u061c' }).from, 'gpj.exe');
   assert.equal(read({ name: `${'a'.repeat(300)}` }).from.length, 100);
   // A field or form that the developer removed later: still there, as plain text.
   assert.deepEqual(read({ old: 'still here', nested: { a: 1 } }).parts.map(({ label, value }) => [label, value]), [['old', 'still here']]);

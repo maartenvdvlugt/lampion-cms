@@ -1,5 +1,5 @@
 /** Uploaded photos and files, and the settings that go with them. No screens in here. */
-import { COLLECTIONS, type Config, type Draft, type Image, type WebsitePhoto } from '@lampion-cms/core';
+import { COLLECTIONS, contentIn, languagesOf, parseFields, uploadsIn, type Config, type Content, type Draft, type Image, type WebsitePhoto } from '@lampion-cms/core';
 import {
   collection,
   deleteDoc,
@@ -12,7 +12,6 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where,
   type Firestore,
 } from 'firebase/firestore';
 import { deleteObject, list, ref, uploadBytes, type FirebaseStorage } from 'firebase/storage';
@@ -147,7 +146,7 @@ export async function makeReady(file: File): Promise<Ready> {
     await image.decode();
     // Drawing a GIF again would stop its movement. GIFs don't come from a camera.
     if (file.type === TYPES.gif) {
-      if (file.size > MAX_SIZE) throw new BadFile('size');
+      if (file.size > MAX_SIZE || Math.max(image.naturalWidth, image.naturalHeight) > MAX_SIDE) throw new BadFile('size');
       return { blob: file, kind: 'gif', width: image.naturalWidth, height: image.naturalHeight };
     }
     const size = fitted(image.naturalWidth, image.naturalHeight);
@@ -207,17 +206,27 @@ export async function upload(
 export const describeUpload = (db: Firestore, id: string, words: Partial<Words>): Promise<void> =>
   updateDoc(doc(db, COLLECTIONS.media, id), words);
 
-/** The pages that use a file, on the website or in a draft. Not the old versions in the history. */
+/**
+ * The uploaded files that a page really shows, in every language. Not from the list in `files`: who
+ * writes around the admin can put anything in there, and then a photo in use would be deleted.
+ */
+function filesIn(config: Config, item: Content): string[] {
+  const type = Object.hasOwn(config.types, item.type) ? config.types[item.type] : undefined;
+  // The developer removed this type. Better too careful, because deleting is for good.
+  if (!type) return uploadsIn([item.fields, item.translations]).map(({ path }) => path);
+  return languagesOf(config).flatMap((language) => uploadsIn(parseFields(type.fields, contentIn(config, type, item, language).fields).value).map(({ path }) => path));
+}
+
+/**
+ * The pages that use a file, on the website or in a draft. Not the old versions in the history.
+ * Reads every page, which is fine for something that only an owner does now and then.
+ */
 export async function usesOf(db: Firestore, config: Config, path: string): Promise<Pick<Draft, 'title' | 'type'>[]> {
   const found = new Map<string, Draft>();
-  // A file that only a translation uses can't be found with a query, so then we read everything.
-  const inLanguages = Object.keys(config.site.otherLanguages ?? {}).length > 0;
   for (const name of [COLLECTIONS.published, COLLECTIONS.drafts]) {
-    const all = collection(db, name);
-    for (const one of (await getDocs(inLanguages ? all : query(all, where('files', 'array-contains', path)))).docs) {
+    for (const one of (await getDocs(collection(db, name))).docs) {
       const item = one.data() as Draft;
-      const files = [item, ...Object.values(item.translations)].flatMap((part) => part.files);
-      if (files.includes(path)) found.set(one.id, item);
+      if (filesIn(config, item).includes(path)) found.set(one.id, item);
     }
   }
   return [...found.values()];

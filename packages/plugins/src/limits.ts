@@ -10,7 +10,7 @@ export interface Limit {
   each?: number;
 }
 export interface Turn {
-  /** When there is room again. Only for the last one that fits, and otherwise null. */
+  /** When there is room again. Only for the last one that fits, for everyone or for this person, and otherwise null. */
   fullUntil: number | null;
 }
 
@@ -42,7 +42,7 @@ export function takeTurn(
     const before = Number(people[who] ?? 0);
     if (events.includes(event) || inHour >= limit.hour || inDay >= limit.day || before >= (limit.each ?? Infinity)) return null;
     transaction.set(place, { hour, inHour: inHour + 1, day, inDay: inDay + 1, events: [...events, event], people: { ...people, [who]: before + 1 } });
-    const fullUntil = inDay + 1 === limit.day ? (day + 1) * 24 * HOUR : inHour + 1 === limit.hour ? (hour + 1) * HOUR : null;
+    const fullUntil = inDay + 1 === limit.day ? (day + 1) * 24 * HOUR : inHour + 1 === limit.hour || before + 1 === limit.each ? (hour + 1) * HOUR : null;
     return { fullUntil };
   });
 }

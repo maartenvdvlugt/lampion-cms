@@ -78,7 +78,8 @@ export async function sendOwnEmail(work: OwnEmailWork, place: DocumentReference)
     }
   });
   if (!isSent) await pause('brokenUntil', Date.now() + PAUSE);
-  // Only what strangers cause can fill up. The rules then refuse, and Firebase's own email goes out.
+  // Only what strangers cause can fill up. The rules then refuse, and Firebase's own email goes out. Also
+  // when it is full for one person: a stranger can ask for them, and they have to get an email too.
   else if (ready.limit === LOGIN_LIMIT && turn.fullUntil !== null) await pause('fullUntil', turn.fullUntil);
   if (isSent && asked.kind === 'test') await health.update({ brokenUntil: null });
   await place.update({ problem });

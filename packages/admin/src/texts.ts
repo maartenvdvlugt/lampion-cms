@@ -120,7 +120,7 @@ const en = {
     deleted: 'Deleted for good',
     problem: {
       kind: 'This can’t be used. Choose a photo (JPG, PNG, WebP or GIF) or a PDF.',
-      size: 'This is too big. It can be 5 MB at most.',
+      size: 'This is too big. It can be 5 MB at most, and a GIF 2400 pixels wide or high.',
       noAlt: 'Say what is in the photo, or choose “Only decoration”.',
       noName: 'Give the file a name.',
       used: 'A page uses this, so it isn’t deleted.',

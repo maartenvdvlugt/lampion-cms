@@ -109,7 +109,7 @@ export const nl: Texts = {
     deleted: 'Definitief verwijderd',
     problem: {
       kind: 'Dit kan niet worden gebruikt. Kies een foto (JPG, PNG, WebP of GIF) of een pdf.',
-      size: 'Dit is te groot. Het mag hooguit 5 MB zijn.',
+      size: 'Dit is te groot. Het mag hooguit 5 MB zijn, en een GIF 2400 pixels breed of hoog.',
       noAlt: 'Vertel wat er op de foto staat, of kies “Alleen versiering”.',
       noName: 'Geef het bestand een naam.',
       used: 'Een pagina gebruikt dit, dus het is niet verwijderd.',
