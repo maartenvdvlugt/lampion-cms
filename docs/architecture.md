@@ -25,7 +25,7 @@ Three choices explain most of it:
 | `firebase` | Security rules and their tests | Here |
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
-| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, check and publish |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, preview, check and publish, history |
 | `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
@@ -37,6 +37,18 @@ Three choices explain most of it:
 - `editor`, `admin` and `next` use `core`, and never each other. The one exception: `admin` uses `editor`.
 - Only one file in `editor` touches ProseMirror. It reads and writes our own blocks, so ProseMirror can be replaced without changing anyone's content.
 - Nothing uses a plugin. Lampion has to work fully without them.
+
+## Preview
+
+The admin opens your website in a frame. The website asks for the preview, and the admin hands over the draft, straight from one window to the other. So the website needs no login, and drafts stay closed to visitors. An old version is shown the same way.
+
+```ts
+const preview = await askForPreview('https://admin.example.com'); // null for visitors
+const data = preview?.id === id ? preview.data : published;
+const { item } = parseItem(config, id, data);
+```
+
+The address is the one of your admin. Messages from any other website are ignored. Your website must allow the admin to put it in a frame, so if it sends a `Content-Security-Policy` with `frame-ancestors`, add the admin there.
 
 ## From typing to the website
 

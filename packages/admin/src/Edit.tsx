@@ -1,10 +1,11 @@
-import { Search, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { History, Search, Send, TriangleAlert, Undo2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { compare } from './Check.tsx';
 import { explain, partOf, type Part } from './content.ts';
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf } from './Fields.tsx';
 import { Status } from './Pages.tsx';
+import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { Action, Explain, Go, Title, usePage, WhenLoaded } from './ui.tsx';
@@ -54,6 +55,9 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
       </a>
       <div className="head">
         <Title>{config.types[page.name]?.label ?? page.name}</Title>
+        <div className="phone links">
+          <Links page={page} state={state} kind="text" />
+        </div>
       </div>
       <div className="parts">
         {page.parts.filter((part) => part !== description).map(show)}
@@ -63,6 +67,7 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
               <Search className="ic" aria-hidden />
               In Google
             </summary>
+            <InGoogle page={page} text={String(state.values.description)} />
             {show(description)}
           </details>
         )}
@@ -70,6 +75,32 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
     </>
   );
 }
+
+/** About what Google shows. Google can choose other words. */
+function InGoogle({ page, text }: { page: Page; text: string }) {
+  const { config } = useSetup();
+  const type = config.types[page.name];
+  return (
+    <div className="goog" aria-hidden="true">
+      {new URL(type?.path ?? '/', config.site.url).href}
+      <b>
+        {type?.label} | {config.site.name}
+      </b>
+      {text}
+    </div>
+  );
+}
+
+const Links = ({ page, state, kind }: { page: Page; state: PageState; kind: 'text' | 'plain' }) => (
+  <>
+    {state.publishedAt && (
+      <Go href={to.history(page.name)} icon={History} kind={kind}>
+        History
+      </Go>
+    )}
+    <PreviewOr page={page} kind={kind} />
+  </>
+);
 
 interface SectionProps {
   page: Page;
@@ -171,7 +202,7 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
   const wrong = state.saving === 'waiting' || state.saving === 'refused' || state.saving === 'conflict';
   return (
     <div className="bar">
-      <div>
+      <div className="state">
         <Status {...state} />
         <p className={wrong ? 'err' : 'soft'}>
           {wrong && <TriangleAlert className="ic" aria-hidden />}
@@ -181,6 +212,9 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
         <span className="hide" role="status">
           {wrong ? SAVING[state.saving] : ''}
         </span>
+      </div>
+      <div className="wide">
+        <Links page={page} state={state} kind="plain" />
       </div>
       {state.changes.length > 0 && (
         <Go kind="go" icon={Send} href={to.check(page.name)}>

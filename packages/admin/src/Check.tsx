@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { difference, explain, partOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf, PhotoView } from './Fields.tsx';
+import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { NotWhatWasChecked } from './store.ts';
@@ -12,7 +13,7 @@ import { Action, Go, Soft, Title, usePage, WhenLoaded } from './ui.tsx';
 
 interface CheckProps {
   page: Page;
-  onPublished: () => void;
+  onPublished: (version: string) => void;
 }
 export const Check = (props: CheckProps) => (
   <WhenLoaded page={props.page}>{() => <Changes {...props} />}</WhenLoaded>
@@ -36,8 +37,7 @@ function Changes({ page, onPublished }: CheckProps) {
     setBusy(true);
     setFailed('');
     try {
-      await page.publish();
-      onPublished();
+      onPublished(await page.publish());
     } catch (error) {
       setFailed(
         error instanceof NotWhatWasChecked
@@ -106,6 +106,7 @@ function Changes({ page, onPublished }: CheckProps) {
           </Action>
         )}
         <Go href={to.edit(page.name)}>Keep editing</Go>
+        <PreviewOr page={page} className="wide" />
       </div>
     </>
   );

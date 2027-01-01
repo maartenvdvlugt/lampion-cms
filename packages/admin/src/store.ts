@@ -4,6 +4,7 @@ import {
   COLLECTIONS,
   newDraft,
   publication,
+  restoredDraft,
   type Config,
   type Draft,
   type Published,
@@ -12,6 +13,7 @@ import {
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -20,6 +22,7 @@ import {
   serverTimestamp,
   where,
   type Firestore,
+  type Transaction,
 } from 'firebase/firestore';
 import { same, valuesOf, withEdits, type Values } from './content.ts';
 
@@ -86,12 +89,10 @@ export async function publishDraft(
   page: string,
   uid: string,
   checked: { revision: number; isOnWebsite: boolean },
-): Promise<void> {
+): Promise<string> {
   const versions = collection(db, COLLECTIONS.versions);
   // The history remembers old addresses of something that was taken off the website.
-  const newest = checked.isOnWebsite
-    ? undefined
-    : (await getDocs(query(versions, where('item', '==', page), orderBy('publishedAt', 'desc'), limit(1)))).docs[0];
+  const [newest] = checked.isOnWebsite ? [] : await readHistory(db, page, 1);
   const place = doc(versions);
 
   await withRetry(() => runTransaction(db, async (transaction) => {
@@ -101,10 +102,90 @@ export async function publishDraft(
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
     if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
 
-    const last = published ?? (newest?.data() as Version | undefined) ?? null;
-    const by = { uid, now: serverTimestamp() as unknown };
-    const copies = publication<unknown>(draft, last, { item: page, version: place.id }, by);
-    transaction.set(publishedPlace, copies.published);
-    transaction.set(place, copies.version);
+    putOnWebsite(db, transaction, draft, published ?? newest?.version ?? null, { item: page, version: place.id }, uid);
+  }));
+  return place.id;
+}
+
+function putOnWebsite(
+  db: Firestore,
+  transaction: Transaction,
+  draft: Draft,
+  last: Published | Version | null,
+  ids: { item: string; version: string },
+  uid: string,
+): void {
+  const copies = publication<unknown>(draft, last, ids, { uid, now: serverTimestamp() });
+  transaction.set(doc(db, COLLECTIONS.published, ids.item), copies.published);
+  transaction.set(doc(db, COLLECTIONS.versions, ids.version), copies.version);
+}
+
+// ---------- History ----------
+
+export interface Entry {
+  id: string;
+  version: Version;
+}
+
+/** Newest first. */
+export async function readHistory(db: Firestore, page: string, count: number): Promise<Entry[]> {
+  const newest = query(
+    collection(db, COLLECTIONS.versions),
+    where('item', '==', page),
+    orderBy('publishedAt', 'desc'),
+    limit(count),
+  );
+  return (await getDocs(newest)).docs.map((found) => ({ id: found.id, version: found.data() as Version }));
+}
+
+/** One version, or null when it doesn't exist or belongs to something else. */
+export async function readVersion(db: Firestore, page: string, id: string): Promise<Version | null> {
+  const version = (await getDoc(doc(db, COLLECTIONS.versions, id))).data() as Version | undefined;
+  return version?.item === page ? version : null;
+}
+
+/** An old version becomes the draft. The website stays the same until someone publishes it. */
+export const restoreVersion = (
+  db: Firestore,
+  config: Config,
+  page: string,
+  uid: string,
+  version: Version,
+  /** The draft that will be replaced. Refused when someone changed it in the meantime. */
+  revision: number | null,
+): Promise<Draft> =>
+  withRetry(() => runTransaction(db, async (transaction) => {
+    const place = doc(db, COLLECTIONS.drafts, page);
+    const stored = (await transaction.get(place)).data() as Draft | undefined;
+    if (!stored || stored.revision !== revision) throw new NotWhatWasChecked();
+    const draft = restoredDraft(config, stored, version, { uid, now: serverTimestamp() as unknown });
+    transaction.set(place, draft);
+    return draft;
+  }));
+
+/**
+ * Right after publishing: puts the version before it back on the website, in one step.
+ * Refused when anything changed since then, because that would be lost.
+ */
+export async function undoPublishing(
+  db: Firestore,
+  config: Config,
+  page: string,
+  uid: string,
+  published: string,
+): Promise<void> {
+  const [newest, before] = await readHistory(db, page, 2);
+  if (newest?.id !== published || !before) throw new NotWhatWasChecked();
+  const place = doc(collection(db, COLLECTIONS.versions));
+
+  await withRetry(() => runTransaction(db, async (transaction) => {
+    const draftPlace = doc(db, COLLECTIONS.drafts, page);
+    const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
+    const live = (await transaction.get(doc(db, COLLECTIONS.published, page))).data() as Published | undefined;
+    if (!stored || live?.version !== published || live.revision !== stored.revision) throw new NotWhatWasChecked();
+
+    const draft = restoredDraft(config, stored, before.version, { uid, now: serverTimestamp() as unknown });
+    transaction.set(draftPlace, draft);
+    putOnWebsite(db, transaction, draft, live, { item: page, version: place.id }, uid);
   }));
 }

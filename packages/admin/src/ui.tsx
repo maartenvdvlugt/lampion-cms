@@ -113,3 +113,7 @@ export function Loading() {
 /** Waits until a page is known, so "empty" is never shown by mistake. */
 export const WhenLoaded = ({ page, children }: { page: Page; children: () => ReactNode }) =>
   usePage(page).loaded ? <>{children()}</> : <Loading />;
+
+/** "1 January 2027 at 14:05". `time` is what Firestore stores as a time. */
+export const moment = (time: unknown): string =>
+  (time as { toDate(): Date }).toDate().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' });

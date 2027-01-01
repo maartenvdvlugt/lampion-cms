@@ -49,7 +49,11 @@ See the [complete example](examples/bike-shop/lampion.config.ts) and [all the ki
 
 You need [Node.js](https://nodejs.org) 24.12 or newer, and [Java](https://adoptium.net) 25 or newer. Java runs Firebase's test version on your own computer. You don't need a Firebase account, and nothing leaves your computer.
 
+Check what you have with `node -v` and `java -version`.
+
 ```sh
+git clone https://github.com/maartenvdvlugt/lampion-cms
+cd lampion-cms
 npm install
 npm start
 ```
@@ -58,12 +62,13 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 
 1. Open the admin at <http://localhost:5174>. Log in as `noor@example.com` with the password `lampion-demo`.
 2. Open **Repairs** and change a price. It saves by itself.
-3. Choose **Check and publish**, and then **Publish**.
-4. Choose **See it** to open the example website with your new price.
+3. Choose **Preview** to see the page with your change. Visitors don't see it yet.
+4. Choose **Check and publish**, and then **Publish**.
+5. Choose **See it** to open the example website with your new price. Or choose **Put the old version back**. **History** has every version.
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
-Not there yet: previews, going back to an old version, lists such as news, and uploading photos.
+Not there yet: lists such as news, and uploading photos.
 
 ## Work on Lampion
 

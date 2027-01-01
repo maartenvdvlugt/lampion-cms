@@ -156,3 +156,41 @@ test('two people save at the same moment', async () => {
   assert.equal(refused.length, 1);
   assert.ok(refused[0]?.reason instanceof Conflict);
 });
+
+test('history: an old version becomes the draft, and the website only changes after publishing', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  for (const text of ['One', 'Two']) {
+    page.change(HEADING, text);
+    await page.publish();
+  }
+  const [two, one] = await page.history(2);
+  assert.deepEqual([two?.version.fields.heading, one?.version.fields.heading], ['Two', 'One']);
+  await until(page, () => page.state.version === two?.id);
+
+  await page.restore(one!.version);
+  assert.equal(page.state.values[HEADING], 'One');
+  assert.equal((await read<Published>('published/home')).fields.heading, 'Two');
+  await page.publish();
+  assert.equal((await read<Published>('published/home')).fields.heading, 'One');
+  assert.equal((await page.history(10)).length, 4);
+  assert.equal(await page.version('first-contact'), null);
+});
+
+test('right after publishing: the old version back in one step, and never over newer work', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change(HEADING, 'One');
+  await page.publish();
+  page.change(HEADING, 'Two');
+  const second = await page.publish();
+  await page.undoPublishing(second);
+  assert.equal((await read<Published>('published/home')).fields.heading, 'One');
+  assert.equal((await read<Draft>('drafts/home')).fields.heading, 'One');
+  await assert.rejects(page.undoPublishing(second), NotWhatWasChecked);
+
+  await until(page, () => page.state.values[HEADING] === 'One');
+  page.change(HEADING, 'Three');
+  const third = await page.publish();
+  await save('owner', 'home', { 'fields.text': 'Newer work' });
+  await assert.rejects(page.undoPublishing(third), NotWhatWasChecked);
+  assert.equal((await read<Draft>('drafts/home')).fields.text, 'Newer work');
+});
