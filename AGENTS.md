@@ -28,6 +28,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content with `fetch`, for any website. Only uses `core` |
 | `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
+| `packages/search` | Search for visitors, in their own browser. Only uses `core` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |

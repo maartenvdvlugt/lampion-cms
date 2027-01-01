@@ -31,14 +31,14 @@ Three choices explain most of it:
 | `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here |
 | `starter` | What a new website starts with. `npm run new` copies it, and adds the packages and the rules | Here |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
-| `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
+| `packages/search` | Search for visitors. Collects the words of public pages, and finds them in the browser of the visitor. No search service | Here |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
 | `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | Here |
 
 ## Who may use what
 
 - `core` uses nothing. A test checks this.
-- `editor`, `admin`, `website`, `visitors` and `next` use `core`, and never each other. Two exceptions: `admin` uses `editor`, and `next` uses `website` and `visitors`.
+- `editor`, `admin`, `website`, `visitors`, `search` and `next` use `core`, and never each other. The exceptions: `admin` uses `editor`, and `next` uses `website`, `visitors` and `search`.
 - `website` uses only `core` and `fetch`. What is special to a framework goes in the layer for it.
 - Only one file in `editor` touches ProseMirror. It reads and writes our own blocks, so ProseMirror can be replaced without changing anyone's content.
 - Nothing uses a plugin. Lampion has to work fully without them.

@@ -24,6 +24,7 @@ import {
   type Item,
   type Preview,
 } from '@lampion-cms/core';
+import { searchText } from '@lampion-cms/search';
 import type { Connection } from '@lampion-cms/visitors';
 import { accountTexts, type AccountTexts } from '@lampion-cms/visitors/texts';
 import { createWebsite, type FirebaseProject, type Website, type WebsiteOptions } from '@lampion-cms/website';
@@ -42,7 +43,7 @@ export type { Blocks, PhotoProps, RichTextProps } from './RichText.tsx';
 export type { ShowForMember } from './Members.tsx';
 export type { ForMember } from '@lampion-cms/website';
 
-export interface LampionOptions extends Omit<WebsiteOptions, 'request' | 'firebase' | 'local'> {
+export interface LampionOptions<T extends ContentTypes = ContentTypes> extends Omit<WebsiteOptions, 'request' | 'firebase' | 'local'> {
   /** `apiKey` is only needed when visitors can log in. It isn't secret. */
   firebase: FirebaseProject & { apiKey?: string };
   /** Only for trying Lampion on your own computer, with Firebase's test version. */
@@ -56,6 +57,11 @@ export interface LampionOptions extends Omit<WebsiteOptions, 'request' | 'fireba
    * tells the website when something is published, so this is only for when that message got lost.
    */
   refreshAfter?: number;
+  /**
+   * What visitors see as the title, in search results and in the search of the website. Without it,
+   * a fixed page has its name in the admin, such as "News page".
+   */
+  titleOf?: (item: Item<T>) => string | undefined;
 }
 
 /** What Next.js gives to a page in the folder `app/[[...path]]`. */
@@ -66,8 +72,8 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   find(params: Params): Promise<Item<T>>;
   /** The language of this address, for `<html lang dir>`. */
   language(params: Params): Promise<{ lang: string; dir: 'ltr' | 'rtl' }>;
-  /** Title, description, languages and what social media show. `title` replaces the one of the item. */
-  metadata(item: Item<T>, options?: { title?: string | undefined }): Metadata;
+  /** Title, description, languages and what social media show. */
+  metadata(item: Item<T>): Metadata;
   /** For `generateStaticParams`, so every page is ready before the first visitor comes. */
   staticParams(): Promise<{ path: string[] }[]>;
   /** For app/sitemap.ts. */
@@ -76,6 +82,13 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   robots(): MetadataRoute.Robots;
   /** For app/lampion/refresh/route.ts. The admin calls it after publishing. */
   refresh(request: Request): Promise<Response>;
+  /**
+   * For app/lampion/search/[language]/route.ts: the text of every page in one language. The browser
+   * loads it when a visitor starts to search. See `useSearch`.
+   */
+  searchFile(request: Request, context: { params: Promise<{ language: string }> }): Promise<Response>;
+  /** For `generateStaticParams` in the same file. */
+  searchLanguages(): { language: string }[];
   /** The item that an editor is working on. For the function that you give to `<Preview>`. */
   previewOf(given: Preview, path: string): Item<T> | null;
   /** Dates, times and prices, the way people in this language write them. */
@@ -101,6 +114,11 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   file(request: Request): Promise<Response>;
 }
 
+/** For going through all types, without knowing which one it is. */
+interface Loose {
+  one(type: string, language: string): Promise<Item | null>;
+  many(type: string, options: { language: string }): Promise<Item[]>;
+}
 const tagOf = (type: string) => `lampion:${type}`;
 /**
  * Next.js also keeps answers from one build to the next, and then a new build can show texts from
@@ -110,8 +128,8 @@ const thisBuild = (): Record<string, string> =>
   process.env.NEXT_PHASE === 'phase-production-build' && process.env.LAMPION_BUILD ? { 'X-Lampion-Build': process.env.LAMPION_BUILD } : {};
 const pathOf = async (params: Params) => `/${((await params).path ?? []).join('/')}`;
 
-export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions): Lampion<T> {
-  const { admin, refreshAfter = 3600, accountTexts: ownTexts = {}, ...rest } = options;
+export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions<NoInfer<T>>): Lampion<T> {
+  const { admin, refreshAfter = 3600, titleOf, accountTexts: ownTexts = {}, ...rest } = options;
   const { firebase, local } = options;
   if (config.visitors !== undefined && firebase.apiKey === undefined) {
     throw new Error('Visitors can log in on this website, so createLampion needs firebase.apiKey. Find it in the Firebase console: Project settings, Your apps.');
@@ -135,6 +153,7 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   const at = cache(website.at);
   const addressOf = (image: Image) => website.fileAddress(image);
   const full = (address: string) => new URL(address, config.site.url).href;
+  const titleFor = (item: Item<T>) => titleOf?.(item) ?? item.title;
   const Photo = photoWith(addressOf, (path, more) => <ProtectedPhoto connection={connection} path={path} {...more} />);
   const isAccount = async (params: Params) =>
     config.visitors !== undefined && languageOfPath(config, await pathOf(params)).path === encodeURI(config.visitors.account);
@@ -162,7 +181,8 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       return { lang: language, dir: directionOf(language) };
     },
 
-    metadata(item, { title = item.title } = {}) {
+    metadata(item) {
+      const title = titleFor(item);
       const { site } = config;
       const url = full(item.path ?? '/');
       const photo = photoOf(config, item);
@@ -219,6 +239,21 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       revalidateTag(tagOf(type), { expire: 0 });
       return new Response(null, { status: 204, headers });
     },
+
+    async searchFile(_request, { params }) {
+      const { language } = await params;
+      if (!languagesOf(config).includes(language)) return new Response(null, { status: 404 });
+      // `one` and `many` give public content only, so nothing else can end up in this file.
+      const { one, many } = website as unknown as Loose;
+      const items = await Promise.all(
+        Object.entries(config.types).map(async ([type, { amount, path }]) => {
+          if (path === undefined) return [];
+          return amount === 'one' ? [await one(type, language)] : many(type, { language });
+        }),
+      );
+      return Response.json(items.flat().flatMap((item) => (item && searchText(config, { ...item, title: titleFor(item as Item<T>) })) ?? []));
+    },
+    searchLanguages: () => languagesOf(config).map((language) => ({ language })),
 
     previewOf(given, path) {
       // This comes from a browser, so it can be anything. `parseItem` makes it safe to show.

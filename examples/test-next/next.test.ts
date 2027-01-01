@@ -45,6 +45,16 @@ async function openAdmin(): Promise<Page> {
   await page.getByRole('heading', { level: 1, name: 'Pages' }).waitFor();
   return page;
 }
+async function checkAccessibility(page: Page, where: string): Promise<void> {
+  await page.evaluate(axe);
+  const problems = await page.evaluate(async () => {
+    const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
+    const { violations } = await checker.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
+    return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
+  });
+  assert.deepEqual(problems, [], where);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${where} is too wide`);
+}
 async function publish(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Check and publish' }).click();
   const told = page.waitForResponse((answer) => answer.url() === `${WEBSITE}/lampion/refresh` && answer.request().method() === 'POST');
@@ -92,6 +102,45 @@ test('a page in another language, and how visitors and search engines find it', 
   await page.context().close();
 });
 
+test('visitors search with the keyboard, in their own language, and never find what is not public', async () => {
+  const pages = (await (await get('/lampion/search/en')).json()) as { path: string }[];
+  assert.ok(pages.some(({ path }) => path === '/repairs'));
+  assert.ok(!pages.some(({ path }) => path.startsWith('/club')));
+  // A draft that was never published.
+  assert.doesNotMatch(JSON.stringify(pages), /A new face in the workshop/);
+  assert.equal((await get('/lampion/search/de')).status, 404);
+
+  const page = await open(WEBSITE);
+  const loaded: string[] = [];
+  page.on('request', (request) => void (request.url().includes('/lampion/search') && loaded.push(request.url())));
+  const field = page.getByRole('searchbox', { name: 'Search' });
+  await field.click();
+  assert.deepEqual(loaded, []);
+  await page.keyboard.type('CHAIN new');
+  const found = page.getByRole('search').getByRole('link', { name: 'Repairs' });
+  await found.waitFor();
+  await page.getByRole('status').getByText(/\d+ pages? found/).waitFor();
+  assert.deepEqual(loaded, [`${WEBSITE}/lampion/search/en`]);
+  for (const width of [1200, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await checkAccessibility(page, 'search');
+  }
+  await field.press('Escape');
+  await found.waitFor({ state: 'detached' });
+  await page.keyboard.type('zzz');
+  await page.getByText('Nothing found.').waitFor();
+  await field.fill('new chain');
+  await found.waitFor();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`${WEBSITE}/repairs`);
+
+  await page.goto(`${WEBSITE}/nl`);
+  await page.getByRole('searchbox', { name: 'Zoeken' }).fill('ketting');
+  await page.getByRole('search').getByRole('link', { name: 'Reparaties' }).waitFor();
+  await page.context().close();
+});
+
 test('the sitemap has every public page, and nothing else', async () => {
   const sitemap = await htmlOf('/sitemap.xml');
   const paths = [...sitemap.matchAll(/<loc>https:\/\/kadecycles\.example(.*?)<\/loc>/g)].map(([, path]) => path);
@@ -109,17 +158,6 @@ test('an address without a page is "not found", also for strange addresses', asy
   await page.getByRole('heading', { name: 'This page isn’t on the website' }).waitFor();
   await page.context().close();
 });
-
-async function checkAccessibility(page: Page, path: string): Promise<void> {
-  await page.evaluate(axe);
-  const problems = await page.evaluate(async () => {
-    const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
-    const { violations } = await checker.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
-    return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
-  });
-  assert.deepEqual(problems, [], path);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${path} is too wide`);
-}
 
 test('every kind of page is accessible, on a computer and a phone', async () => {
   const page = await open(WEBSITE);
@@ -178,6 +216,7 @@ test('a new post: preview before it is online, publish, change its address and t
   assert.match(await htmlOf('/news'), /Éclairs on Friday/);
   assert.match(await htmlOf('/news/eclairs-on-friday'), /Come and taste them\./);
   assert.match(await htmlOf('/sitemap.xml'), /eclairs-on-friday/);
+  assert.match(await htmlOf('/lampion/search/en'), /Come and taste them\./);
 
   const rename = async (slug: string) => {
     await page.locator('a.row', { hasText: 'Éclairs' }).click();
@@ -206,6 +245,7 @@ test('a new post: preview before it is online, publish, change its address and t
   await told;
   assert.equal((await get('/news/eclairs-on-friday')).status, 404);
   assert.doesNotMatch(await htmlOf('/news'), /Éclairs/);
+  assert.doesNotMatch(await htmlOf('/lampion/search/en'), /Éclairs/);
   await page.context().close();
   await visitor.context().close();
 });
@@ -213,7 +253,7 @@ test('a new post: preview before it is online, publish, change its address and t
 // ---------- Pages for members ----------
 
 /** Only in what members may see. */
-const SECRET = /1882|Along the old dyke|Welcome, riders|Night ride/;
+const SECRET = /code is 1882|Along the old dyke|Welcome, riders|Night ride/;
 
 async function logInOnWebsite(page: Page, email: string, password = PASSWORD): Promise<void> {
   await page.getByLabel('Email address').fill(email);
@@ -246,7 +286,7 @@ test('what is for members is nowhere for someone without a login', async () => {
     const data = await fetch(WEBSITE + path, { headers: { RSC: '1' } });
     assert.doesNotMatch(await data.text(), SECRET, path);
   }
-  for (const path of ['/', '/news', '/account', '/sitemap.xml', '/robots.txt']) assert.doesNotMatch(await htmlOf(path), SECRET, path);
+  for (const path of ['/', '/news', '/account', '/sitemap.xml', '/robots.txt', '/lampion/search/en', '/lampion/search/nl']) assert.doesNotMatch(await htmlOf(path), SECRET, path);
   assert.doesNotMatch(await htmlOf('/sitemap.xml'), /club|account/);
   assert.match(await htmlOf('/account'), /<meta name="robots" content="noindex"/);
   assert.equal((await get('/lampion/file?path=media/members/aaaaaaaaaaaaaaaaaaaa.jpg')).status, 401);

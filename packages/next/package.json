@@ -9,10 +9,12 @@
   "exports": {
     ".": "./src/index.tsx",
     "./preview": "./src/Preview.tsx",
-    "./config": "./src/config.ts"
+    "./config": "./src/config.ts",
+    "./search": "./src/search.ts"
   },
   "dependencies": {
     "@lampion-cms/core": "0.0.0",
+    "@lampion-cms/search": "0.0.0",
     "@lampion-cms/visitors": "0.0.0",
     "@lampion-cms/website": "0.0.0"
   },
