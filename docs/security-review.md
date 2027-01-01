@@ -24,6 +24,7 @@ Also write down what you looked at and found in order, and what you couldn't che
 
 - For each `allow` in both rules files: who passes that shouldn't? Try a login without a list, someone who was just removed, a blocked visitor, a pass that ended, and a role with odd rights.
 - What can be set at creation that can't be changed later, or the other way round?
+- Which field does a rule trust that the writer fills in? Can the id, the type and what it says about itself contradict each other?
 - Two steps that check each other: what if both happen at the same moment, or one batch does both?
 - Does each refusal in `access.test.ts` fail for the right reason? The same request has to work for the right person.
 
@@ -31,6 +32,7 @@ Also write down what you looked at and found in order, and what you couldn't che
 
 - Everything that brings something back: the history, undo, the bin, a translation, an old address, an old invitation. Does **who may see it** come from now, and not from then?
 - Was it off the website, or removed, in between? Then bringing it back must not happen silently.
+- Is a screen still open, or without a connection, while someone else deletes or takes off what it shows? What does its next save do?
 
 ### C. What only the screen checks
 
@@ -90,3 +92,4 @@ Also write down what you looked at and found in order, and what you couldn't che
 | 2027-01-01 | `dbe3402` | Scan by Aikido, all code | 6 findings in areas B, C, D, E, F and G, fixed in #12 |
 | 2027-01-01 | `d747647` | The threat model of Aikido against the code. Not a full review | Every kind of person is now tried on every path |
 | 2027-01-01 | `238b366` | Areas A, B, C and E again: access, publishing and uploads | Three checks added to the admin. No change in the rules |
+| 2027-01-01 | `8b72571` | The details of Aikido's findings on access, publishing and uploads | Roles work by type, and ids can't clash. Two new questions above |

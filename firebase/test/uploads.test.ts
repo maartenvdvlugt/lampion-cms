@@ -118,24 +118,24 @@ test('the bin: an owner empties it for good, with the history', async () => {
   const versions = async () => {
     let count = 0;
     await withoutRules(async (db) => {
-      count = (await getDocs(query(collection(db, 'versions'), where('item', '==', 'bin')))).size;
+      count = (await getDocs(query(collection(db, 'versions'), where('item', '==', 'bin-1')))).size;
     });
     return count;
   };
-  await put(as('editor'), 'drafts/bin', draftBy('editor', 'news', { title: 'Old' }));
-  await publish(as('editor'), 'editor', 'bin');
+  await put(as('editor'), 'drafts/bin-1', draftBy('editor', 'news', { title: 'Old' }));
+  await publish(as('editor'), 'editor', 'bin-1');
   // On the website, so not in the bin.
-  await assert.rejects(deleteForGood(as('owner'), 'bin'), NotWhatWasChecked);
+  await assert.rejects(deleteForGood(as('owner'), 'bin-1'), NotWhatWasChecked);
   assert.equal(await versions(), 1);
 
   await withoutRules(async (db) => {
-    await remove(db, 'published/bin');
-    await updateDoc(doc(db, 'drafts', 'bin'), { deletedAt: now() });
+    await remove(db, 'published/bin-1');
+    await updateDoc(doc(db, 'drafts', 'bin-1'), { deletedAt: now() });
   });
-  await no(deleteForGood(as('editor'), 'bin'));
+  await no(deleteForGood(as('editor'), 'bin-1'));
   assert.equal(await versions(), 1);
-  await deleteForGood(as('owner'), 'bin');
+  await deleteForGood(as('owner'), 'bin-1');
   assert.equal(await versions(), 0);
-  assert.equal(await read('drafts/bin'), undefined);
+  assert.equal(await read('drafts/bin-1'), undefined);
   assert.ok(await read('versions/first-home'));
 });

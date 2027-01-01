@@ -40,10 +40,10 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
 | `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
 | `blocked` | Owners. It holds email addresses of visitors without access | Owners |
-| `drafts` | The team | Who may edit that section. Owners delete for good |
-| `published` | Who has the audience, and the team | Who may publish that section, and only the saved draft |
+| `drafts` | The team | Who may edit that type. Owners delete for good |
+| `published` | Who has the audience, and the team | Who may publish that type, and only the saved draft |
 | `versions` | The team | Nobody. Publishing adds one. Owners delete for good |
-| `orders` | Everyone. It only holds ids | Who may publish that section |
+| `orders` | Everyone. It only holds ids | Who may publish that type |
 | `media` | The team. It is what we know about each file, such as its description | Who may edit adds, and changes only the words. Owners delete |
 | `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who may edit adds. Nobody replaces. Owners delete |
 
@@ -95,13 +95,15 @@ Also, to show a members' photo in the admin, Firebase makes a link that works fo
 
 ### 3. Change the website without the right, or without a trace
 
-Publish outside your section, publish something nobody saved, or rewrite the history.
+Publish outside your part of the website, take the place of another page, publish something nobody saved, or rewrite the history.
 
 What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
 
 - `firebase/test/content.test.ts`: only the saved draft can go on the website
 - `firebase/test/content.test.ts`: the history is complete, honest and can not be changed
-- `firebase/test/content.test.ts`: later: an editor of one section can not take over a page of another
+- `firebase/test/content.test.ts`: later: an editor of one type can not take over another page
+- `firebase/test/content.test.ts`: nobody puts something in the place of another page
+- `firebase/test/admin.test.ts`: what was deleted for good stays away, also when someone still had it open
 - `firebase/test/admin.test.ts`: a draft with mistakes is not published, also when the screen missed it
 - `firebase/test/admin.test.ts`: something that was off the website does not come back with an older text
 - `firebase/test/admin.test.ts`: an address that is used already is not published, also when the screen missed it

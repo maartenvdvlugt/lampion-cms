@@ -30,7 +30,7 @@ export interface ContentType<F extends Fields = Fields> {
   /** The address in other languages: `{ de: '/kontakt' }`. Without the "/de" in front of it. */
   paths?: Readonly<Record<string, string>>;
   /**
-   * The part of the website this belongs to. Later roles can be limited to a section.
+   * The part of the website this belongs to, to keep types together.
    * Without it, fixed pages are in "pages" and a list is in a section with its own name.
    */
   section?: string;
@@ -99,7 +99,7 @@ export interface Config<T extends ContentTypes = ContentTypes> {
   plugins?: Plugins;
 }
 
-/** Type names and sections are stored with the content and used in the security rules. */
+/** Type names and sections are stored with the content. The security rules use the names. */
 export const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
 const PATH = /^\/(?:[\p{Ll}\p{Lo}\p{M}\p{N}-]+(?:\/[\p{Ll}\p{Lo}\p{M}\p{N}-]+)*)?$/u;
 const PATH_WITH_SLUG = /^(?:\/[\p{Ll}\p{Lo}\p{M}\p{N}-]+)*\/:slug$/u;

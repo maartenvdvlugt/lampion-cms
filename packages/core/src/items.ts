@@ -185,9 +185,12 @@ export function changedDraft<Time>(
   by: By<Time>,
 ): Draft<Time> {
   const next = { ...draft, ...changes };
+  const type = typeOf(config, draft.type);
   return {
     ...next,
-    ...derived(typeOf(config, draft.type), next.title, next.fields),
+    // From the config, so a stored draft with another one is right again after saving.
+    section: sectionOf(draft.type, type),
+    ...derived(type, next.title, next.fields),
     revision: draft.revision + 1,
     updatedAt: by.now,
     updatedBy: by.uid,
@@ -335,9 +338,10 @@ export function parseItem<const T extends ContentTypes>(
   const type =
     typeof name === 'string' && Object.hasOwn(config.types, name) ? config.types[name] : undefined;
   if (typeof name !== 'string' || type === undefined) return refuse('type', 'unknown-type');
-  // Without these two checks, someone who may only edit news could take over another page.
+  // The security rules check the id too. Together they keep an item of a list from taking the place of a page.
   if (raw.section !== sectionOf(name, type)) return refuse('section', 'wrong-section');
-  if (type.amount === 'one' && id !== name) return refuse('id', 'wrong-id');
+  const atId = Object.hasOwn(config.types, id) ? config.types[id] : undefined;
+  if ((type.amount === 'one' || atId?.amount === 'one') && id !== name) return refuse('id', 'wrong-id');
   if (typeof raw.audience !== 'string') return refuse('audience', 'wrong-kind');
 
   const all = languagesOf(config);

@@ -177,7 +177,7 @@ export function setUp(): void {
         add(`published/${id}`, published);
         add(`versions/first-${id}`, version satisfies Version);
       }
-      add('orders/bikes', { section: 'bikes', ids: ['b', 'a'] });
+      add('orders/bikes', { section: 'bikes', ids: ['b-1', 'a-1'] });
       // Written, but never published.
       add('drafts/secret', draftBy('editor', 'news', { title: 'Secret' }));
       await batch.commit();

@@ -397,7 +397,10 @@ const en = {
       waiting: 'No connection. Not saved yet',
       refused: 'Not saved. Log in again',
       conflict: 'Not saved. Choose above',
+      deleted: 'Deleted for good',
     },
+    deleted: 'This was deleted for good',
+    deletedMeans: 'An owner did that while it was open here. What you typed after that isn’t saved.',
   },
 
   field: {
