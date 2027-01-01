@@ -83,6 +83,7 @@ To read the docs as a website, with search: `npm run docs`.
 | [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
 | [Lampion in a Next.js website](docs/nextjs.md) | Pages, lists, preview, and being easy to find |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
+| [Forms](docs/forms.md) | A contact form, and what stops spam |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
 | [Hosting the admin](docs/hosting-the-admin.md) | Its own address, and the headers that protect it |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |

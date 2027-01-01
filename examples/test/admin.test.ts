@@ -136,6 +136,22 @@ test('another website can not show the admin inside itself', async () => {
   await context.close();
 });
 
+test('a visitor sends a message in their own language', async () => {
+  const page = await open();
+  await page.goto(`${WEBSITE}/nl/contact`);
+  const send = page.getByRole('button', { name: 'Versturen' });
+  await send.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('name')), 'name');
+  await page.getByLabel('Je naam').fill('Ann <script>alert(1)</script>');
+  await page.getByLabel('Je e-mailadres').fill('ann@example.com');
+  await page.getByLabel('Waar gaat het over?').selectOption('Een reparatie');
+  await page.getByLabel('Je bericht').fill('Mijn rem piept.\nKan het deze week?');
+  await checkAccessibility(page);
+  await send.click();
+  await page.getByText('Bedankt. We antwoorden binnen twee dagen.').waitFor();
+  await page.context().close();
+});
+
 const { defaultBrowserType: _, ...PHONE } = devices['iPhone 13']!;
 for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
   test(`on a ${name}: change a page, check it, publish it, see it on the website`, async () => {

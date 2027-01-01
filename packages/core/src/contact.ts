@@ -3,9 +3,12 @@ import { isObject, type Problem } from './problems.ts';
 
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const PHONE = /^\+?[0-9(][0-9 ()./-]{2,30}$/;
+/** The same two, for the `pattern` of an input. Browsers want more signs escaped there. */
+export const EMAIL_PATTERN = '[^\\s@<>"]+@[^\\s@<>"]+\\.[^\\s@<>"]+';
+export const PHONE_PATTERN = '\\+?[0-9\\(][0-9 \\(\\).\\/\\-]{2,30}';
 
 /** No real address is longer. Without this, the pattern takes minutes on a very long text. */
-const MAX_EMAIL = 254;
+export const MAX_EMAIL = 254;
 
 export const isEmail = (value: string): boolean => value.length <= MAX_EMAIL && EMAIL.test(value);
 export const isPhone = (value: string): boolean => PHONE.test(value) && value.replace(/\D/g, '').length >= 3;
