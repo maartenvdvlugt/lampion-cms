@@ -21,7 +21,7 @@ Three choices explain most of it:
 
 | Folder | What | Status |
 | --- | --- | --- |
-| `packages/core` | The content model: config, fields, blocks, safe reading, rights | Here |
+| `packages/core` | The content model: config, fields, blocks, [languages and regions](languages.md), safe reading, rights | Here |
 | `firebase` | Security rules and their tests | Here |
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
