@@ -1,0 +1,104 @@
+/** Visitors who signed up on the website. Only owners can see and change them: see firestore.rules. */
+import { COLLECTIONS } from '@lampion-cms/core';
+import {
+  collection,
+  doc,
+  endAt,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  startAt,
+  where,
+  writeBatch,
+  type DocumentData,
+  type Firestore,
+  type Query,
+} from 'firebase/firestore';
+
+/** Who can become a member by themselves. */
+export const SIGN_UPS = ['approval', 'open', 'closed'] as const;
+export type SignUp = (typeof SIGN_UPS)[number];
+
+export interface Visitor {
+  uid: string;
+  email: string;
+  name: string;
+  /** `waiting`: nobody decided yet. `off`: refused, or switched off later. */
+  status: 'waiting' | 'member' | 'off';
+}
+
+/** What is stored can be anything. Someone without a pass that we know is still waiting. */
+export function visitorOf(uid: string, data: DocumentData): Visitor {
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const hasPass = Object.keys((data.audiences as object | undefined) ?? {}).length > 0;
+  return { uid, email: text(data.email), name: text(data.name), status: data.blocked === true ? 'off' : hasPass ? 'member' : 'waiting' };
+}
+
+function follow(found: Query, use: (visitors: Visitor[]) => void): () => void {
+  let isComplete = false;
+  return onSnapshot(
+    found,
+    { includeMetadataChanges: true },
+    ({ docs, metadata }) => {
+      // Firebase first answers with what this browser already knows, which can be nobody or only some of them.
+      isComplete ||= !metadata.fromCache;
+      if (isComplete) use(docs.map((one) => visitorOf(one.id, one.data())));
+    },
+    () => {},
+  );
+}
+
+/** More than this don't fit on a badge. */
+export const MAX_WAITING = 100;
+export const watchWaiting = (db: Firestore, use: (visitors: Visitor[]) => void): (() => void) =>
+  follow(query(collection(db, COLLECTIONS.visitors), where('audiences', '==', {}), where('blocked', '==', false), limit(MAX_WAITING)), use);
+
+/** The ones an owner decided about, by email address. `find` is how that address starts. */
+export const watchVisitors = (
+  db: Firestore,
+  find: string,
+  count: number,
+  use: (visitors: Visitor[], hasMore: boolean) => void,
+): (() => void) => {
+  const start = find.trim().toLowerCase();
+  // The last character there is, so everything that starts with these letters comes before it.
+  const range = start === '' ? [] : [startAt(start), endAt(`${start}\uf8ff`)];
+  return follow(query(collection(db, COLLECTIONS.visitors), orderBy('email'), ...range, limit(count + 1)), (all) =>
+    use(all.slice(0, count).filter(({ status }) => status !== 'waiting'), all.length > count),
+  );
+};
+
+/** Lets someone see what is for members, or stops that. Refusing is the same as switching off. */
+export async function decide(db: Firestore, { uid, email, status }: Visitor, isMember: boolean): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, COLLECTIONS.visitors, uid), { blocked: !isMember, audiences: isMember ? { members: true } : {} });
+  // Otherwise they could delete their login, and sign up again as someone new.
+  const block = doc(db, COLLECTIONS.blocked, email);
+  if (!isMember) batch.set(block, { blockedAt: serverTimestamp() });
+  else if (status === 'off') batch.delete(block);
+  await batch.commit();
+}
+
+/** Forgets someone without access. After this they can sign up again. */
+export async function forget(db: Firestore, { uid, email }: Visitor): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, COLLECTIONS.visitors, uid));
+  batch.delete(doc(db, COLLECTIONS.blocked, email));
+  await batch.commit();
+}
+
+/** Undefined while it isn't known yet. Nothing stored means that nobody can sign up. */
+export const watchSignUp = (db: Firestore, use: (signUp: SignUp) => void): (() => void) =>
+  onSnapshot(
+    doc(db, COLLECTIONS.settings, 'visitors'),
+    (found) => {
+      const stored: unknown = found.data()?.signup;
+      if (!found.exists() && found.metadata.fromCache) return;
+      use(SIGN_UPS.find((one) => one === stored) ?? 'closed');
+    },
+    () => {},
+  );
+export const saveSignUp = (db: Firestore, signup: SignUp): Promise<void> => setDoc(doc(db, COLLECTIONS.settings, 'visitors'), { signup });

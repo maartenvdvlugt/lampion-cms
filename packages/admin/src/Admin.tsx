@@ -18,6 +18,8 @@ import { Messages, MessagesLink } from './Messages.tsx';
 import { People } from './People.tsx';
 import { Pages } from './Pages.tsx';
 import { Translate } from './Translate.tsx';
+import { Waiting } from './Visitors.tsx';
+import { watchWaiting, type Visitor } from './visitors.ts';
 import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
 import { Report } from './report.ts';
@@ -46,6 +48,10 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   const [news, setNews] = useState<News>();
   const [project, setProject] = useState<Project>();
   useEffect(() => watchProject(db, setProject), [db]);
+  /** Visitors who want to become a member. */
+  const [waiting, setWaiting] = useState<readonly Visitor[]>([]);
+  const hasVisitors = isOwner && config.visitors !== undefined;
+  useEffect(() => (hasVisitors ? watchWaiting(db, setWaiting) : undefined), [db, hasVisitors]);
   const [forms, setForms] = useState<FormSettings>();
   const [newMessages, setNewMessages] = useState(0);
   useEffect(() => {
@@ -132,6 +138,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
           <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
             <Users className="ic" aria-hidden />
             {t.people.title}
+            <Waiting count={waiting.length} />
           </a>
           <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : undefined}>
             <Cog className="ic" aria-hidden />
@@ -173,7 +180,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   } else if (route.screen === 'messages') {
     screen = <Messages settings={forms} />;
   } else if (route.screen === 'people') {
-    screen = <People uid={uid} />;
+    screen = <People uid={uid} waiting={waiting} />;
   } else if (route.screen === 'menu') {
     screen = (
       <>
@@ -249,6 +256,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
             <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
               <Menu className="ic" aria-hidden />
               {t.menu.title}
+              <Waiting count={waiting.length} />
             </a>
           </nav>
         </header>

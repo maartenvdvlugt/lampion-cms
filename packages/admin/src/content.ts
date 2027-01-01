@@ -1,7 +1,9 @@
 /** What the screens need to know about a page. No React and no Firebase, so it is easy to test. */
 import {
   type Address,
+  audienceOfUpload,
   isSlug,
+  uploadsIn,
   parseFields,
   parseItem,
   pathIn,
@@ -26,7 +28,7 @@ export interface Part {
   field: Field;
 }
 export type Values = Readonly<Record<string, unknown>>;
-type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'slug' | 'translations'>>;
+type Editable = Pick<Content, 'description' | 'fields'> & Partial<Pick<Content, 'title' | 'slug' | 'audience' | 'translations'>>;
 
 /** Where a piece of content is. For a fixed page, both are the name of its type. */
 export interface Place {
@@ -43,6 +45,8 @@ export const MAX_DESCRIPTION = 500;
 const titleOf = (label = ''): Part => ({ path: 'title', field: { kind: 'text', label, maxLength: 200 } });
 const SLUG: Part = { path: 'slug', field: { kind: 'text', label: '' } };
 const DESCRIPTION: Part = { path: 'description', field: { kind: 'longText', label: '', maxLength: MAX_DESCRIPTION } };
+/** Who may see it. Only on a website where visitors can log in. */
+export const AUDIENCE: Part = { path: 'audience', field: { kind: 'choice', label: '', options: { public: '', members: '' } } };
 /** What belongs to the address and to search engines, and not to the text on the page. */
 export const isForGoogle = ({ path }: Part): boolean => path === 'slug' || path === 'description';
 
@@ -73,6 +77,7 @@ export function partsOf(config: Config, type: string): Part[] {
   return [
     ...(isItem ? [titleOf(config.types[type]?.titleLabel)] : []),
     ...Object.entries(fieldsOf(config, type)).map(([key, field]) => ({ path: `fields.${key}`, field })),
+    ...(config.visitors ? [AUDIENCE] : []),
     ...(isItem && hasPath ? [SLUG] : []),
     ...(hasPath ? [DESCRIPTION] : []),
   ];
@@ -85,6 +90,7 @@ export function valuesOf(config: Config, type: string, stored: Editable | null):
     ...(config.types[type]?.amount === 'many' && { title: stored?.title ?? '', slug: stored?.slug ?? '' }),
     ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [`fields.${key}`, value])),
     description: stored?.description ?? '',
+    ...(config.visitors && { audience: stored?.audience ?? config.types[type]?.audience ?? 'public' }),
     ...(config.types[type] && translatedValues(config, config.types[type], stored ?? {})),
   };
 }
@@ -109,6 +115,7 @@ export function withEdits(stored: Editable | null, edits: Values): Editable {
     fields,
     description: String(edits.description ?? stored?.description ?? ''),
     ...('title' in edits && { title: String(edits.title) }),
+    ...('audience' in edits && { audience: String(edits.audience) }),
     ...('slug' in edits && { slug: String(edits.slug) || null }),
   };
 }
@@ -147,11 +154,18 @@ export function problemsIn(config: Config, id: string, draft: Content, language?
   return draft.title.trim() === '' ? others : [...others, ...problems];
 }
 
+/**
+ * Uploads that everyone can open, in something that isn't for everyone. A file keeps the audience
+ * that it was uploaded for.
+ */
+export const hasOpenFiles = ({ audience, fields, translations }: Pick<Content, 'audience' | 'fields' | 'translations'>): boolean =>
+  audience !== 'public' && uploadsIn([fields, translations]).some(({ path }) => audienceOfUpload(path) === 'public');
+
 /** The developer names the fields in the config. Lampion itself names the rest. */
 export const labelOf = (t: Texts, { path, field }: Part): string =>
-  field.label || (path === 'title' || path === 'slug' || path === 'description' ? t.edit[path] : '');
+  field.label || (path === 'title' || path === 'slug' || path === 'description' || path === 'audience' ? t.edit[path] : '');
 export const hintOf = (t: Texts, { path, field }: Part): string | undefined =>
-  path === 'description' ? t.edit.descriptionHint : path === 'slug' ? t.edit.slugHint : field.hint;
+  path === 'description' ? t.edit.descriptionHint : path === 'slug' ? t.edit.slugHint : path === 'audience' ? t.edit.audienceHint : field.hint;
 
 /** "Price list, row 2: Price is empty." */
 export function explain(t: Texts, parts: Part[], problem: PageProblem): string {
@@ -212,6 +226,7 @@ export function inWords(t: Texts, field: Field, value: unknown): string {
       return [...street.split('\n'), `${postalCode} ${city}`.trim()].filter((line) => line !== '').join(', ');
     }
     case 'choice':
+      if (field === AUDIENCE.field) return t.edit.audiences[value as 'members'] ?? String(value);
       return field.options[value as string] ?? '';
     case 'link': {
       const { label, href } = value as Link;

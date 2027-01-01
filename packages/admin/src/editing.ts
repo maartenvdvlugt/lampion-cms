@@ -4,7 +4,7 @@
  */
 import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version, type What } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
-import { changesOf, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
+import { changesOf, hasOpenFiles, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
 import type { TellWebsite } from './tell-website.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
 import { solvedIn, tipsIn, type Tip } from './tips.ts';
@@ -35,6 +35,8 @@ export interface PageState extends Changes {
   /** True for a new item without a letter in it. Nothing is stored yet. */
   isNew: boolean;
   inBin: boolean;
+  /** It isn't for everyone, but has uploads that are. */
+  hasOpenFiles: boolean;
   /** The parts that someone else changed too, with their version. */
   conflicts: { path: string; theirs: unknown }[];
   /** What would help more visitors. Never stops publishing. */
@@ -86,7 +88,7 @@ export class Page {
 
   /** Who may see it on the website. */
   get audience(): string {
-    return this.#draft?.audience ?? this.#config.types[this.type]?.audience ?? 'public';
+    return (this.#edits.audience as string | undefined) ?? this.#draft?.audience ?? this.#config.types[this.type]?.audience ?? 'public';
   }
 
   get state(): PageState {
@@ -347,6 +349,7 @@ export class Page {
       ],
       isNew: !this.#draft && !this.hasUnsaved,
       inBin: (this.#draft?.deletedAt ?? null) !== null,
+      hasOpenFiles: hasOpenFiles(content),
       conflicts: this.#conflicts.map((path) => ({ path, theirs: saved[path] })),
       tips,
       solved: published ? solvedIn(tipsIn(this.#config, this.type, published), tips) : 0,

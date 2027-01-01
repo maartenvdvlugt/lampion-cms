@@ -218,3 +218,14 @@ test('photos: an editor can only choose what the readers of the page may see', (
   assert.deepEqual(all.filter(visibleIn('public')), [{ audience: 'public' }]);
   assert.deepEqual(all.filter(visibleIn('members')), [{ audience: 'public' }, { audience: 'members' }]);
 });
+
+test('who sees it: only asked when visitors can log in', () => {
+  const audience = (config: typeof bikeShop | Omit<typeof bikeShop, 'visitors'>) => partsOf(config, 'about').find(({ path }) => path === 'audience');
+  const part = audience(bikeShop)!;
+  const { visitors: _, ...without } = bikeShop;
+  assert.equal(audience(without), undefined);
+  assert.equal(labelOf(TEXTS.en, part), 'Who sees this?');
+  assert.equal('audience' in valuesOf(without, 'about', null), false);
+  assert.equal(valuesOf(bikeShop, 'about', null).audience, 'public');
+  assert.equal(valuesOf(bikeShop, 'clubPage', null).audience, 'members');
+});

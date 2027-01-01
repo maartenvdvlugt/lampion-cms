@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { DEMO, LOCAL } from '../local.ts';
-import { PASSWORD, PEOPLE } from '../seed.ts';
+import { PASSWORD, PEOPLE, VISITORS } from '../seed.ts';
 import { start } from '../start.ts';
 
 const ADMIN = `http://localhost:${LOCAL.adminPort}`;
@@ -710,7 +710,7 @@ test('an owner invites someone, who joins on a phone. Later the owner changes an
   await other.goto(link);
   await heading(other, 'Join Kade Cycles');
   await other.getByLabel('Email address').fill('thief@example.com');
-  await other.getByLabel('Choose a new password').fill('long enough');
+  await other.getByLabel('Choose a new password').fill('long enough now');
   await other.getByRole('button', { name: 'Next' }).click();
   await heading(other, 'Confirm your email address');
   await fetch(await linkInEmailTo('thief@example.com'));
@@ -724,7 +724,7 @@ test('an owner invites someone, who joins on a phone. Later the owner changes an
   await heading(page, 'Join Kade Cycles');
   assert.equal(await page.getByLabel('Email address').inputValue(), 'ilse@example.com');
   await checkAccessibility(page);
-  await page.getByLabel('Choose a new password').fill('long enough');
+  await page.getByLabel('Choose a new password').fill('long enough now');
   await page.getByRole('button', { name: 'Next' }).click();
   await heading(page, 'Confirm your email address');
   await page.getByRole('button', { name: 'I opened the link' }).click();
@@ -1040,6 +1040,90 @@ for (const [name, width, height] of [['a small phone', 320, 560], ['a computer a
     await page.context().close();
   });
 }
+
+for (const [name, options] of [['on a computer', {}], ['on a phone', PHONE]] as const) {
+  test(`${name}: an owner approves and refuses visitors, and chooses who can become a member`, async () => {
+    const page = await open(options);
+    const isPhone = name === 'on a phone';
+    await logIn(page, PEOPLE.noor.email);
+    await heading(page, 'Pages');
+    if (isPhone) await page.getByRole('link', { name: 'Menu' }).click();
+    // The badge with the number of requests is part of the name.
+    await page.getByRole('link', { name: /^People/ }).and(page.getByRole('link', { name: '1 request' })).click();
+    await heading(page, 'People');
+    const requests = page.getByRole('list', { name: 'Waiting for you' });
+    const list = page.getByRole('list', { name: 'Members and people without access' });
+    await requests.getByRole('heading', { name: 'Sem' }).waitFor();
+    await checkAccessibility(page);
+
+    await requests.getByRole('button', { name: 'Refuse Sem' }).click();
+    const question = page.getByRole('alertdialog');
+    await checkAccessibility(page);
+    await question.getByRole('button', { name: 'Refuse' }).click();
+    await page.getByText('Sem has no access').waitFor();
+    await requests.waitFor({ state: 'detached' });
+    assert.equal(await page.getByRole('link', { name: 'request' }).count(), 0);
+    await checkAccessibility(page);
+    await list.getByRole('button', { name: 'Give access Sem' }).click();
+    await page.getByText('Sem is now a member.').waitFor();
+    const mila = list.getByRole('listitem').filter({ hasText: VISITORS.mila.email });
+    await mila.getByRole('button', { name: 'Switch off access Mila' }).click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await mila.getByText('Member', { exact: true }).waitFor();
+
+    if (isPhone) await page.getByRole('link', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await heading(page, 'Settings');
+    await page.getByRole('radio', { name: /Nobody new/ }).check({ force: true });
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await checkAccessibility(page);
+    await page.goto(`${ADMIN}/#/people`);
+    await page.getByText('Nobody can sign up now.').waitFor();
+    await page.goto(`${ADMIN}/#/settings`);
+    await page.getByRole('radio', { name: /Who you approve/ }).check({ force: true });
+    await page.getByText('Saved', { exact: true }).waitFor();
+
+    // For the next test.
+    await page.goto(`${ADMIN}/#/people`);
+    await list.getByRole('button', { name: 'Switch off access Sem' }).click();
+    await question.getByRole('button', { name: 'Switch off access' }).click();
+    await list.getByRole('button', { name: 'Remove Sem' }).click();
+    await checkAccessibility(page);
+    await question.getByRole('button', { name: 'Remove' }).click();
+    await page.getByText('Sem is off the list').waitFor();
+    await askAgain();
+    await page.context().close();
+  });
+}
+/** Sem signs up again, the way the website does it. */
+async function askAgain(): Promise<void> {
+  const fields = {
+    email: { stringValue: VISITORS.sem.email }, name: { stringValue: 'Sem' }, audiences: { mapValue: {} }, blocked: { booleanValue: false },
+    createdAt: { timestampValue: new Date().toISOString() },
+  };
+  const answer = await fetch(`http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/visitors/sem`, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
+  });
+  assert.ok(answer.ok);
+}
+
+test('an editor makes a page for members only', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.daan.email);
+  await openPage(page, 'About us');
+  await page.getByRole('radiogroup', { name: 'Who sees this?' }).getByText('Only members').click();
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByRole('heading', { name: 'Who sees this?' }).waitFor();
+  await page.getByText('Only members', { exact: true }).waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'About us is published' }).waitFor();
+  await page.locator('a.row', { hasText: 'About us' }).getByText('Only members').waitFor();
+  await checkAccessibility(page);
+  await page.context().close();
+});
 
 test('logging out closes the admin', async () => {
   const page = await open();

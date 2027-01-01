@@ -269,7 +269,12 @@ select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); 
 .who .tools { justify-content: space-between; }
 .who .in { margin-top: 4px; }
 .sub { margin: 28px 0 8px; }
-.told { margin-bottom: 12px; font-weight: 600; outline: 0; }
+.lab.sub { margin-top: 36px; }
+.lab.sub h2 { padding: 0; font-size: 20px; }
+.sheet.who + .sheet.who { margin-top: 12px; }
+.find { max-width: 420px; margin: 16px 0 12px; }
+.find label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 600; }
+a > .told { margin-bottom: 12px; font-weight: 600; outline: 0; }
 .told:empty { margin: 0; }
 .fix h2 .good { color: var(--good); }
 .form { display: grid; gap: 14px; max-width: 560px; }
@@ -278,6 +283,8 @@ select { min-height: var(--tap); padding: 0 8px; border: 1px solid var(--line); 
 .form .err:empty { display: none; }
 .pick, .form label.pick { display: flex; align-items: flex-start; gap: 10px; min-height: var(--tap); margin: 0; padding: 6px 0; font-weight: 400; cursor: pointer; }
 .pick b, .pick .soft { display: block; }
+.picks { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.picks .pick { align-items: center; }
 .round { width: 20px; height: 20px; flex: none; margin-top: 1px; border: 1.5px solid var(--line); border-radius: 50%; }
 .pick[data-selected] .round { border: 6px solid var(--slate2); }
 .pick[data-focus-visible] .round { outline: 2px solid var(--slate2); outline-offset: 2px; }
@@ -407,7 +414,7 @@ mark { padding: 0 2px; border-radius: 2px; background: var(--glow2); color: inhe
   .top .tabs .num { position: absolute; top: 3px; inset-inline-start: calc(50% + 6px); min-width: 18px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 18px; }
   .menu .inbox { margin-top: 20px; }
   .top .tabs a:hover { background: var(--ground); }
-  .top .tabs a[aria-current] { background: var(--slate); color: #fff; }
+  .top .tabs   .top .tabs a[aria-current] { background: var(--slate); color: #fff; }
   .top .tabs :focus-visible { outline-color: var(--slate2); }
   .is-edit .tabs, .is-check .tabs { display: none; }
 

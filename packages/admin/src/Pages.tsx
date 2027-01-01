@@ -6,6 +6,7 @@ import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
 import { ToTranslate } from './Translate.tsx';
+import { ForMembers } from './Visitors.tsx';
 import { Action, Go, Title, useName, usePage } from './ui.tsx';
 
 export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
@@ -43,7 +44,7 @@ function Row({ page }: { page: Page }) {
           <h2>{type?.label}</h2>
           {type?.about && <p>{type.about}</p>}
         </div>
-        {state.loaded ? <Status {...state}><ToTranslate languages={state.languages} /></Status> : <span className="stat">{t.loading}</span>}
+        {state.loaded ? <Status {...state}><ForMembers audience={state.values.audience} /><ToTranslate languages={state.languages} /></Status> : <span className="stat">{t.loading}</span>}
         {state.publishedAt && (
           <span className="when">
             <span className="hide">{t.pages.lastPublished}: </span>

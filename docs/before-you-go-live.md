@@ -55,7 +55,7 @@ Only for a website with [a form](forms.md).
 Only for a website where [visitors log in](nextjs.md#pages-for-members).
 
 - [ ] The domain of the website is in **Authentication**, **Settings**, **Authorized domains**.
-- [ ] An owner chose who can become a member. With open sign-up, anyone with an email address gets in.
+- [ ] In the admin, under **Settings**, an owner chose who can become a member. With open sign-up, anyone with an email address gets in.
 - [ ] Open a page for members in a private window. You see that it is for members, and nothing of what is on it.
 - [ ] Photos for members were uploaded after the page became members-only. Others stay public.
 - [ ] The privacy notice says that you keep the name and email address of members, and why.

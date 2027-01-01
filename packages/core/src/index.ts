@@ -70,7 +70,7 @@ export {
   pathIn,
 } from './languages.ts';
 export { safeImageAddress, safeLink } from './links.ts';
-export { audienceOfUpload, uploadAddress, type Download, type Image, type WebsitePhoto } from './media.ts';
+export { audienceOfUpload, uploadAddress, uploadsIn, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export { PLUGIN_PROBLEMS, REBUILD_HOSTS, type PluginProblem, type Plugins, type RebuildHost } from './plugins.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
