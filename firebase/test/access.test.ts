@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
-import { COLLECTIONS, ROLES } from '../../packages/core/src/index.ts';
+import { COLLECTIONS, messageId, ROLES } from '../../packages/core/src/index.ts';
 import {
   as, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, put, remove, see, setUp, storageAs,
   storageWithoutRules, stranger, withoutRules,
@@ -33,6 +33,8 @@ const FILE = 'a'.repeat(20);
 const aboutFile = (who: string) => ({
   audience: 'public', kind: 'jpg', name: 'bike.jpg', alt: '', decorative: false, width: 800, height: 600, size: 9, createdAt: now(), createdBy: who,
 });
+const SENT = '100000-01';
+const aMessage = () => ({ form: 'contact', language: 'en', fields: '{}', createdAt: now(), read: false });
 const NEWS = ['owner', 'editor', 'newsEditor'];
 
 const DATABASE: Record<string, Row> = {
@@ -71,6 +73,21 @@ const DATABASE: Record<string, Row> = {
     create: [['owner'], (db) => put(db, 'settings/project', { plan: 'blaze', uploads: true })],
     update: [['owner'], (db) => updateDoc(doc(db, 'settings/project'), { plan: 'blaze', uploads: true })],
     delete: [[], (db) => remove(db, 'settings/project')],
+  },
+  'settings/forms': {
+    get: [EVERYONE, (db) => see(db, 'settings/forms')],
+    list: [[], list('settings')],
+    create: [['owner'], (db) => put(db, 'settings/forms', { open: true, keepDays: 30 })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'settings/forms'), { keepDays: 30 })],
+    delete: [[], (db) => remove(db, 'settings/forms')],
+  },
+  // The only place where a stranger can write.
+  'messages': {
+    get: [['owner', 'editor'], (db) => see(db, `messages/${SENT}`)],
+    list: [['owner', 'editor'], list('messages')],
+    create: [EVERYONE, (db) => put(db, `messages/${messageId(new Date(), 2)}`, aMessage())],
+    update: [['owner', 'editor'], (db) => updateDoc(doc(db, `messages/${SENT}`), { read: true })],
+    delete: [['owner', 'editor'], (db) => remove(db, `messages/${SENT}`)],
   },
   'media': {
     get: [TEAM, (db) => see(db, `media/${FILE}`)],
@@ -124,7 +141,7 @@ const DATABASE: Record<string, Row> = {
 };
 
 /** What has to be gone first, because writing to something that exists is an update. */
-const CREATED_AGAIN = ['settings/visitors', 'settings/project'];
+const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms'];
 
 const photo = (audience: string, letter = 'a') => `media/${audience}/${letter.repeat(20)}.jpg`;
 type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>) => Promise<unknown>];
@@ -168,6 +185,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'visitors/blocked'), { email: 'blocked@x.nl', audiences: {}, blocked: true, createdAt: now() });
     await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
+    await setDoc(doc(db, `messages/${SENT}`), aMessage());
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {

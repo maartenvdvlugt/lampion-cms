@@ -4,8 +4,10 @@ What someone could try against a Lampion website, what stops them, and which tes
 
 **Every change keeps this page true.** A new collection, path, kind of field or way for a stranger to send something gets its place here, in the same pull request. `npm run test:core` fails when a path in the rules is missing in [what is stored](#what-is-stored), or when a test that is named here doesn't exist.
 
+Why is this public? The code and the rules are public too, so an attacker can find all of this out. Writing it down helps the people who build and check Lampion.
+
 > [!IMPORTANT]
-> This page is public. Found something that isn't stopped yet? [Report it privately](../SECURITY.md), and describe it here once it is fixed.
+> So a weakness is never described here before it is fixed. Found something that isn't stopped yet? [Report it privately](../SECURITY.md), and add it here afterwards.
 
 ## Where trust stops
 
@@ -28,6 +30,8 @@ What someone could try against a Lampion website, what stops them, and which tes
 | `roles` | The team | Nobody yet |
 | `settings/visitors` | Everyone | Owners |
 | `settings/project` | The team | Owners |
+| `settings/forms` | Everyone | Owners |
+| `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
 | `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
 | `drafts` | The team | Who may edit that section. Owners delete for good |
 | `published` | Who has the audience, and the team | Who may publish that section, and only the saved draft |
@@ -123,14 +127,7 @@ What stays: Firebase tells anyone who makes a login that an address is already i
 
 By reading public content again and again.
 
-Nothing stops this completely. What limits it:
-
-- **Next.js remembers each answer**, so ordinary visitors hardly cost a read. A stranger can still read Firestore directly.
-- **On the free plan nobody gets a bill.** When the free use of the day is finished, Next.js keeps showing the pages it remembers. Everything that reads Firestore itself stops until the next day: the admin, and a website without Next.js.
-- **On the Blaze plan there is no maximum.** An alert warns you, and can come hours late. Google's [spend caps](https://firebase.google.com/docs/projects/billing/spend-caps) don't cover the database, storage or logins.
-- **Uploads are limited** to 5 MB each, and only for the team.
-
-We don't use [App Check](https://firebase.google.com/docs/app-check), which lets Firebase refuse requests that don't come from your own app. Once it is on for Firestore, it refuses every request without its proof, and a website that reads on its server has none. To make one, that server would need a service account key, and that is a bigger risk. App Check also says itself that it doesn't stop all abuse. So for a website that can't risk a bill: stay on the free plan.
+Nothing stops this completely. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
 
 ### 8. Come in through the Firebase project or a package
 
@@ -139,6 +136,19 @@ Someone with access to the Firebase project goes around every rule. So does a se
 What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
 
 - `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
+
+### 9. Flood or misuse a form
+
+Forms are the only place where a stranger can write. Someone could fill the database, read what others sent, or put a script in a message.
+
+What stops it: sending is closed until an owner opens it. At most 30 messages an hour fit, for the whole website, and each has a maximum size. The sender can't read, change or delete a message. The admin reads one with `readMessage`, and shows it as plain text.
+
+- `firebase/test/messages.test.ts`: a stranger can send a message, and never read, change or delete one
+- `firebase/test/messages.test.ts`: a message has a fixed shape and size
+- `firebase/test/messages.test.ts`: a flood stops at the maximum, also when it comes in one go
+- `firebase/test/messages.test.ts`: nobody can send while forms are off, or were never switched on
+
+What stays: whoever fills the 30 places of an hour keeps real visitors out until the next one. The rules can't tell people apart. And old messages are only deleted when an owner or editor opens the admin. See [Forms](forms.md#spam-and-floods).
 
 ## One layer, and how we keep it right
 

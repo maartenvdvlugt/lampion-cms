@@ -156,6 +156,7 @@ export function setUp(): void {
       add(`invites/${INVITE}`, { email: 'new@x.nl', role: 'editor', expiresAt: inDays(1) });
       add('settings/visitors', { signup: 'approval' });
       add('settings/project', { plan: 'spark', uploads: false });
+      add('settings/forms', { open: true, keepDays: 90 });
 
       const visitors = {
         pending: {},
