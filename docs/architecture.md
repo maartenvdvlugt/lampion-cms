@@ -27,7 +27,7 @@ Three choices explain most of it:
 | `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
 | `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Next steps |
 | `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
-| `packages/search`, maybe | Search on the website. Can use what `parseItem` gives for public content, so the model doesn't have to change | Not decided |
+| `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
 | `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | With the admin |
 
