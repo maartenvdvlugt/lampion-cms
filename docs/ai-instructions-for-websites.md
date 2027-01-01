@@ -1,9 +1,6 @@
 # Instructions for AI tools in your website
 
-AI coding tools work better when they know how Lampion works. Copy the text below into `AGENTS.md` in the folder of your website. For Claude Code, also make a `CLAUDE.md` with one line: `@AGENTS.md`.
-
-> [!NOTE]
-> Lampion can't be installed yet. These instructions cover what exists today: the config, reading content, and a website with Next.js. They grow with each step.
+AI coding tools work better when they know how Lampion works. A [new website](set-up.md) gets the text below in `AGENTS.md`. For an older one, copy it there yourself. For Claude Code, also make a `CLAUDE.md` with one line: `@AGENTS.md`.
 
 ---
 

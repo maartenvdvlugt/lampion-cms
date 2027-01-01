@@ -67,6 +67,31 @@ test('the text is in the HTML, with what search engines need', async () => {
   assert.match(await htmlOf('/news'), /<title>News \| Kade Cycles<\/title>/);
 });
 
+test('a page in another language, and how visitors and search engines find it', async () => {
+  const dutch = await htmlOf('/nl/reparaties');
+  assert.match(dutch, /<html lang="nl" dir="ltr">/);
+  assert.match(dutch, /Reparaties en prijzen/);
+  assert.match(dutch, /<title>Reparaties \| Kade Cycles<\/title>/);
+  assert.match(dutch, /<link rel="canonical" href="https:\/\/kadecycles\.example\/nl\/reparaties"/);
+  for (const html of [dutch, await htmlOf('/repairs')]) {
+    for (const [language, path] of [['en', 'repairs'], ['nl', 'nl/reparaties']]) {
+      assert.match(html, new RegExp(`<link rel="alternate" hrefLang="${language}" href="https://kadecycles.example/${path}"`, 'i'));
+    }
+  }
+  const news = await htmlOf('/nl/nieuws');
+  assert.match(news, /Eerste zondagsrit van het jaar/);
+  // "About us" and this post aren't translated.
+  assert.doesNotMatch(news, /Winter check|\/about/);
+  assert.equal((await get('/nl/about')).status, 404);
+
+  const page = await open(`${WEBSITE}/news/first-sunday-ride-of-the-year`);
+  await page.getByRole('link', { name: 'Nederlands' }).click();
+  await page.waitForURL(`${WEBSITE}/nl/nieuws/eerste-zondagsrit-van-het-jaar`);
+  await page.getByRole('heading', { level: 1, name: 'Eerste zondagsrit van het jaar' }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'nl');
+  await page.context().close();
+});
+
 test('the sitemap has every public page, and nothing else', async () => {
   const sitemap = await htmlOf('/sitemap.xml');
   const paths = [...sitemap.matchAll(/<loc>https:\/\/kadecycles\.example(.*?)<\/loc>/g)].map(([, path]) => path);
@@ -98,7 +123,7 @@ async function checkAccessibility(page: Page, path: string): Promise<void> {
 
 test('every kind of page is accessible, on a computer and a phone', async () => {
   const page = await open(WEBSITE);
-  for (const path of ['/', '/repairs', '/contact', '/about', '/news', '/bikes', '/news/winter-check-for-twenty-euros', '/bikes/city-bike-blue']) {
+  for (const path of ['/', '/repairs', '/contact', '/about', '/news', '/bikes', '/news/winter-check-for-twenty-euros', '/bikes/city-bike-blue', '/nl', '/nl/contact']) {
     for (const width of [1200, 360]) {
       await page.setViewportSize({ width, height: 800 });
       assert.equal((await page.goto(WEBSITE + path))?.status(), 200, path);

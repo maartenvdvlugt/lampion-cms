@@ -1,6 +1,6 @@
 /** The words of the website itself. What an editor writes comes from Lampion. */
 const en = {
-  pages: { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News' },
+  pages: { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News', clubPage: 'Club' },
   menu: 'Main',
   languages: 'Languages',
   missing: 'This page isn’t on the website',
@@ -11,7 +11,7 @@ const en = {
   closed: 'closed',
 };
 const nl: typeof en = {
-  pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws' },
+  pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws', clubPage: 'Club' },
   menu: 'Hoofdmenu',
   languages: 'Talen',
   missing: 'Deze pagina staat niet op de website',

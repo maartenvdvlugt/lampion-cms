@@ -14,7 +14,7 @@ const problemsOf = (page: string, fields: Record<string, unknown>) => {
 };
 
 test('pages: only fixed pages, in the order of the config', () => {
-  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'about', 'newsPage', 'bikesPage']);
+  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'about', 'newsPage', 'bikesPage', 'clubPage']);
 });
 
 test('changes: the order in which the database gives names back is not a change', () => {

@@ -2,8 +2,9 @@
  * Reads published content straight from Firestore's own web address, with `fetch`.
  *
  * There is no key. So Firebase treats the website as any visitor, and the security rules keep
- * everything back that isn't public. Only `forMember` reads more, with the login of one visitor. Without the Firebase package, a framework such as
- * Next.js can remember each answer and knows when to ask again.
+ * everything back that isn't public. Only `forMember` reads more, with the login of one visitor.
+ * Without the Firebase package, a framework such as Next.js can remember each answer and knows
+ * when to ask again.
  */
 import { COLLECTIONS, isObject } from '@lampion-cms/core';
 

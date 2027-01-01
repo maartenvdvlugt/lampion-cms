@@ -8,7 +8,7 @@
 You build a website for someone. With Lampion, they can change the text, photos and prices themselves, without calling you and without seeing a database. It runs on your own Firebase project.
 
 > [!WARNING]
-> Lampion is in early development. You can't use it for a real website yet. You can [try it on your own computer](#try-it): log in, change a page and publish it.
+> Lampion is in early development. Don't use it for a real client yet. You can [try it on your own computer](#try-it), or [set up a website](docs/set-up.md) with your own Firebase project.
 
 ## How it works
 
@@ -83,10 +83,11 @@ npx playwright install chromium
 npm test
 ```
 
-The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules`, `npm run test:admin` or `npm run test:next`.
+The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules`, `npm run test:admin`, `npm run test:next` or `npm run test:starter`.
 
 | Read this | To learn |
 | --- | --- |
+| [Set up a website with Lampion](docs/set-up.md) | From a new Firebase project to a website you can hand over |
 | [How Lampion is built](docs/architecture.md) | Which part goes where, and why |
 | [The content model](docs/content-model.md) | Types, fields, and how content is stored |
 | [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
