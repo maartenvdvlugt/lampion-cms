@@ -7,6 +7,7 @@ export interface Email {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   /** Where an answer goes. Without it: the address that the email comes from. */
   replyTo?: string | null;
   /** The same for the same email, so that trying again never sends two. */
@@ -23,36 +24,37 @@ interface Ready {
   to: string;
   subject: string;
   text: string;
+  html: string | undefined;
   replyTo: string | null;
 }
 type ToRequest = (plugin: EmailPlugin, key: string, email: Ready) => Request;
 /** None of them may follow who opens an email or clicks in it. */
 const SERVICES: Record<EmailService, ToRequest> = {
-  ahasend: ({ account }, key, { from, name, to, subject, text, replyTo }) => ({
+  ahasend: ({ account }, key, { from, name, to, subject, text, html, replyTo }) => ({
     address: `https://api.ahasend.com/v2/accounts/${account}/messages`,
     headers: { Authorization: `Bearer ${key}` },
     body: {
-      from: { email: from, name }, recipients: [{ email: to }], subject, text_content: text,
+      from: { email: from, name }, recipients: [{ email: to }], subject, text_content: text, ...(html && { html_content: html }),
       ...(replyTo && { reply_to: { email: replyTo } }), tracking: { open: false, click: false },
     },
   }),
-  lettermint: (_, key, { from, name, to, subject, text, replyTo }) => ({
+  lettermint: (_, key, { from, name, to, subject, text, html, replyTo }) => ({
     address: 'https://api.lettermint.co/v1/send',
     headers: { 'x-lettermint-token': key },
     body: {
-      from: `"${name}" <${from}>`, to: [to], subject, text,
+      from: `"${name}" <${from}>`, to: [to], subject, text, ...(html && { html }),
       ...(replyTo && { reply_to: [replyTo] }), settings: { track_opens: false, track_clicks: false },
     },
   }),
-  resend: (_, key, { from, name, to, subject, text, replyTo }) => ({
+  resend: (_, key, { from, name, to, subject, text, html, replyTo }) => ({
     address: 'https://api.resend.com/emails',
     headers: { Authorization: `Bearer ${key}` },
-    body: { from: `"${name}" <${from}>`, to: [to], subject, text, ...(replyTo && { reply_to: replyTo }) },
+    body: { from: `"${name}" <${from}>`, to: [to], subject, text, ...(html && { html }), ...(replyTo && { reply_to: replyTo }) },
   }),
 };
 
 /** Sends one email. Throws a `PluginError` when the service doesn't take it. */
-export async function send(work: Work, { to, subject, text, replyTo, key: id }: Email): Promise<void> {
+export async function send(work: Work, { to, subject, text, html, replyTo, key: id }: Email): Promise<void> {
   const plugin = work.config.plugins?.email;
   if (!plugin) return;
   const key = work.key.trim();
@@ -65,6 +67,7 @@ export async function send(work: Work, { to, subject, text, replyTo, key: id }: 
     to,
     subject: inHeader(subject, 150),
     text,
+    html,
     replyTo: replyTo && isPlainEmail(replyTo) ? replyTo : null,
   });
   const answer = await post(work, { ...request, headers: { ...request.headers, 'Idempotency-Key': id } });

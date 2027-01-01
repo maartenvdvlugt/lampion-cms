@@ -32,7 +32,7 @@ Three choices explain most of it:
 | `starter` | What a new website starts with. `npm run new` copies it, and adds the packages and the rules | Here |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
 | `packages/search` | Search for visitors. Collects the words of public pages, and finds them in the browser of the visitor. No search service | Here |
-| `packages/plugins` | Optional [plug-ins](plug-ins.md): server functions for Firebase that need a secret key. Now: building the website after publishing, and an email for each message from a [form](forms.md) | Started |
+| `packages/plugins` | Optional [plug-ins](plug-ins.md): server functions for Firebase that need a secret key. Now: building the website after publishing, an email for each message from a [form](forms.md), and login emails and invitations in your own words | Started |
 | `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | Here |
 
 ## Who may use what

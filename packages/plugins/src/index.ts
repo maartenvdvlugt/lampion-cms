@@ -11,7 +11,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onDocumentCreated, onDocumentWritten, type DocumentOptions } from 'firebase-functions/firestore';
 import { defineSecret } from 'firebase-functions/params';
-import { emailMessage, emailTest, type EmailWork } from './messages.ts';
+import { emailMessage, emailTest } from './messages.ts';
+import { sendOwnEmail, type OwnEmailWork } from './own-emails.ts';
 import { rebuild, rebuildWhenQuiet } from './rebuild.ts';
 import type { Work } from './work.ts';
 
@@ -51,10 +52,13 @@ export function lampionPlugins({ config, admin }: PluginOptions) {
   function emailFunctions() {
     const key = defineSecret('LAMPION_EMAIL_KEY');
     const options = { secrets: [key] };
-    const work = (): EmailWork => ({ ...workWith(key.value()), auth: getAuth(), admin });
+    const work = (): OwnEmailWork => ({ ...workWith(key.value()), auth: getAuth(), admin });
     return {
       emailForMessage: onDocumentCreated(when(`${COLLECTIONS.messages}/{id}`, options), async ({ id, data }) => {
         await emailMessage(work(), id, data?.data());
+      }),
+      emailInOwnWords: onDocumentCreated(when(`${COLLECTIONS.emails}/{id}`, options), async ({ data }) => {
+        if (data) await sendOwnEmail(work(), data.ref);
       }),
       emailTest: onDocumentWritten(when(`${COLLECTIONS.settings}/emailTest`, options), async ({ id, data }) => {
         await emailTest(work(), id, data?.after.data());

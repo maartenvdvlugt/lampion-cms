@@ -1,9 +1,10 @@
 /** Who can use the admin, and who can see what is for members. Only owners see this. */
-import { CircleCheck, Copy, Mail, Share2, Trash2, UserPlus } from 'lucide-react';
+import { CircleCheck, Copy, Mail, Send, Share2, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components';
+import { sendEmail, watchEmailSettings } from './emails.ts';
 import { inviteLink } from './route.ts';
-import { useSetup } from './setup.ts';
+import { useMe, useSetup } from './setup.ts';
 import { changeMember, inTeamOrder, invite, watchTeam, withdraw, type Invite, type Member, type Role } from './team.ts';
 import { dayOf } from './texts.ts';
 import { Action, Ask, Explain, Loading, Title } from './ui.tsx';
@@ -203,11 +204,20 @@ function NewInvite({ team, onMade, onClose }: { team: Member[]; onMade: (invite:
   );
 }
 
-/** The owner sends the link. Lampion has no server that could send an email. */
+/** The owner sends the link. With the plug-in for emails, the website can also do it. */
 function Made({ invite: made }: { invite: Invite }) {
-  const { config, t } = useSetup();
+  const { config, db, language, t } = useSetup();
+  const { uid, blaze } = useMe();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  const canSend = blaze && config.plugins?.email !== undefined;
+  const [own, setOwn] = useState(false);
+  useEffect(() => (canSend ? watchEmailSettings(db, (found) => setOwn(found.own)) : undefined), [db, canSend]);
+  const [state, setState] = useState<'busy' | 'sent' | 'failed'>();
+  const send = () => {
+    setState('busy');
+    sendEmail(db, { kind: 'invite', uid, language, code: made.code }).then((problem) => setState(problem ? 'failed' : 'sent'), () => setState('failed'));
+  };
   const link = inviteLink(location.href, made);
   const message = t.people.message(config.site.name, link, dayOf(t, made.expiresAt));
   const subject = t.people.subject(config.site.name);
@@ -226,6 +236,11 @@ function Made({ invite: made }: { invite: Invite }) {
             {t.people.share}
           </Action>
         )}
+        {own && (
+          <Action kind="go" icon={Send} isPending={state === 'busy'} isDisabled={state === 'sent'} onPress={send}>
+            {t.people.send}
+          </Action>
+        )}
         <a
           className="btn"
           href={`mailto:${encodeURIComponent(made.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`}
@@ -235,6 +250,8 @@ function Made({ invite: made }: { invite: Invite }) {
         </a>
         <CopyLink invite={made} kind="plain" />
       </div>
+      <p role="status">{state === 'sent' ? t.people.sent(made.email) : ''}</p>
+      <p className="err" role="alert">{state === 'failed' ? t.people.notSent : ''}</p>
     </section>
   );
 }

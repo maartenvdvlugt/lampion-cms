@@ -62,6 +62,7 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
    - everything that is stored: the rules, the tables in `firebase/test/access.test.ts` and `docs/threat-model.md`, and `COLLECTIONS` in `items.ts`
    - messages from visitors: `packages/core/src/forms.ts` and `/messages` in `firestore.rules`
+   - the words of emails: `EMAIL_LENGTHS` in `packages/core/src/emails.ts` and `/templates` in `firestore.rules`
    - paths and kinds of files: `packages/core/src/media.ts`, `storage.rules` and `/media` in `firestore.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
    A message from a form comes from a stranger. Read it with `readMessage`, show it as text, and make no links from it except with `email` of `readMessage` and `phoneLink`.

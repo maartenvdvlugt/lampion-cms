@@ -5,7 +5,7 @@
  * is missing. A text with something filled in is a function, so a translation can change the
  * order of the words. What the developer writes in lampion.config.ts isn't in here.
  */
-import { DAYS, type Day, type PluginProblem, type ProblemCode } from '@lampion-cms/core';
+import { DAYS, type Day, type EmailName, type EmailWords, type PluginProblem, type ProblemCode } from '@lampion-cms/core';
 import { plural } from './plurals.ts';
 import { nl } from './texts.nl.ts';
 import type { TipCode } from './tips.ts';
@@ -219,6 +219,8 @@ const en = {
     emailed: (when: string) => `Last email sent: ${when}.`,
     noEmail: 'The test goes to the address you log in with. Nothing in your mailbox? Look in the spam folder.',
     /** Only for Resend. */
+    own: 'Own login emails and invitations',
+    ownWhy: 'Instead of the standard emails of Firebase, which say little about your website. When the service doesn’t work, Firebase takes over.',
     inAmerica: 'Resend keeps the emails in the United States. Say that in your privacy notice.',
     messagesTo: 'Email for a new message',
     messagesToWhy: (count: number) => `At most ${count} people, 10 emails an hour and 30 a day. All messages stay under Messages.`,
@@ -229,7 +231,29 @@ const en = {
       'no-key': (service: string) => `The key for ${service} is missing or wrong. Ask the person who made your website.`,
       refused: (service: string) => `${service} refused it. Ask the person who made your website to check the key.`,
       unavailable: (service: string) => `${service} didn’t answer. Try again later.`,
+      'no-rights': () => 'Firebase doesn’t let us make login links. Ask the person who made your website.',
     } as Record<PluginProblem, (service: string) => string>,
+  },
+
+  /** The screen with the words of one email. */
+  emails: {
+    name: { password: 'New password', confirm: 'Confirm email address', invite: 'Invitation for the team' } as Record<EmailName, string>,
+    when: {
+      password: 'For who forgot their password.',
+      confirm: 'For who makes a login.',
+      invite: 'For who you invite under People.',
+    } as Record<EmailName, string>,
+    part: { subject: 'Subject', text: 'Text', button: 'On the button', after: 'Small text below' } as Record<keyof EmailWords, string>,
+    language: 'Language of the email',
+    preview: 'What people get',
+    previewWhy: 'Lampion adds the name of your website and the right link behind the button.',
+    use: 'Use this text',
+    used: 'From now on, people get this text.',
+    incomplete: 'Fill in the subject, the text and the button.',
+    standard: 'Back to the standard text',
+    standardBack: 'The standard text is back.',
+    test: 'Send me a test',
+    testSent: 'Sent to the address you log in with.',
   },
 
   people: {
@@ -247,6 +271,9 @@ const en = {
     sendLink: (email: string) => `Send this invitation to ${email}`,
     works: (day: string) => `The link works once, until ${day}, and only for this email address.`,
     share: 'Share',
+    send: 'Send by email',
+    sent: (email: string) => `The invitation is on its way to ${email}.`,
+    notSent: 'The email didn’t go out. Share the link yourself.',
     email: 'Write an email',
     copy: 'Copy link',
     copied: 'Copied',

@@ -46,6 +46,7 @@ test('plug-ins: no function can be called from the internet, and each has only i
     rebuildAfterSorting: ['LAMPION_REBUILD_ADDRESS'],
     rebuildNow: ['LAMPION_REBUILD_ADDRESS'],
     emailForMessage: ['LAMPION_EMAIL_KEY'],
+    emailInOwnWords: ['LAMPION_EMAIL_KEY'],
     emailTest: ['LAMPION_EMAIL_KEY'],
   });
 });

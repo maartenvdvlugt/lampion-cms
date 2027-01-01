@@ -1,10 +1,12 @@
 /** Which screen is open. After the # in the address, so any host can serve the admin. */
 import { useSyncExternalStore } from 'react';
+import { EMAILS, type EmailName } from '@lampion-cms/core';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
   | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'accessibility' | 'people' | 'settings' }
   | { screen: 'list'; list: string }
+  | { screen: 'email'; name: EmailName }
   /** `at` is the part to go to, such as "fields.hours". With a row or a part of a text: "fields.prices.tyre". */
   | { screen: 'edit'; place: Place; at?: string }
   | { screen: 'translate'; place: Place; language: string; at?: string }
@@ -21,6 +23,7 @@ export const to = {
   accessibility: '#/accessibility',
   people: '#/people',
   settings: '#/settings',
+  email: (name: EmailName) => `#/settings/${name}`,
   list: (type: string) => `#/lists/${type}`,
   /** Where you find this page or item. */
   overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
@@ -39,6 +42,8 @@ export function readRoute(hash: string, pages: string[], lists: string[], isOwne
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
   if (first === 'menu' || first === 'media' || first === 'accessibility') return { screen: first };
   if (first === 'messages' && mayReadMessages) return { screen: first };
+  const email = EMAILS.find((one) => one === rest[0]);
+  if (first === 'settings' && isOwner && email) return { screen: 'email', name: email };
   if ((first === 'people' || first === 'settings') && isOwner) return { screen: first };
   if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
     return inside({ id: rest[0], type: rest[0] }, rest.slice(1));

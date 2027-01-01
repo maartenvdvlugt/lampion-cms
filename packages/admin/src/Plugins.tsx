@@ -1,13 +1,15 @@
 /** The plug-ins in Settings. The developer installs them, and an owner sees here whether they work. */
-import { EMAIL_SERVICES, MAX_RECIPIENTS, REBUILD_HOSTS } from '@lampion-cms/core';
-import { CircleCheck, RefreshCw, Send, TriangleAlert } from 'lucide-react';
+import { EMAIL_SERVICES, EMAILS, MAX_RECIPIENTS, REBUILD_HOSTS } from '@lampion-cms/core';
+import { CircleCheck, Pencil, RefreshCw, Send, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Checkbox, CheckboxGroup, Label } from 'react-aria-components';
-import { askRebuild, askTestEmail, lastSign, saveRecipients, watchHealth, watchRecipients, type Health } from './plugins.ts';
+import { saveEmailSettings, watchEmailSettings, type EmailSettings } from './emails.ts';
+import { askRebuild, askTestEmail, lastSign, watchHealth, type Health } from './plugins.ts';
+import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { inTeamOrder, watchTeam, type Member } from './team.ts';
 import { momentOf } from './texts.ts';
-import { Action, Explain } from './ui.tsx';
+import { Action, Explain, Go } from './ui.tsx';
 
 /** How long a server function may take. The first one after a quiet time has to start up. */
 const PATIENCE = 60_000;
@@ -108,6 +110,13 @@ export function Emails() {
   const [health, setHealth] = useState<Health | null>();
   useEffect(() => watchHealth(db, 'email', setHealth), [db]);
   const { state, start } = useAsk(health, () => askTestEmail(db, uid));
+  const [chosen, setChosen] = useState<EmailSettings>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => watchEmailSettings(db, setChosen), [db]);
+  const save = (next: Partial<EmailSettings>) => {
+    setFailed(false);
+    saveEmailSettings(db, next).catch(() => setFailed(true));
+  };
   const service = config.plugins?.email?.service;
   if (service === undefined) return null;
   // Nobody should count on emails that never arrived once.
@@ -125,30 +134,43 @@ export function Emails() {
           {p.testEmail}
         </Action>
       </Try>
-      {hasWorked && Object.keys(config.forms ?? {}).length > 0 && <MessagesTo />}
+      {hasWorked && chosen && (
+        <>
+          <div className="lab under">
+            <Checkbox className="open" isSelected={chosen.own} onChange={(own) => save({ own })}>
+              <span className="box" aria-hidden="true" />
+              {p.own}
+            </Checkbox>
+            <Explain about={p.own}>{p.ownWhy}</Explain>
+          </div>
+          <ul className="mails" aria-label={p.own}>
+            {EMAILS.map((name) => (
+              <li key={name}>
+                <Go href={to.email(name)} kind="text" icon={Pencil}>{t.emails.name[name]}</Go>
+              </li>
+            ))}
+          </ul>
+          {Object.keys(config.forms ?? {}).length > 0 && <MessagesTo chosen={chosen.messagesTo} onChange={(messagesTo) => save({ messagesTo })} />}
+        </>
+      )}
+      <p className="err" role="alert">
+        {failed ? t.settings.failed : ''}
+      </p>
     </section>
   );
 }
 
 /** Who gets an email for each message from a form. */
-function MessagesTo() {
+function MessagesTo({ chosen, onChange }: { chosen: string[]; onChange: (uids: string[]) => void }) {
   const { db, t } = useSetup();
-  const { plugins: p, settings } = t;
+  const { plugins: p } = t;
   const [team, setTeam] = useState<Member[]>();
-  const [chosen, setChosen] = useState<string[]>();
-  const [failed, setFailed] = useState(false);
   useEffect(() => watchTeam(db, setTeam, () => {}), [db]);
-  useEffect(() => watchRecipients(db, setChosen), [db]);
-  if (!team || !chosen) return null;
+  if (!team) return null;
   // Who left the team stays in the list until someone changes it. The plug-in skips them.
   const here = chosen.filter((uid) => team.some((one) => one.uid === uid));
-  const change = (next: string[]) => {
-    setFailed(false);
-    saveRecipients(db, next).catch(() => setFailed(true));
-  };
   return (
-    <>
-      <CheckboxGroup className="under" value={here} onChange={change}>
+      <CheckboxGroup className="under" value={here} onChange={onChange}>
         <div className="lab">
           <Label>{p.messagesTo}</Label>
           <Explain about={p.messagesTo}>{p.messagesToWhy(MAX_RECIPIENTS)}</Explain>
@@ -160,9 +182,5 @@ function MessagesTo() {
           </Checkbox>
         ))}
       </CheckboxGroup>
-      <p className="err" role="alert">
-        {failed ? settings.failed : ''}
-      </p>
-    </>
   );
 }
