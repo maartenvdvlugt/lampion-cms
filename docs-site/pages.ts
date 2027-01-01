@@ -35,6 +35,7 @@ export const groups: readonly Group[] = [
       { name: 'ready-made-sets', label: 'Ready-made sets', about: 'Products, events, a blog, a team, locations and questions to start from.' },
       { name: 'nextjs', label: 'With Next.js', about: 'Pages, lists, preview, search engines and new content right after publishing.' },
       { name: 'languages', label: 'Languages and regions', about: 'More languages, translated addresses, and prices per country.' },
+      { name: 'forms', label: 'Contact forms', about: 'Put a contact form on your website, and what stops spam.' },
       { name: 'ai-instructions-for-websites', label: 'Instructions for AI tools', about: 'The text for AGENTS.md in a website that uses Lampion. It says how to use it, and what never to do.' },
     ],
   },

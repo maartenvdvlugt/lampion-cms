@@ -42,6 +42,13 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 - [ ] On a phone, everything fits and is easy to read.
 - [ ] Every photo has a description, or is marked as decoration.
 
+## The contact form works
+
+Only for a website with [a form](forms.md).
+
+- [ ] The forms are open. You sent yourself a message, and it arrived.
+- [ ] The privacy notice says what you ask, why, and how long you keep it.
+
 ## Your client can take over
 
 - [ ] Your client is an owner in Lampion, and [an owner of the Firebase project](set-up.md#10-hand-it-over).
