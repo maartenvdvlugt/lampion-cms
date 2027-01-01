@@ -7,7 +7,7 @@ import { lampion, admin } from '../../lampion.ts';
 import { show } from '../preview.tsx';
 import { Menu } from '../Menu.tsx';
 
-const MENU = [['/', 'Home'], ['/repairs', 'Repairs'], ['/about', 'About us'], ['/contact', 'Contact'], ['/bikes', 'Bikes'], ['/news', 'News']] as const;
+const MENU = [['/', 'Home'], ['/repairs', 'Repairs'], ['/about', 'About us'], ['/contact', 'Contact'], ['/bikes', 'Bikes'], ['/news', 'News'], ['/club', 'Club']] as const;
 
 export default async function Layout({ params, children }: { params: Params; children: ReactNode }) {
   const home = await lampion.one('home');

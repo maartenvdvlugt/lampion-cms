@@ -1,8 +1,8 @@
 /**
  * Reads published content straight from Firestore's own web address, with `fetch`.
  *
- * There is no login and no key. So Firebase treats the website as any visitor, and the security
- * rules keep everything back that isn't public. Without the Firebase package, a framework such as
+ * There is no key. So Firebase treats the website as any visitor, and the security rules keep
+ * everything back that isn't public. Only `forMember` reads more, with the login of one visitor. Without the Firebase package, a framework such as
  * Next.js can remember each answer and knows when to ask again.
  */
 import { COLLECTIONS, isObject } from '@lampion-cms/core';
@@ -22,6 +22,10 @@ export interface Database {
   server: string | undefined;
   /** More options for each `fetch`. */
   request: RequestOptions;
+  /** Who may see what is asked for. The rules refuse every question without this. */
+  audience: string;
+  /** Proof of who is asking, from Firebase's login. Undefined for a visitor who isn't logged in. */
+  token: string | undefined;
 }
 
 type Filter = { fieldFilter: { field: { fieldPath: string }; op: string; value: Value } };
@@ -46,7 +50,7 @@ const documents = ({ projectId }: Database) => `projects/${projectId}/databases/
 const addressOf = (database: Database) =>
   `${database.server ?? 'https://firestore.googleapis.com'}/v1/${documents(database)}`;
 
-/** Finds published items that everyone may see. */
+/** Finds published items for one audience. */
 export async function findPublished(database: Database, question: Question): Promise<Stored[]> {
   const { type, slugs, only, sort, limit, after } = question;
   const nameOf = (one: string): Value => ({ referenceValue: `${documents(database)}/${COLLECTIONS.published}/${one}` });
@@ -57,8 +61,7 @@ export async function findPublished(database: Database, question: Question): Pro
       compositeFilter: {
         op: 'AND',
         filters: [
-          // The rules refuse every question without this.
-          is('audience', text('public')),
+          is('audience', text(database.audience)),
           is('type', text(type)),
           ...(slugs === undefined ? [] : [is('slugs', list(slugs), 'ARRAY_CONTAINS_ANY')]),
         ],
@@ -87,15 +90,22 @@ export async function findOrder(database: Database, type: string): Promise<Recor
   return isObject(found) ? readMap(found.fields) : null;
 }
 
+/** This visitor may not see it: not a member, not any more, or a login that is too old. */
+export class NotForYou extends Error {}
+
 async function ask(database: Database, type: string, path: string, body: string | null, fine: number[] = []): Promise<Response> {
   const headers: Record<string, string> = body === null ? {} : { 'Content-Type': 'application/json' };
+  const { token } = database;
+  if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   const answer = await fetch(addressOf(database) + path, {
     method: body === null ? 'GET' : 'POST',
     headers,
     body,
-    ...database.request(type, headers),
+    // Nothing may keep an answer for one visitor and give it to another.
+    ...(token === undefined ? database.request(type, headers) : { cache: 'no-store' as const }),
   });
   if (answer.ok || fine.includes(answer.status)) return answer;
+  if (token !== undefined && (answer.status === 401 || answer.status === 403)) throw new NotForYou();
   const why =
     answer.status === 403 ? 'The security rules refused it. Did you put them in this Firebase project? See "Set up Firebase" in the docs of Lampion.'
     : answer.status === 404 ? `There is no Firestore database in the project "${database.projectId}". Check the projectId, and that you created the database.`

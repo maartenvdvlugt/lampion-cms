@@ -185,6 +185,16 @@ const signUp = (uid: string, change: object = {}, token = {}) =>
     email: `${uid}@x.nl`, name: uid, audiences: {}, blocked: false, createdAt: now(), ...change,
   });
 const MEMBER = { audiences: { members: true } };
+/** Blocks or lets in again the way the admin does. */
+const setBlocked = (by: string, uid: string, blocked: boolean, change: object = { audiences: {} }) => {
+  const db = as(by);
+  const batch = writeBatch(db);
+  batch.update(doc(db, `visitors/${uid}`), { blocked, ...change });
+  const address = doc(db, `blocked/${uid}@x.nl`);
+  if (blocked) batch.set(address, { blockedAt: now() });
+  else batch.delete(address);
+  return batch.commit();
+};
 
 test('visitors: an owner approves them, and nobody lets themselves in', async () => {
   await no(signUp('ann', MEMBER));
@@ -229,14 +239,50 @@ test('visitors: no sign-up when it is closed or was never switched on', async ()
 
 test('visitors: signing up again does not undo a block', async () => {
   await yes(put(as('owner'), 'settings/visitors', { signup: 'open' }));
-  const record = doc(as('owner'), 'visitors/member');
-  await no(updateDoc(record, { blocked: true })); // Blocked with a pass makes no sense.
-  await yes(updateDoc(record, { blocked: true, audiences: {} }));
+  await no(setBlocked('owner', 'member', true, {})); // Blocked with a pass makes no sense.
+  await no(updateDoc(doc(as('owner'), 'visitors/member'), { blocked: true, audiences: {} })); // Without the address.
+  await yes(setBlocked('owner', 'member', true));
   await no(see(as('member'), 'published/ride'));
   await no(remove(as('member'), 'visitors/member'));
   await no(signUp('member', MEMBER));
   await no(updateDoc(doc(as('member'), 'visitors/member'), { blocked: false }));
-  await yes(remove(as('owner'), 'visitors/member'));
+  // They delete their login at Firebase and make a new one, with the same address.
+  const again = { email: 'Member@x.nl' };
+  await no(signUp('fresh', { email: 'member@x.nl', ...MEMBER }, again));
+  await no(signUp('fresh', { email: 'member@x.nl' }, again));
+  await no(updateDoc(doc(as('owner'), 'visitors/member'), { blocked: false }));
+  await no(remove(as('owner'), 'visitors/member'));
+  await yes(setBlocked('owner', 'member', false, MEMBER));
+  await yes(see(as('member'), 'published/ride'));
+  await yes(signUp('fresh', { email: 'member@x.nl' }, again));
+});
+
+test('visitors: an address that could not be blocked is refused', async () => {
+  await no(signUp('ann', { email: 'a/b@x.nl' }, { email: 'a/b@x.nl' }));
+});
+
+test('visitors: an owner deletes a blocked one together with the block', async () => {
+  await yes(setBlocked('owner', 'member', true));
+  const db = as('owner');
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'visitors/member'));
+  batch.delete(doc(db, 'blocked/member@x.nl'));
+  await yes(batch.commit());
+  await yes(remove(db, 'visitors/gold'));
+  await no(remove(as('editor'), 'visitors/pending'));
+});
+
+test('the list of blocked addresses is only for who manages visitors', async () => {
+  await yes(setBlocked('owner', 'member', true));
+  for (const uid of ['editor', 'sly', 'member', 'gold']) {
+    await no(see(as(uid), 'blocked/member@x.nl'));
+    await no(remove(as(uid), 'blocked/member@x.nl'));
+    await no(put(as(uid), 'blocked/gold@x.nl', { blockedAt: now() }));
+  }
+  await no(see(stranger(), 'blocked/member@x.nl'));
+  await no(put(as('owner'), 'blocked/gold@x.nl', { blockedAt: now(), why: 'x' }));
+  await no(put(as('owner'), 'blocked/gold@x.nl', { blockedAt: new Date(0) }));
+  await yes(see(as('owner'), 'blocked/member@x.nl'));
 });
 
 test('visitors: they can delete their own record, and no one else’s', async () => {

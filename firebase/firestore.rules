@@ -143,6 +143,9 @@ service cloud.firestore {
         && isText(request.resource.data.get('name', ''), 100)
         && request.resource.data.blocked == false
         && request.resource.data.createdAt == request.time
+        // The address is also a name in `blocked`, and a name can't have a slash.
+        && !myEmail().matches('.*/.*')
+        && !exists(docPath('blocked', myEmail()))
         && maySignUpWith(request.resource.data.audiences, get(docPath('settings', 'visitors')).data.signup);
       // An owner approves new visitors, unless the site has open sign-up.
       function maySignUpWith(audiences, signup) {
@@ -154,11 +157,24 @@ service cloud.firestore {
         (can('visitors.manage') && onlyChanges(['audiences', 'blocked'])
           && request.resource.data.audiences is map
           && request.resource.data.blocked is bool
-          && (!request.resource.data.blocked || request.resource.data.audiences == {}))
+          && (!request.resource.data.blocked || request.resource.data.audiences == {})
+          // The address has to be blocked too, or unblocked, in the same step.
+          && request.resource.data.blocked == existsAfter(docPath('blocked', resource.data.email)))
         || (signedIn() && me() == uid && onlyChanges(['name']) && isText(request.resource.data.name, 100));
 
-      // A blocked visitor can't delete their record, because signing up again would undo the block.
-      allow delete: if can('visitors.manage') || (signedIn() && me() == uid && resource.data.blocked == false);
+      // Blocked visitors can't delete their record. An owner can, and that also ends the block.
+      allow delete: if (can('visitors.manage') && !existsAfter(docPath('blocked', resource.data.email)))
+        || (signedIn() && me() == uid && resource.data.blocked == false);
+    }
+
+    // The email addresses of blocked visitors. Anyone can delete their own login at Firebase and make
+    // a new one. Without this list, that would undo the block.
+    match /blocked/{email} {
+      allow read: if can('visitors.manage');
+      allow create: if can('visitors.manage')
+        && request.resource.data.keys().hasOnly(['blockedAt'])
+        && request.resource.data.blockedAt == request.time;
+      allow delete: if can('visitors.manage');
     }
 
     function inAudience(audience) {

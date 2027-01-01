@@ -4,6 +4,7 @@ import { Show } from '../Show.tsx';
 
 /** Every page of the website comes through here. */
 export default async function Page({ params }: { params: Params }) {
+  if (await lampion.isAccount(params)) return <lampion.Account params={params} />;
   return <Show item={await lampion.find(params)} />;
 }
 
@@ -11,6 +12,7 @@ export default async function Page({ params }: { params: Params }) {
 const TITLES: Partial<Record<string, string>> = { newsPage: 'News', bikesPage: 'Bikes for sale' };
 
 export async function generateMetadata({ params }: { params: Params }) {
+  if (await lampion.isAccount(params)) return lampion.accountMetadata(params);
   const item = await lampion.find(params);
   return lampion.metadata(item, { title: TITLES[item.type] });
 }

@@ -1,13 +1,16 @@
 /** What each kind of page looks like. This is your design, and Lampion knows nothing about it. */
 import { DAYS, phoneLink, type Item } from '@lampion-cms/core';
+import type { ForMember } from '@lampion-cms/next';
 import Link from 'next/link';
 import type config from '../../bike-shop/lampion.config.ts';
 import { lampion } from '../lampion.ts';
 
-type Shown = Item<(typeof config)['types']>;
-const { Photo, RichText, StructuredData } = lampion;
+type Types = (typeof config)['types'];
+type Shown = Item<Types>;
+const { FileLink, Photo, RichText, StructuredData } = lampion;
 
-export function Show({ item }: { item: Shown }) {
+/** `member` is only there for a page that only members may see. */
+export function Show({ item, member }: { item: Shown; member?: ForMember<Types> }) {
   return (
     <>
       <StructuredData item={item} />
@@ -15,14 +18,15 @@ export function Show({ item }: { item: Shown }) {
         <div>
           <h1>{'heading' in item.fields ? item.fields.heading : item.title}</h1>
           <Fact item={item} />
-          {(item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage') && <p>{item.fields.text}</p>}
+          {(item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage' || item.type === 'clubPage') && <p>{item.fields.text}</p>}
           {item.type === 'contact' && <Contact item={item} />}
         </div>
         {'photo' in item.fields && <Photo image={item.fields.photo} first />}
       </section>
-      {(item.type === 'about' || item.type === 'news' || item.type === 'bikes') && (
+      {(item.type === 'about' || item.type === 'news' || item.type === 'bikes' || item.type === 'clubRides') && (
         <article>
           <RichText blocks={item.fields.text} />
+          {item.type === 'bikes' && <p><FileLink file={item.fields.leaflet} language={item.language} /></p>}
         </article>
       )}
       {item.type === 'repairs' && item.fields.prices.length > 0 && (
@@ -41,6 +45,7 @@ export function Show({ item }: { item: Shown }) {
       {item.type === 'contact' && <Hours item={item} />}
       {item.type === 'newsPage' && <List type="news" />}
       {item.type === 'bikesPage' && <List type="bikes" />}
+      {item.type === 'clubPage' && member && <List type="clubRides" from={member} />}
     </>
   );
 }
@@ -55,8 +60,9 @@ function Fact({ item }: { item: Shown }) {
   return null;
 }
 
-async function List({ type }: { type: 'news' | 'bikes' }) {
-  const items: Shown[] = await lampion.many(type);
+/** `lampion` knows what everyone may see, and `from` what this member may see. */
+async function List({ type, from = lampion }: { type: 'news' | 'bikes' | 'clubRides'; from?: Pick<ForMember<Types>, 'many'> }) {
+  const items: Shown[] = await from.many(type);
   if (items.length === 0) return <p>Nothing here right now.</p>;
   return (
     <ul className="items">

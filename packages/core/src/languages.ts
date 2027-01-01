@@ -65,6 +65,10 @@ export function pathIn(config: Config, type: ContentType, language: string, slug
   return encodeURI(whole.length > 1 ? whole.replace(/\/$/, '') : whole);
 }
 
+/** Where visitors log in: "/account" or "/de/account". Null on a website without logins for visitors. */
+export const accountPath = (config: Config, language: string): string | null =>
+  config.visitors === undefined ? null : encodeURI(prefixOf(config, language) + config.visitors.account);
+
 /** Finds the language in an address, and the rest of it: "/de/kontakt" is "de" and "/kontakt". */
 export function languageOfPath(config: Config, path: string): { language: string; path: string } {
   for (const language of Object.keys(config.site.otherLanguages ?? {})) {
