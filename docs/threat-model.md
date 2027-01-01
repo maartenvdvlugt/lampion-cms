@@ -129,6 +129,8 @@ By reading public content again and again.
 
 Nothing stops this completely. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
 
+- `examples/test-next/next.test.ts`: the website stays online when Firestore refuses, also right after a refresh
+
 ### 8. Come in through the Firebase project or a package
 
 Someone with access to the Firebase project goes around every rule. So does a service account key. A package that turns bad runs in the admin, with the login of an editor.

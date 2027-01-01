@@ -45,6 +45,7 @@ export const groups: readonly Group[] = [
       { name: 'before-you-go-live', label: 'Before you go live', about: 'A list to tick off: access, security, costs, accessibility and handing it over.' },
       { name: 'hosting-the-admin', label: 'Hosting the admin', about: 'Why the admin needs its own address, and the headers that protect it.' },
       { name: 'security-rules', label: 'The security rules', about: 'Who can read and change what, and what the rules don’t protect against.' },
+      { name: 'costs', label: 'What it can cost', about: 'What is free, what happens when that is used up, and how to avoid a surprise.' },
     ],
   },
   {
@@ -53,6 +54,8 @@ export const groups: readonly Group[] = [
     pages: [
       { name: 'architecture', label: 'How it is built', about: 'Which part goes where, and why.' },
       { name: 'dependencies', label: 'Dependencies', about: 'Which packages Lampion uses, why, and what we build ourselves.' },
+      { name: 'threat-model', label: 'The threat model', about: 'What someone could try against a Lampion website, what stops them, and which test proves it.' },
+      { name: 'security-review', label: 'The security review', about: 'Questions to find security mistakes that no test knows yet.' },
     ],
   },
 ];

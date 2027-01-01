@@ -12,7 +12,7 @@ A website made with [Next.js](nextjs.md) uses very little of that. It remembers 
 
 Nobody gets a bill. Firestore stops answering until the next day:
 
-- **Next.js:** pages that it remembers stay online.
+- **Next.js:** pages that it remembers stay online, and keep showing what they showed. A new page isn't there yet, and a page that you take off stays visible until Firestore answers again.
 - **Without Next.js:** pages have no content, unless they were made before, while building.
 - **The admin:** nobody can load or save anything.
 
