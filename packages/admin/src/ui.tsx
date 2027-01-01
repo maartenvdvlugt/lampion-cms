@@ -1,7 +1,8 @@
 /** Small pieces that every screen uses. */
 import { Info, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Dialog, DialogTrigger, Popover, type ButtonProps } from 'react-aria-components';
+import { Button, Dialog, DialogTrigger, Heading, Modal, ModalOverlay, Popover, type ButtonProps } from 'react-aria-components';
+import { isFixed } from './content.ts';
 import type { Page } from './editing.ts';
 import { useSetup } from './setup.ts';
 
@@ -134,4 +135,43 @@ export function useBin<T extends { id: string }>(value: T[], onChange: (value: T
       onChange(value.toSpliced(gone.at, 0, gone.item));
     },
   };
+}
+
+/** What a page or item is called on the screens. */
+export function useName(page: Page): string {
+  const { config, t } = useSetup();
+  const { values } = usePage(page);
+  const type = config.types[page.type];
+  if (isFixed(page)) return type?.label ?? page.type;
+  return String(values.title).trim() || t.lists.untitled(type?.itemLabel);
+}
+
+interface AskProps {
+  title: string;
+  children: string;
+  /** What happens, on the button. */
+  yes: string;
+  isOpen: boolean;
+  onYes: () => void;
+  onClose: () => void;
+}
+/** A question before something that visitors notice, or that replaces work. */
+export function Ask({ title, children, yes, isOpen, onYes, onClose }: AskProps) {
+  const { t } = useSetup();
+  return (
+    <ModalOverlay className="over" isOpen={isOpen} onOpenChange={onClose} isDismissable>
+      <Modal className="modal">
+        <Dialog role="alertdialog">
+          <Heading slot="title">{title}</Heading>
+          <p>{children}</p>
+          <div className="acts">
+            <Action kind="go" onPress={onYes}>
+              {yes}
+            </Action>
+            <Action onPress={onClose}>{t.cancel}</Action>
+          </div>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
 }

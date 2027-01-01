@@ -2,7 +2,7 @@
 import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
 import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { difference, explain, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
+import { difference, explain, inWords, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf, PhotoView } from './Fields.tsx';
 import { PreviewOr } from './Preview.tsx';
@@ -10,7 +10,7 @@ import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { NotWhatWasChecked } from './store.ts';
 import { clock, countryName, dateAndTime, weekday, type Texts } from './texts.ts';
-import { Action, Go, Soft, Title, usePage, WhenLoaded } from './ui.tsx';
+import { Action, Go, Soft, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
 interface CheckProps {
   page: Page;
@@ -21,11 +21,11 @@ export const Check = (props: CheckProps) => (
 );
 
 function Changes({ page, onPublished }: CheckProps) {
-  const { config, t } = useSetup();
+  const { t } = useSetup();
   const { changes, problems, conflicts, live, values } = usePage(page);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
-  const label = config.types[page.name]?.label ?? page.name;
+  const label = useName(page);
   const toFix = [
     ...page.parts
       .filter(({ path }) => conflicts.some((conflict) => conflict.path === path))
@@ -59,10 +59,10 @@ function Changes({ page, onPublished }: CheckProps) {
           <CircleCheck className="ic" aria-hidden /> {t.check.upToDate(label)}
         </p>
         <div className="acts">
-          <Go kind="go" href={to.edit(page.name)}>
+          <Go kind="go" href={to.edit(page)}>
             {t.check.keepEditing}
           </Go>
-          <Go href={to.pages}>{t.pages.all}</Go>
+          <Go href={to.overview(page)}>{t.pages.back}</Go>
         </div>
       </>
     );
@@ -88,7 +88,7 @@ function Changes({ page, onPublished }: CheckProps) {
           <ul>
             {toFix.map(({ path, text }) => (
               <li key={text}>
-                <a href={to.edit(page.name, path)}>{text}</a>
+                <a href={to.edit(page, path)}>{text}</a>
               </li>
             ))}
           </ul>
@@ -105,7 +105,7 @@ function Changes({ page, onPublished }: CheckProps) {
             {busy ? t.check.publishing : t.check.publish}
           </Action>
         )}
-        <Go href={to.edit(page.name)}>{t.check.keepEditing}</Go>
+        <Go href={to.edit(page)}>{t.check.keepEditing}</Go>
         <PreviewOr page={page} className="wide" />
       </div>
     </>
@@ -227,7 +227,7 @@ export function compare(t: Texts, { field }: Part, before: unknown, after: unkno
       const [a, b] = [(before ?? []) as ({ id: string } & object)[], after as ({ id: string } & object)[]];
       const text = (row: object) =>
         Object.keys(field.fields)
-          .map((name) => String((row as Record<string, unknown>)[name] ?? '').trim() || t.check.empty.toLocaleLowerCase(t.locale))
+          .map((name) => inWords(t, field.fields[name]!, (row as Record<string, unknown>)[name]).trim() || t.check.empty.toLocaleLowerCase(t.locale))
           .join(': ');
       const changed = a.filter((row) => !b.some((other) => same(row, other)));
       const added = b.filter((row) => !a.some(({ id }) => id === row.id));
@@ -245,7 +245,9 @@ export function compare(t: Texts, { field }: Part, before: unknown, after: unkno
         />,
       ];
     }
-    default:
-      return [<Soft>{t.check.changed}</Soft>, <Soft>{t.check.changed}</Soft>];
+    default: {
+      const [a, b] = [inWords(t, field, before), inWords(t, field, after)];
+      return isNew ? [null, b || <Soft>{t.check.empty}</Soft>] : texts(t, a, b);
+    }
   }
 }

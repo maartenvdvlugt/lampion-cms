@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { Draft, Published, Version } from '../../packages/core/src/index.ts';
 import { valuesOf } from '../../packages/admin/src/content.ts';
+import { Desk } from '../../packages/admin/src/desk.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
-import { Conflict, NotWhatWasChecked, publishDraft, saveEdits } from '../../packages/admin/src/store.ts';
+import { Conflict, NotWhatWasChecked, publishDraft, publishOrder, saveEdits } from '../../packages/admin/src/store.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { as, draftBy, manage, no, publish, put, read, remove, setUp } from './helpers.ts';
 
@@ -13,16 +14,16 @@ setUp();
 const HEADING = 'fields.heading';
 const from = async (page: string) => valuesOf(bikeShop, page, await read<Draft>(`drafts/${page}`));
 const save = async (who: string, page: string, edits: Record<string, unknown>, start?: Awaited<ReturnType<typeof from>>) =>
-  saveEdits(as(who), bikeShop, page, who, edits, start ?? (await from(page)));
+  saveEdits(as(who), bikeShop, { id: page, type: page }, who, edits, start ?? (await from(page)));
 
 /** A page that is open in someone's admin, until the test is done. */
 const open = async (t: TestContext, who: string, name: string) => {
-  const page = new Page(as(who), bikeShop, name, who);
+  const page = new Page(as(who), bikeShop, { id: name, type: name }, who);
   t.after(page.watch());
   await until(page, () => page.state.loaded);
   return page;
 };
-const until = (page: Page, ready: () => boolean) =>
+const until = (page: Pick<Page, 'subscribe'>, ready: () => boolean) =>
   new Promise<void>((done) => {
     if (ready()) return done();
     const stop = page.subscribe(() => {
@@ -193,4 +194,106 @@ test('right after publishing: the old version back in one step, and never over n
   await save('owner', 'home', { 'fields.text': 'Newer work' });
   await assert.rejects(page.undoPublishing(third), NotWhatWasChecked);
   assert.equal((await read<Draft>('drafts/home')).fields.text, 'Newer work');
+});
+
+/** A list that is open in someone's admin, until the test is done. */
+const openList = async (t: TestContext, who: string, type: string) => {
+  const desk = new Desk(as(who), bikeShop, who);
+  const list = desk.list(type)!;
+  desk.watch(list);
+  t.after(() => desk.stop());
+  await until(list, () => list.getState().loaded);
+  const item = async (id: string) => {
+    const page = desk.page({ id, type })!;
+    desk.watch(page);
+    await until(page, () => page.state.loaded);
+    return page;
+  };
+  return { list, item, titles: () => list.getState().rows.map(({ title }) => title) };
+};
+
+test('a new item: nothing is stored before someone types, and the address follows the title', async (t) => {
+  const { item, list } = await openList(t, 'editor', 'news');
+  const page = await item('new-item');
+  assert.equal(page.state.isNew, true);
+  await page.flush();
+  assert.equal(await read('drafts/new-item'), undefined);
+
+  page.change('title', 'Spring');
+  assert.equal(page.state.values.slug, 'spring');
+  await page.flush();
+  page.change('title', 'Spring opening');
+  page.change('fields.date', '2027-03-01');
+  page.change('fields.text', [{ id: 'a', type: 'text', parts: [{ type: 'paragraph', text: [{ text: 'Hi' }] }] }]);
+  await page.publish();
+  const live = await read<Published>('published/new-item');
+  assert.deepEqual([live.title, live.slug, live.section], ['Spring opening', 'spring-opening', 'news']);
+
+  // Once it is on the website, links to it exist. So only a person changes the address.
+  await until(page, () => page.state.live !== null);
+  page.change('title', 'Other title');
+  assert.equal(page.state.values.slug, 'spring-opening');
+  page.change('slug', 'other');
+  await page.publish();
+  await until(list, () => list.isTaken('other', ''));
+  assert.equal(list.isTaken('spring-opening', ''), true);
+  assert.equal(list.isTaken('spring-opening', 'new-item'), false);
+});
+
+test('two items never get the same address', async (t) => {
+  const { item } = await openList(t, 'editor', 'news');
+  const page = await item('second');
+  // "post" is on the website already, with this address.
+  page.change('title', 'Post');
+  assert.equal(page.state.values.slug, 'post-2');
+  page.change('slug', 'post');
+  assert.ok(page.state.problems.some(({ code }) => code === 'slug-taken'));
+});
+
+test('off the website, into the bin and back', async (t) => {
+  const { item, list, titles } = await openList(t, 'editor', 'news');
+  const page = await item('post');
+  await page.takeOff();
+  assert.equal(await read('published/post'), undefined);
+  assert.equal((await read<Draft>('drafts/post')).title, 'post');
+  await until(list, () => list.getState().rows.find(({ id }) => id === 'post')?.live === null);
+
+  const again = await until(page, () => page.state.live === null).then(() => item('post'));
+  again.change('title', 'Typed just before');
+  await again.setInBin(true);
+  await until(list, () => list.getState().bin.length === 1);
+  assert.deepEqual([titles(), list.getState().bin[0]?.title], [['Secret'], 'Typed just before']);
+  assert.equal(again.state.inBin, true);
+  await again.setInBin(false);
+  await until(list, () => list.getState().bin.length === 0);
+  assert.equal(await read('published/post'), undefined);
+});
+
+test('into the bin also takes it off the website', async (t) => {
+  const { item } = await openList(t, 'editor', 'news');
+  await (await item('post')).setInBin(true);
+  assert.equal(await read('published/post'), undefined);
+  assert.notEqual((await read<Draft>('drafts/post')).deletedAt, null);
+});
+
+test('an order by hand is on the website after publishing it, and never over the one of someone else', async (t) => {
+  const db = as('editor');
+  for (const id of ['a', 'b', 'c']) await put(db, `drafts/${id}`, draftBy('editor', 'bikes', { title: id }));
+  const { list, titles } = await openList(t, 'editor', 'bikes');
+  await until(list, () => titles().length === 3);
+  // Stored: b, a. New ones come last.
+  assert.deepEqual(titles(), ['b', 'a', 'c']);
+  list.move('c', -1);
+  list.move('c', -1);
+  assert.deepEqual([titles(), list.getState().orderChanged], [['c', 'b', 'a'], true]);
+  assert.deepEqual((await read<{ ids: string[] }>('orders/bikes')).ids, ['b', 'a']);
+  await list.publishOrder();
+  assert.deepEqual([await read('orders/bikes'), list.getState().orderChanged], [{ section: 'bikes', ids: ['c', 'b', 'a'] }, false]);
+
+  list.move('c', 1);
+  list.undoOrder();
+  assert.deepEqual(titles(), ['c', 'b', 'a']);
+  list.move('c', 1);
+  // Someone without the newest order, because their connection is slow.
+  await assert.rejects(publishOrder(as('owner'), bikeShop, 'bikes', ['a'], ['b', 'a']), NotWhatWasChecked);
 });

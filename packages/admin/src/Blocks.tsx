@@ -176,7 +176,7 @@ interface LineProps {
   long?: boolean;
   onChange: (value: string) => void;
 }
-const Line = ({ label, value, long, onChange }: LineProps) => (
+export const Line = ({ label, value, long, onChange }: LineProps) => (
   <TextField className="small" value={value} onChange={onChange}>
     <Label>{label}</Label>
     {long ? <TextArea className="in" dir="auto" rows={2} /> : <Input className="in" dir="auto" />}
@@ -184,7 +184,7 @@ const Line = ({ label, value, long, onChange }: LineProps) => (
 );
 
 /** Keeps what someone types, and only passes on a link that works. */
-function LinkLine({ value, onChange, autoFocus = false }: { value: string | null; onChange: (link: string | null) => void; autoFocus?: boolean }) {
+export function LinkLine({ value, onChange, autoFocus = false }: { value: string | null; onChange: (link: string | null) => void; autoFocus?: boolean }) {
   const { t } = useSetup();
   const problem = useId();
   const [typed, setTyped] = useState(value ?? '');

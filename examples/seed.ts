@@ -1,8 +1,8 @@
 /** Fills Firebase's test version with the example website and two people who can log in. */
-import { COLLECTIONS, newDraft, publication, type Config } from '@lampion-cms/core';
+import { COLLECTIONS, newDraft, publication, sectionOf, type Changes, type Config } from '@lampion-cms/core';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getFirestore, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { content } from './bike-shop/content.ts';
+import { content, items, orders } from './bike-shop/content.ts';
 import bikeShop from './bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from './local.ts';
 
@@ -23,14 +23,22 @@ export async function seed(): Promise<void> {
   const batch = writeBatch(db);
   for (const [uid, person] of Object.entries(PEOPLE)) batch.set(doc(db, COLLECTIONS.team, uid), person);
   batch.set(doc(db, COLLECTIONS.settings, 'project'), { plan: 'spark', uploads: false });
-  for (const [name, changes] of Object.entries(content)) {
-    const by = { uid: 'noor', now: serverTimestamp() as unknown };
-    const draft = newDraft(config, name, by, changes);
-    const ids = { item: name, version: `first-version-of-${name}` };
+  const by = { uid: 'noor', now: serverTimestamp() as unknown };
+  const add = (type: string, id: string, changes: Changes, isPublished: boolean) => {
+    const draft = newDraft(config, type, by, changes);
+    batch.set(doc(db, COLLECTIONS.drafts, id), draft);
+    if (!isPublished) return;
+    const ids = { item: id, version: `first-version-of-${id}` };
     const { published, version } = publication(draft, null, ids, by);
-    batch.set(doc(db, COLLECTIONS.drafts, name), draft);
-    batch.set(doc(db, COLLECTIONS.published, name), published);
+    batch.set(doc(db, COLLECTIONS.published, id), published);
     batch.set(doc(db, COLLECTIONS.versions, ids.version), version);
+  };
+  for (const [name, changes] of Object.entries(content)) add(name, name, changes, true);
+  for (const [type, list] of Object.entries(items)) {
+    for (const { id, draft, ...changes } of list) add(type, id, changes, !draft);
+  }
+  for (const [type, ids] of Object.entries(orders)) {
+    batch.set(doc(db, COLLECTIONS.orders, type), { section: sectionOf(type, config.types[type]!), ids });
   }
   await batch.commit();
   await deleteApp(app);

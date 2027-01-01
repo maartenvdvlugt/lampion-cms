@@ -43,6 +43,8 @@ const openPage = (page: Page, name: string) => page.locator('a.row', { hasText: 
 /** Automatic checks find only a part of all problems. They don't replace trying a screen reader. */
 async function checkAccessibility(page: Page): Promise<void> {
   await page.evaluate(axe);
+  // What stays in view while you scroll can cover half a button, and that depends on where the page is.
+  const still = await page.addStyleTag({ content: '.bar, .bar2, .tabs, .pub { position: static !important; }' });
   const problems = await page.evaluate(async () => {
     const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -50,6 +52,7 @@ async function checkAccessibility(page: Page): Promise<void> {
     const { violations } = await checker.run({ exclude: '[data-live-announcer]' }, { runOnly: tags });
     return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
   });
+  await still.evaluate((style) => (style as HTMLStyleElement).remove());
   assert.deepEqual(problems, []);
   const tooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   assert.equal(tooWide, false, 'The page is wider than the screen.');
@@ -64,10 +67,10 @@ test('a stranger stays outside', async () => {
   await page.context().close();
 });
 
-for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] ?? {}]] as const) {
+const { defaultBrowserType: _, ...PHONE } = devices['iPhone 13']!;
+for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
   test(`on a ${name}: change a page, check it, publish it, see it on the website`, async () => {
-    const { defaultBrowserType: _, ...settings } = options as typeof options & { defaultBrowserType?: string };
-    const page = await open(settings);
+    const page = await open(options);
     await logIn(page, PEOPLE.noor.email);
     await heading(page, 'Pages');
     await page.getByText('On your website').nth(3).waitFor();
@@ -197,6 +200,8 @@ test('a long text with a heading, a list, a link, a quote and a button', async (
   await page.getByText('Quote is now part 3 of 3').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Remove Quote, part 3' }).click();
   await page.getByRole('button', { name: 'Add a button' }).click();
+  // The cursor goes to the new field a moment later.
+  await page.locator('input:focus').waitFor();
   await page.keyboard.type('Call us');
   await page.getByLabel('Link', { exact: true }).last().fill('tel:5550142');
   await page.getByText('Saved', { exact: true }).waitFor();
@@ -240,6 +245,119 @@ test('a long text on a phone', async () => {
   // An undo of the whole text also reaches the editor.
   await page.getByRole('button', { name: 'Undo changes to Text' }).tap();
   await text.getByText('After the list').waitFor({ state: 'detached' });
+  await page.context().close();
+});
+
+for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
+  test(`on a ${name}: write a news post, publish it, take it off, delete it and put it back`, async () => {
+    const page = await open(options);
+    await logIn(page, PEOPLE.noor.email);
+    await heading(page, 'Pages');
+    if (name === 'phone') await page.getByRole('link', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'News', exact: true }).click();
+    await heading(page, 'News');
+    // The newest first, the way visitors see it.
+    await page.getByText('First Sunday ride of the year').waitFor();
+    await checkAccessibility(page);
+
+    await page.getByRole('link', { name: 'New post' }).click();
+    await heading(page, 'New post');
+    await checkAccessibility(page);
+    const title = `Éclairs for the ${name}`;
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await heading(page, title);
+    await page.getByRole('link', { name: 'Check and publish' }).click();
+    await page.getByRole('link', { name: 'Text is empty.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Publish' }).count(), 0);
+    await page.getByRole('link', { name: 'Date is empty.' }).click();
+    await page.getByRole('button', { name: 'Today' }).click();
+    await page.getByLabel('Topic').selectOption('Workshop');
+    await page.getByRole('textbox', { name: 'Text' }).click();
+    await page.keyboard.type('Come and taste them.');
+    await page.getByText('In Google', { exact: true }).click();
+    const address = page.getByLabel('Address', { exact: true });
+    assert.equal(await address.inputValue(), `eclairs-for-the-${name}`);
+    await address.fill('winter-check-for-twenty-euros');
+    await page.getByRole('textbox', { name: 'Description in Google' }).fill('Something sweet in the shop.');
+    await page.getByText('is already used').waitFor();
+    await address.fill(`eclairs-${name}`);
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await checkAccessibility(page);
+
+    await page.getByRole('link', { name: 'Preview' }).click();
+    await page.frameLocator('iframe').getByRole('heading', { level: 1, name: title }).waitFor();
+    await page.getByRole('link', { name: 'Check and publish' }).click();
+    await page.getByRole('button', { name: 'Publish' }).waitFor();
+    await checkAccessibility(page);
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('heading', { name: `${title} is published` }).waitFor();
+    await heading(page, 'News');
+    await checkAccessibility(page);
+
+    const visitor = await page.context().newPage();
+    await visitor.goto(`${WEBSITE}/news`);
+    await visitor.getByRole('link', { name: title }).click();
+    await visitor.getByRole('heading', { level: 1, name: title }).waitFor();
+    await visitor.getByText('Come and taste them.').waitFor();
+    assert.equal(new URL(visitor.url()).pathname, `/news/eclairs-${name}`);
+    await checkAccessibility(visitor);
+
+    await openPage(page, title);
+    await page.getByRole('button', { name: 'Take off website' }).click();
+    const question = page.getByRole('alertdialog');
+    await question.waitFor();
+    await checkAccessibility(page);
+    await question.getByRole('button', { name: 'Take off website' }).click();
+    await page.getByRole('heading', { name: `${title} is off your website` }).waitFor();
+    await visitor.reload();
+    await visitor.getByText('This page isn’t on the website').waitFor();
+
+    await openPage(page, title);
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('heading', { name: `${title} is in the bin` }).waitFor();
+    await page.getByText('Bin (1)').click();
+    await checkAccessibility(page);
+    await page.getByRole('button', { name: 'Put back' }).click();
+    await page.getByRole('heading', { name: `${title} is back in the list` }).waitFor();
+    await page.locator('a.row', { hasText: title }).waitFor();
+    await page.context().close();
+  });
+}
+
+test('bikes: an order by hand with the keyboard, and a price', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.daan.email);
+  await page.getByRole('link', { name: 'Bikes for sale', exact: true }).first().click();
+  await heading(page, 'Bikes for sale');
+  await page.getByRole('button', { name: 'Move City bike, blue up' }).press('Enter');
+  await page.getByText('City bike, blue is now number 1 of 3').waitFor({ state: 'attached' });
+  // At the top, so the other button takes over.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move City bike, blue down');
+  await checkAccessibility(page);
+  const visitor = await page.context().newPage();
+  const shown = async () => {
+    await visitor.goto(`${WEBSITE}/bikes`);
+    await visitor.getByRole('heading', { level: 2 }).first().waitFor();
+    return visitor.getByRole('heading', { level: 2 }).allTextContents();
+  };
+  assert.deepEqual(await shown(), ['Touring bike, red', 'City bike, blue', 'Kids’ bike, 20 inch']);
+  await page.getByRole('button', { name: 'Publish order' }).click();
+  await page.getByText('New order not published').waitFor({ state: 'detached' });
+  assert.deepEqual(await shown(), ['City bike, blue', 'Touring bike, red', 'Kids’ bike, 20 inch']);
+
+  await openPage(page, 'City bike, blue');
+  const price = page.getByLabel('Price', { exact: true });
+  assert.equal(await price.inputValue(), '€245.00');
+  await price.fill('199.50');
+  await price.press('Tab');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.locator('mark', { hasText: '€199.50' }).waitFor();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'City bike, blue is published' }).waitFor();
+  await visitor.reload();
+  await visitor.getByText('€199.50').waitFor();
   await page.context().close();
 });
 
