@@ -10,7 +10,7 @@ import { parseFields, type ValuesOf } from './fields.ts';
 import { languagesOf, pathIn, sameLanguage } from './languages.ts';
 import { audienceOfUpload, uploadsIn } from './media.ts';
 import { addAll, isObject, type Problem } from './problems.ts';
-import { contentIn, isIn, isSame, slugIn, type Translations } from './translations.ts';
+import { allTranslations, contentIn, isIn, isSame, settled, slugIn, type Translations } from './translations.ts';
 
 /** The version of the wrapper. Goes up when stored content has to be converted. */
 export const SCHEMA = 1;
@@ -72,6 +72,8 @@ export interface Draft<Time = unknown> extends Content {
   updatedBy: string;
   /** Set when the item is in the bin. */
   deletedAt: Time | null;
+  /** Translations that visitors can't see, so they never go on the website. See `settled`. */
+  resting: Translations;
 }
 
 /** Visitors can read this, so it says nothing about who wrote it. */
@@ -127,7 +129,7 @@ export function slugFrom(title: string, language = ''): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** What an editor can change about an item. */
+/** What an editor can change about an item. `translations` has all of them, also what visitors can't see. */
 export type Changes = Partial<
   Pick<Content, 'title' | 'slug' | 'audience' | 'searchTitle' | 'description' | 'fields' | 'translations'>
 >;
@@ -175,7 +177,7 @@ export function newDraft<Time>(
     description: content.description ?? '',
     fields,
     ...derived(type, title, fields),
-    translations: content.translations ?? {},
+    ...settled(config, content.translations ?? {}),
     revision: 1,
     createdAt: by.now,
     createdBy: by.uid,
@@ -201,6 +203,7 @@ export function changedDraft<Time>(
     // Not in a draft from before this existed.
     searchTitle: next.searchTitle ?? '',
     ...derived(type, next.title, next.fields),
+    ...settled(config, changes.translations ?? allTranslations(draft)),
     revision: draft.revision + 1,
     updatedAt: by.now,
     updatedBy: by.uid,
@@ -209,20 +212,21 @@ export function changedDraft<Time>(
 
 /**
  * "Put an old version back": its content becomes the draft, which can then be published.
- * A translation that wasn't on the website yet at the time stays in the draft.
+ * A translation that wasn't on the website yet at the time stays in the draft. So does the text of
+ * a language that was left out, because the history doesn't have it.
  */
 export const restoredDraft = <Time>(
   config: Config,
   draft: Draft<Time>,
   { title, slug, audience, searchTitle, description, fields, translations }: Version<Time>,
   by: By<Time>,
-): Draft<Time> =>
-  changedDraft(
-    config,
-    draft,
-    { title, slug, audience, searchTitle, description, fields, translations: { ...draft.translations, ...translations } },
-    by,
-  );
+): Draft<Time> => {
+  const all = allTranslations(draft);
+  for (const [language, one] of Object.entries(translations)) {
+    all[language] = one.hidden && all[language] ? { ...all[language], hidden: true } : one;
+  }
+  return changedDraft(config, draft, { title, slug, audience, searchTitle, description, fields, translations: all }, by);
+};
 
 /** Which languages to publish. What isn't named stays as it is on the website. */
 export interface What {

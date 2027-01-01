@@ -416,6 +416,55 @@ test('each language is published on its own', async (t) => {
   assert.equal(next.translations.nl?.values['fields.heading'], 'Hallo');
 });
 
+test('a language that is left out takes its texts off the website', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  const onWebsite = async () => {
+    const live = await read<Published>('published/home');
+    return [live, await read<Version>(`versions/${live.version}`)].some((one) => JSON.stringify(one).includes('Geheim'));
+  };
+  page.change(HEADING, 'Hi');
+  page.change('in/nl/title', 'Geheim');
+  await page.publish();
+  assert.equal(await onWebsite(), true);
+  page.change('in/nl/hidden', true);
+  const hidden = await page.publish();
+  await until(page, () => page.state.version === hidden);
+  assert.deepEqual([await onWebsite(), page.state.toPublish], [false, 0]);
+  // Saving something else, or publishing it, changes nothing about that.
+  page.change(HEADING, 'Hello');
+  const next = await page.publish();
+  await until(page, () => page.state.version === next);
+  assert.equal(await onWebsite(), false);
+  assert.equal(page.state.values['in/nl/title'], 'Geheim');
+
+  page.change('in/nl/hidden', false);
+  const shown = await page.publish();
+  await until(page, () => page.state.version === shown);
+  assert.equal(await onWebsite(), true);
+  // Putting the version before it back leaves it out again, and keeps the text in the draft.
+  await page.undoPublishing(shown);
+  assert.equal(await onWebsite(), false);
+  assert.equal((await read<Draft>('drafts/home')).resting.nl?.values.title, 'Geheim');
+});
+
+test('leaving out a language also leaves out its countries, from the first time on', async () => {
+  const config = { ...bikeShop, site: { ...bikeShop.site, otherLanguages: { nl: {}, 'nl-BE': {}, 'en-US': {} } } };
+  const db = as('editor');
+  const edit = async (edits: Record<string, unknown>) => {
+    const draft = await read<Draft>('drafts/repairs');
+    return saveEdits(db, config, { id: 'repairs', type: 'repairs' }, 'editor', edits, valuesOf(config, 'repairs', draft ?? null), !draft);
+  };
+  const first = await edit({ [HEADING]: 'Repairs', 'in/nl/title': 'Reparaties', 'in/nl-BE/title': 'Herstellingen', 'in/en-US/hidden': true });
+  await publishDraft(db, config, 'repairs', 'editor', { revision: first.revision, isOnWebsite: false }, { main: true, translations: ['nl', 'nl-BE'] });
+  const live = await read<Published>('published/repairs');
+  assert.deepEqual([live.translations['en-US']?.hidden, live.translations['nl-BE']?.values.title], [true, 'Herstellingen']);
+
+  const second = await edit({ 'in/nl/hidden': true });
+  await publishDraft(db, config, 'repairs', 'editor', { revision: second.revision, isOnWebsite: true }, { main: false, translations: ['nl'] });
+  const next = await read<Published>('published/repairs');
+  assert.deepEqual([Object.keys(next.translations).sort(), /Herstellingen|Reparaties/.test(JSON.stringify(next))], [['en-US', 'nl'], false]);
+});
+
 test('putting the old version back after publishing keeps every language right', async (t) => {
   const page = await open(t, 'editor', 'home');
   page.change(HEADING, 'Hello');

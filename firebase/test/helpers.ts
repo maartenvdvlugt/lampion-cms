@@ -72,12 +72,14 @@ export const read = async <T>(path: string): Promise<T> => {
 };
 
 export const now = () => serverTimestamp();
+/** With more languages than the example, to try the rules for them. */
+const config = { ...bikeShop, site: { ...bikeShop.site, otherLanguages: { nl: {}, de: {}, fr: {}, es: {} } } };
 export const draftBy = (uid: string, type: string, content: Parameters<typeof newDraft>[3] = {}) =>
-  newDraft<unknown>(bikeShop, type, { uid, now: now() }, content);
+  newDraft<unknown>(config, type, { uid, now: now() }, content);
 
 /** A stored draft after a change, the way the admin saves it. `wrong` is for what it never does. */
 export const edited = async (id: string, uid: string, changes: Changes = {}, wrong: object = {}) => ({
-  ...changedDraft<unknown>(bikeShop, await read<Draft>(`drafts/${id}`), changes, { uid, now: now() }),
+  ...changedDraft<unknown>(config, await read<Draft>(`drafts/${id}`), changes, { uid, now: now() }),
   ...wrong,
 });
 

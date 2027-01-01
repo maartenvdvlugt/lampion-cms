@@ -37,6 +37,7 @@ Also write down what you looked at and found in order, and what you couldn't che
 ### C. What only the screen checks
 
 - For each button that is hidden or disabled, and each check before a button: is it checked again at the moment of writing, on the newest data?
+- For each setting that switches something off: do the rules refuse it then too, or does only the button disappear?
 - What if someone else changed it after the screen was drawn? What if someone calls the function in `store.ts` or `team.ts` without the screen?
 - For what the rules can't check: does [what the rules don't protect against](security-rules.md#what-the-rules-dont-protect-against) say so?
 
@@ -55,6 +56,7 @@ Also write down what you looked at and found in order, and what you couldn't che
 
 - For each message to someone without a login, or without the right: is it the same whether the person, page or invitation exists, is switched off, or never was? Look at the text, the status and the time it takes.
 - Do errors, the HTML, the sitemap or the search show a name, an email address or a page for members?
+- Anyone can read a whole published item, and not only what a page shows. Is there something in it that no page shows?
 
 ### G. Other websites
 
@@ -93,3 +95,4 @@ Also write down what you looked at and found in order, and what you couldn't che
 | 2027-01-01 | `d747647` | The threat model of Aikido against the code. Not a full review | Every kind of person is now tried on every path |
 | 2027-01-01 | `238b366` | Areas A, B, C and E again: access, publishing and uploads | Three checks added to the admin. No change in the rules |
 | 2027-01-01 | `8b72571` | The details of Aikido's findings on access, publishing and uploads | Roles work by type, and ids can't clash. Two new questions above |
+| 2027-01-01 | `c413562` | Second scan by Aikido, all code, now with plug-ins, visitors and releases | 19 smaller findings. 16 fixed in #43, #44 and #45. The rest isn't ours to fix, or was no problem after all |

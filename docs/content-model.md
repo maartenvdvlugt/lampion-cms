@@ -181,7 +181,7 @@ Every item has the same small wrapper around your fields:
 
 | Collection | What | Also stores | Who can read it |
 | --- | --- | --- | --- |
-| `drafts` | What editors work on | Who made and changed it, and when it went in the bin | The team |
+| `drafts` | What editors work on | Who made and changed it, when it went in the bin, and `resting`: [translations that visitors can't see](languages.md#how-it-is-stored) | The team |
 | `published` | What is on the website | Publishing dates, and `slugs`: every slug it has or had, so old links keep working | Its audience |
 | `versions` | The history: everything that was ever on the website | Which item it belongs to, and who published it when | The team |
 | `purged` | What was deleted for good: only its id, so that is never used again | Who deleted it, and when | The team |

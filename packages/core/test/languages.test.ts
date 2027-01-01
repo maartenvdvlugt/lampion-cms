@@ -203,6 +203,33 @@ test('publishing: one language at a time', () => {
   assert.deepEqual(Object.keys(back.translations).sort(), ['de', 'en-GB']);
 });
 
+test('publishing: what visitors can not see in a language is never on the website', () => {
+  const ids = { item: 'b', version: 'v' };
+  const secret = (content: unknown) => JSON.stringify(content).includes('Geheim');
+  // Without a title, and left out. Two ways in which visitors can't see it.
+  const untitled = translate(bike, 'de', { slug: 'geheim', values: { description: 'Geheim' } });
+  const leftOut = translate(untitled, 'de', { hidden: true, values: { title: 'Geheim' } });
+  // A main language that someone took out of the config.
+  const unknown = changedDraft(plain, bike, { translations: { fr: { slug: null, values: { title: 'Geheim' }, madeFrom: {}, files: [], hidden: false } } }, by);
+  for (const draft of [untitled, leftOut, unknown]) {
+    assert.equal(secret(draft), true);
+    const { published, version } = publication(draft, null, ids, by);
+    assert.deepEqual([secret(published), secret(version), 'resting' in published, 'resting' in version], [false, false, false, false]);
+    assert.equal(parseItem(config, 'b', published, 'de').item, null);
+  }
+  assert.equal(publication(leftOut, null, ids, by).published.translations.de?.hidden, true);
+
+  // Nothing is lost: it is still there to translate, after every save, and when it is shown again.
+  const german = (draft: Draft) => toTranslate(plain, plain.types.bikes!, draft, 'de').find(({ path }) => path === 'title')?.value;
+  assert.equal(german(changedDraft(plain, leftOut, { title: 'Andere fiets' }, by)), 'Geheim');
+  const shown = translate(leftOut, 'de', { hidden: false });
+  assert.deepEqual([german(shown), shown.resting, secret(publication(shown, null, ids, by).published)], ['Geheim', {}, true]);
+
+  // An old version where it was left out has no text, so the draft keeps its own.
+  const back = restoredDraft(plain, shown, publication(leftOut, null, ids, by).version, by);
+  assert.deepEqual([german(back), back.translations.de?.hidden, secret(back.translations)], ['Geheim', true, false]);
+});
+
 test('addresses: found in every language, and by search engines', () => {
   const draft = translate(contact, 'de', { values: { title: 'Kontakt' } });
   const { item } = parseItem(config, 'contact', translate(draft, 'ar', { values: { title: 'اتصال' } }));

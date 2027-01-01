@@ -1,7 +1,9 @@
 /** Every write the admin does. What is allowed is decided by firebase/firestore.rules, not here. */
 import {
+  baseOf,
   changedDraft,
   COLLECTIONS,
+  isIn,
   isSame,
   languagesOf,
   newDraft,
@@ -132,7 +134,8 @@ export async function publishDraft(
     const turn = doc(db, COLLECTIONS.turns, draft.type);
     await transaction.get(turn);
 
-    const copies = publication<unknown>(draft, published ?? newest?.version ?? null, { item: page, version: place.id }, { uid, now: serverTimestamp() }, what);
+    const languages = { main: what.main, translations: withWhatFollows(config, draft, what.translations, published === undefined) };
+    const copies = publication<unknown>(draft, published ?? newest?.version ?? null, { item: page, version: place.id }, { uid, now: serverTimestamp() }, languages);
     for (const language of [...(what.main ? [config.site.language] : []), ...what.translations]) {
       // Someone can also take a page out of a language. Then there is nothing to check.
       if (problemsIn(config, page, copies.published, language).some(({ code }) => code !== 'not-in-language')) throw new NotWhatWasChecked();
@@ -143,6 +146,17 @@ export async function publishDraft(
     putOnWebsite(db, transaction, copies);
   }));
   return place.id;
+}
+
+/**
+ * Leaving out "nl-NL" also leaves out "nl-BE", which has nothing of its own to publish then. And the
+ * first time on the website, a country that is left out has to be left out right away.
+ */
+function withWhatFollows(config: Config, draft: Draft, chosen: readonly string[], isFirst: boolean): string[] {
+  const gone = (language: string) => !isIn(config, draft, language);
+  const follows = languagesOf(config).filter((language) => gone(language) && chosen.includes(baseOf(config, language) ?? ''));
+  const leftOut = isFirst ? Object.keys(draft.translations).filter((language) => draft.translations[language]!.hidden) : [];
+  return [...new Set([...chosen, ...follows, ...leftOut])];
 }
 
 /** Whether another item on the website has this address, now or in the past, in any language. Like `isTaken` of a list. */

@@ -393,7 +393,10 @@ service cloud.firestore {
 
       function validDraft(data) {
         return validContent(data)
-          && data.keys().hasOnly(contentKeys().concat(['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt']))
+          && data.keys().hasOnly(contentKeys().concat(['createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deletedAt', 'resting']))
+          // Translations that visitors can't see. They are never on the website, where the keys are fixed.
+          && data.get('resting', {}) is map && data.get('resting', {}).size() <= 30
+          && data.get('resting', {}).keys().join(',').matches('^(' + language() + '(,' + language() + ')*)?$')
           && data.updatedAt == request.time
           && data.updatedBy == me();
       }

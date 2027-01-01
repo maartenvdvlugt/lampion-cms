@@ -189,7 +189,7 @@ test('the history is complete, honest and can not be changed', async () => {
 test('a version needs an id of its own that can not be guessed', async () => {
   const db = as('editor');
   const draft = await read<Draft>('drafts/home');
-  const { createdAt: _1, createdBy: _2, updatedAt: _3, updatedBy: _4, deletedAt: _5, ...content } = draft;
+  const { createdAt: _1, createdBy: _2, updatedAt: _3, updatedBy: _4, deletedAt: _5, resting, ...content } = draft;
   const current = await read<Published>('published/home');
   for (const [id, works] of [['short', false], [newVersionId(), true]] as const) {
     const shared = { ...content, slugs: [], publishedAt: now() };
@@ -197,6 +197,15 @@ test('a version needs an id of its own that can not be guessed', async () => {
     batch.set(doc(db, 'published/home'), { ...shared, version: id, firstPublishedAt: current.firstPublishedAt });
     batch.set(doc(db, 'versions', id), { ...shared, item: 'home', publishedBy: 'editor' });
     await (works ? yes : no)(batch.commit());
+  }
+  // What visitors can't see stays in the draft.
+  for (const place of ['published', 'versions']) {
+    const shared = { ...content, slugs: [], publishedAt: now() };
+    const id = newVersionId();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'published/home'), { ...shared, version: id, firstPublishedAt: current.firstPublishedAt, ...(place === 'published' && { resting }) });
+    batch.set(doc(db, 'versions', id), { ...shared, item: 'home', publishedBy: 'editor', ...(place === 'versions' && { resting }) });
+    await no(batch.commit());
   }
 });
 
@@ -269,10 +278,13 @@ test('a draft needs a complete and honest wrapper', async () => {
     { createdAt: new Date(0) },
     { updatedAt: new Date(0) },
     { deletedAt: now() },
+    { resting: 'x' },
+    { resting: { 'not a language': {} } },
     { extra: 1 },
   ];
   for (const change of bad) await no(put(db, 'drafts/x-1', { ...good, ...change }));
-  for (const key of Object.keys(good)) {
+  // Not in a draft from before this existed.
+  for (const key of Object.keys(good).filter((name) => name !== 'resting')) {
     const { [key as keyof Draft]: _, ...rest } = good;
     await no(put(db, 'drafts/x-1', rest));
   }

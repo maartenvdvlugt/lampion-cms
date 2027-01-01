@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defineConfig, field, newDraft, publication, type Changes, type Draft } from '@lampion-cms/core';
+import { changedDraft, defineConfig, field, newDraft, publication, type Changes, type Draft } from '@lampion-cms/core';
 import { changesOf, partsOf, pathOf, valuesOf, withAllEdits } from '../src/content.ts';
 import { readRoute, to } from '../src/route.ts';
 import { TEXTS, languageName } from '../src/texts.ts';
@@ -72,6 +72,16 @@ test('translations: a country with the same language only needs its own price', 
 test('translations: a page can be left out of a language', () => {
   const state = stateIn(edit(first, { 'in/en-US/hidden': true }), 'en-US');
   assert.deepEqual([state.isIn, state.isLive, state.toDo, canPublish(state)], [false, true, 0, true]);
+
+  // What was written before stays for when the page comes back. It isn't a change for the website.
+  const draft = edit(first, { 'in/de/title': 'Reparaturen' });
+  const gone = changedDraft(config, draft, edit(draft, { 'in/de/hidden': true }), by);
+  const isGone = publication(gone, live, { item: 'repairs', version: 'v2' }, by).published;
+  assert.equal(JSON.stringify(isGone).includes('Reparaturen'), false);
+  const after = changesOf(config, place, gone, isGone);
+  assert.deepEqual([after.toPublish, after.languages[0]!.changes, valuesOf(config, 'repairs', gone)['in/de/title']], [0, [], 'Reparaturen']);
+  const again = changedDraft(config, gone, edit(gone, { 'in/de/hidden': false }), by);
+  assert.deepEqual([again.translations.de?.values.title, again.resting], ['Reparaturen', {}]);
 });
 
 test('translations: names, addresses and screens', () => {

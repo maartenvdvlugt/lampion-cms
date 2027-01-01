@@ -75,7 +75,7 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing. Anyone can read a whole published item, so the text of a language that is left out, or not ready, stays in the draft.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
@@ -86,6 +86,8 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
 - `firebase/test/visitors.test.ts`: removing yourself does not get you past an owner who refuses you
+- `packages/core/test/languages.test.ts`: publishing: what visitors can not see in a language is never on the website
+- `firebase/test/admin.test.ts`: a language that is left out takes its texts off the website
 - `firebase/test/visitors.test.ts`: an old text that was for members never becomes public by itself
 - `firebase/test/visitors.test.ts`: a page that became members-only does not become public again with one click
 - `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
