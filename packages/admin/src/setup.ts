@@ -2,6 +2,7 @@ import type { Config } from '@lampion-cms/core';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext } from 'react';
+import type { TellWebsite } from './tell-website.ts';
 import type { Language, Texts } from './texts.ts';
 
 /** What every screen can use. */
@@ -15,6 +16,7 @@ export interface SetupValue {
   db: Firestore;
   /** The address of the website. */
   website: string;
+  tellWebsite: TellWebsite;
   help: { name: string; phone?: string; email?: string } | undefined;
 }
 const Context = createContext<SetupValue | null>(null);

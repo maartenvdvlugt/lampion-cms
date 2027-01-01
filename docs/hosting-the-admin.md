@@ -11,7 +11,7 @@ Another port, subdomain or domain is fine. Another folder, such as `example.com/
 
 ## Headers
 
-A header is a line that the host sends along with every file. These tell the browser what it must not allow. Copy them from [the example for Firebase Hosting](../examples/bike-shop/admin/firebase.json), and change `https://kadecycles.example` to the address of your website.
+A header is a line that the host sends along with every file. These tell the browser what it must not allow. Copy them from [the example for Firebase Hosting](../examples/bike-shop/admin/firebase.json), and change `https://kadecycles.example` to the address of your website. It is in there twice: `frame-src` is for the preview, and `connect-src` for telling the website that something is published.
 
 | Header | What it stops |
 | --- | --- |

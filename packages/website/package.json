@@ -1,0 +1,13 @@
+{
+  "name": "@lampion-cms/website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads the published content of Lampion CMS, for any website. No framework.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@lampion-cms/core": "0.0.0"
+  }
+}

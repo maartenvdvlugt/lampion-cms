@@ -24,8 +24,8 @@ type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted'
 
 export function Admin({ uid, role }: { uid: string; role: string }) {
   const isOwner = role === 'owner';
-  const { auth, config, db, t } = useSetup();
-  const desk = useMemo(() => new Desk(db, config, uid), [config, db, uid]);
+  const { auth, config, db, t, tellWebsite } = useSetup();
+  const desk = useMemo(() => new Desk(db, config, uid, tellWebsite), [config, db, uid, tellWebsite]);
   const { pages, lists } = desk;
   const hash = useHash();
   const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type), isOwner);
