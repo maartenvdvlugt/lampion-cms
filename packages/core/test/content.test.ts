@@ -106,6 +106,7 @@ test('rich text: bad content is dropped and the rest stays', () => {
   assert.deepEqual(value, [
     { id: 'x', type: 'text', parts: [{ type: 'paragraph', text: [{ text: 'Hi' }] }] },
     { id: 'x-2', type: 'text', parts: [] },
+    { id: 'y', type: 'button', label: 'Go', link: null },
     { id: 'z', type: 'image', image: null, caption: '' },
   ]);
   assert.deepEqual(codes(problems), [
@@ -118,6 +119,16 @@ test('rich text: bad content is dropped and the rest stays', () => {
     '5.link: bad-link',
     '6.image: bad-image',
   ]);
+});
+
+test('rich text: what someone added and didn’t finish stays, but is a problem', () => {
+  const unfinished = [
+    { id: 'a', type: 'quote', text: '', source: '' },
+    { id: 'b', type: 'button', label: '', link: null },
+  ];
+  const { value, problems } = parseBlocks(unfinished);
+  assert.deepEqual(value, unfinished);
+  assert.deepEqual(codes(problems), ['0.text: required', '1.label: required', '1.link: bad-link']);
 });
 
 const everyKind = {

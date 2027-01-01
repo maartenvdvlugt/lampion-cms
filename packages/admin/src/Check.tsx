@@ -1,8 +1,8 @@
 /** The moment between editing and the website: what is different, and is it right? */
-import { DAYS, type Image, type OpeningHours } from '@lampion-cms/core';
+import { DAYS, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
 import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { difference, explain, labelOf, partOf, same, type Part } from './content.ts';
+import { difference, explain, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf, PhotoView } from './Fields.tsx';
 import { PreviewOr } from './Preview.tsx';
@@ -179,6 +179,11 @@ export function compare(t: Texts, { field }: Part, before: unknown, after: unkno
     case 'text':
     case 'longText':
       return isNew ? [null, String(after)] : texts(t, String(before), String(after));
+    case 'richText': {
+      const [a, b] = [wordsOf((before ?? []) as Block[]), wordsOf(after as Block[])];
+      if (isNew) return [null, b];
+      return a === b ? [<Soft>{t.check.onlyLook}</Soft>, <Soft>{t.check.onlyLook}</Soft>] : texts(t, a, b);
+    }
     case 'image': {
       const [a, b] = [before as Image | null, after as Image | null];
       const sameFile = a && b && same({ ...a, alt: '' }, { ...b, alt: '' });

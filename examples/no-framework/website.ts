@@ -4,7 +4,7 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { askForPreview, DAYS, parseItem } from '@lampion-cms/core';
+import { askForPreview, DAYS, parseItem, type Block, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
@@ -33,7 +33,7 @@ function add<Name extends keyof HTMLElementTagNameMap>(
 const main = document.querySelector('main')!;
 const nav = document.querySelector('nav')!;
 const notice = document.querySelector<HTMLElement>('#notice')!;
-const pages = { home: 'Home', repairs: 'Repairs', contact: 'Contact', newsPage: 'News' } as const;
+const pages = { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', newsPage: 'News' } as const;
 
 const here = location.pathname.replace(/(.)\/$/, '$1');
 for (const [name, label] of Object.entries(pages)) {
@@ -74,6 +74,7 @@ function show(item: NonNullable<typeof page>): void {
     const { address, alt, decorative } = item.fields.photo;
     add(hero, 'img', '', { src: address, alt: decorative ? '' : alt });
   }
+  if (item.type === 'about') showBlocks(add(main, 'article'), item.fields.text);
   if (item.type === 'repairs') {
     add(main, 'h2', 'What it costs');
     const list = add(main, 'dl');
@@ -91,5 +92,43 @@ function show(item: NonNullable<typeof page>): void {
       add(row, 'dt', day);
       add(row, 'dd', item.fields.hours[day].map(({ from, to }) => `${from} to ${to}`).join(', ') || 'closed');
     }
+  }
+}
+
+/** Rich text is a list of blocks. Every block becomes the HTML that your design needs. */
+function showBlocks(place: Element, blocks: Block[]): void {
+  for (const block of blocks) {
+    if (block.type === 'quote') {
+      const quote = add(place, 'figure');
+      add(quote, 'blockquote', block.text);
+      if (block.source) add(quote, 'figcaption', block.source);
+    } else if (block.type === 'button') {
+      if (block.link !== null) add(add(place, 'p'), 'a', block.label, { href: block.link, className: 'button' });
+    } else if (block.type === 'image') {
+      if (block.image?.source !== 'address') continue;
+      const { address, alt, decorative } = block.image;
+      const figure = add(place, 'figure');
+      add(figure, 'img', '', { src: address, alt: decorative ? '' : alt });
+      if (block.caption) add(figure, 'figcaption', block.caption);
+    } else {
+      for (const part of block.parts) {
+        if (part.type === 'paragraph') showText(add(place, 'p'), part.text);
+        if (part.type === 'heading') showText(add(place, part.level === 2 ? 'h2' : 'h3'), part.text);
+        if (part.type === 'list') {
+          const list = add(place, part.style === 'number' ? 'ol' : 'ul');
+          for (const item of part.items) showText(add(list, 'li'), item.text);
+        }
+      }
+    }
+  }
+}
+
+function showText(place: Element, pieces: TextPiece[]): void {
+  for (const { text, bold, italic, link } of pieces) {
+    let inside = place;
+    if (link) inside = add(inside, 'a', '', { href: link });
+    if (bold) inside = add(inside, 'strong');
+    if (italic) inside = add(inside, 'em');
+    inside.append(text);
   }
 }

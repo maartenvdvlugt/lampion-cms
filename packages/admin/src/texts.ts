@@ -128,6 +128,35 @@ const en = {
     putBack: 'Put back',
   },
 
+  /** The parts of a longer text. */
+  block: {
+    name: { text: 'Text', image: 'Photo', quote: 'Quote', button: 'Button' },
+    nth: (name: string, place: number) => `${name}, part ${place}`,
+    add: 'Add',
+    addOne: { text: 'Add text', quote: 'Add a quote', button: 'Add a button' },
+    up: (what: string) => `Move ${what} up`,
+    down: (what: string) => `Move ${what} down`,
+    moved: (what: string, place: number, of: number) => `${what} is now part ${place} of ${of}`,
+    quote: 'What was said',
+    source: 'Who said it',
+    label: 'Words on the button',
+    caption: 'Text below the photo',
+    look: 'Look of the text',
+    kind: 'Kind of text',
+    heading: 'Heading',
+    smallHeading: 'Small heading',
+    bold: 'Bold',
+    italic: 'Italic',
+    bullets: 'List',
+    numbers: 'Numbered list',
+    link: 'Link',
+    changeLink: 'Change the link',
+    saveLink: 'Save link',
+    removeLink: 'Remove link',
+    linkExample: 'example.com',
+    badLink: 'This link doesn’t work. Type an address such as example.com.',
+  },
+
   check: {
     title: (page: string) => `Check your changes to ${page}`,
     titleNew: (page: string) => `Check ${page}`,
@@ -151,9 +180,11 @@ const en = {
     removed: 'removed',
     added: (what: string) => `New: ${what}`,
     changed: 'Changed',
+    onlyLook: 'Only the look of the text changed',
   },
 
   problem: {
+    noLink: (what: string) => `${what} doesn’t work, or is empty.`,
     /** `what` is the name of a part, such as "Price list" or "Monday". */
     in: {
       required: (what) => `${what} is empty.`,
@@ -168,7 +199,9 @@ const en = {
     other: (what: string) => `${what} can’t be used. Ask the person who made your website.`,
     page: 'This page',
     inRow: (list: string, row: number, problem: string) => `${list}, row ${row}: ${problem}`,
+    inPart: (text: string, place: number, problem: string) => `${text}, part ${place}: ${problem}`,
     thisRow: 'This row',
+    thisPart: 'This part',
   },
 
   preview: {

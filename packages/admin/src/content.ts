@@ -2,10 +2,12 @@
 import {
   parseFields,
   parseItem,
+  type Block,
   type Config,
   type Content,
   type Field,
   type Problem,
+  type TextPiece,
   type Day,
 } from '@lampion-cms/core';
 import { weekday, type Texts } from './texts.ts';
@@ -79,11 +81,31 @@ export function explain(t: Texts, parts: Part[], problem: Problem): string {
     const inner = second === undefined ? undefined : part.field.fields[second];
     return t.problem.inRow(part.field.label, Number(first) + 1, say(inner?.label ?? t.problem.thisRow));
   }
+  if (part.field.kind === 'richText' && first && second) {
+    const names: Record<string, string> = { text: t.block.quote, label: t.block.label };
+    const problemText = second === 'link' ? t.problem.noLink(t.block.link) : say(names[second] ?? t.problem.thisPart);
+    return t.problem.inPart(part.field.label, Number(first) + 1, problemText);
+  }
   return say(labelOf(t, part));
 }
 
 export const partOf = (parts: Part[], problem: Problem): Part | undefined =>
   parts.find(({ path }) => problem.path === path || problem.path.startsWith(`${path}.`));
+
+/** A long text in plain words, to compare two versions. Shows where links go, because that can change too. */
+export const wordsOf = (blocks: Block[]): string =>
+  blocks
+    .map((block) => {
+      if (block.type === 'quote') return `“${block.text}” ${block.source}`.trim();
+      if (block.type === 'button') return withLink(block.label, block.link);
+      if (block.type === 'image') return [block.image?.alt, block.caption].filter(Boolean).join('\n');
+      const line = (text: TextPiece[]) => text.map((piece) => withLink(piece.text, piece.link)).join('');
+      return block.parts
+        .map((part) => (part.type === 'list' ? part.items.map((item) => `• ${line(item.text)}`).join('\n') : line(part.text)))
+        .join('\n');
+    })
+    .join('\n');
+const withLink = (text: string, link: string | null | undefined) => (link ? `${text} (${link})` : text);
 
 /** Where two texts differ, in whole words: what is the same before, what changed, the same after. */
 export function difference(before: string, after: string) {

@@ -27,7 +27,8 @@ export type Block = { id: string } & (
   | { type: 'text'; parts: TextPart[] }
   | { type: 'image'; image: Image | null; caption: string }
   | { type: 'quote'; text: string; source: string }
-  | { type: 'button'; label: string; link: string }
+  /** Without a link it isn't finished. It can't be published then, and a website leaves it out. */
+  | { type: 'button'; label: string; link: string | null }
 );
 
 const string = (value: unknown, path: string, problems: Problem[]): string => {
@@ -120,15 +121,16 @@ export function parseBlocks(raw: unknown, path = ''): Parsed<Block[]> {
       }
       case 'quote': {
         const text = string(block.text, `${at}.text`, problems);
+        if (text.trim() === '') problems.push({ path: `${at}.text`, code: 'required' });
         value.push({ id, type: 'quote', text, source: string(block.source, `${at}.source`, problems) });
         return;
       }
       case 'button': {
         const label = string(block.label, `${at}.label`, problems);
+        if (label.trim() === '') problems.push({ path: `${at}.label`, code: 'required' });
         const link = safeLink(block.link);
-        // A button that goes nowhere is no use to a visitor.
         if (link === null) problems.push({ path: `${at}.link`, code: 'bad-link' });
-        else value.push({ id, type: 'button', label, link });
+        value.push({ id, type: 'button', label, link });
         return;
       }
       default:
