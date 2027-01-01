@@ -1,5 +1,6 @@
 import { EyeOff, History, List, Search, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Tips, tipsId, useCalmTips } from './Accessibility.tsx';
 import { compare } from './Check.tsx';
 import { explain, hintOf, isFixed, isForGoogle, labelOf, listOn, partOf, pathOf, type Part } from './content.ts';
 import type { Page, PageState } from './editing.ts';
@@ -32,6 +33,16 @@ export const Edit = (props: EditProps) => (
 /** The id of a part on the screen. */
 export const idOf = (path: string) => `part-${path.replace(/[./]/g, '-')}`;
 
+/** Scrolls to a part, and puts the cursor in it. `inside` is the id of a row, or of a part of a long text. */
+export function goTo(path: string, inside = ''): void {
+  const part = document.getElementById(idOf(path));
+  const id = CSS.escape(inside);
+  const place = (inside && part?.querySelector(`[data-row="${id}"], [data-block="${id}"]`)) || part;
+  place?.scrollIntoView({ block: 'center' });
+  const field = place?.querySelector<HTMLElement>('.typing [role="textbox"], input, textarea, select') ?? place?.querySelector<HTMLElement>('button:not(.i)');
+  field?.focus({ preventScroll: true });
+}
+
 function Form({ page, at, onDone }: EditProps) {
   const { config, t } = useSetup();
   const state = usePage(page);
@@ -40,13 +51,12 @@ function Form({ page, at, onDone }: EditProps) {
   // A mistake shows after someone leaves a part, and not while they are still typing.
   const [visited, setVisited] = useState<readonly string[]>([]);
 
+  const wanted = page.parts.find(({ path }) => at === path || at?.startsWith(`${path}.`))?.path;
   useEffect(() => {
-    if (!at) return;
-    setVisited([at]);
-    const part = document.getElementById(idOf(at));
-    part?.scrollIntoView({ block: 'center' });
-    part?.querySelector<HTMLElement>('input, textarea, select, button:not(.i)')?.focus({ preventScroll: true });
-  }, [at]);
+    if (!at || !wanted) return;
+    setVisited([wanted]);
+    goTo(wanted, at.slice(wanted.length + 1));
+  }, [at, wanted]);
 
   const show = (part: Part) => (
     <Section
@@ -88,7 +98,7 @@ function Form({ page, at, onDone }: EditProps) {
           </p>
         )}
         {forGoogle.length > 0 && (
-          <details className="google" open={forGoogle.some(({ path }) => path === at) || undefined}>
+          <details className="google" open={forGoogle.some(({ path }) => path === wanted) || undefined}>
             <summary>
               <Search className="ic" aria-hidden />
               {t.edit.inGoogle}
@@ -199,6 +209,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   const id = idOf(path);
   const changed = state.live !== null && state.changes.some((other) => other.path === path);
   const Icon = iconOf(field);
+  const calm = useCalmTips(state.tips.filter((tip) => tip.path === path));
   const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : FieldInput;
   const isLine = ['text', 'longText', 'email', 'phone', 'number', 'price', 'date', 'dateTime', 'choice'].includes(field.kind);
   const label: ReactNode = (
@@ -211,8 +222,11 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
     <section
       id={id}
       className={`part ${isLine ? '' : 'big'}`}
+      onFocus={calm.onEnter}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onLeave();
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        onLeave();
+        calm.onLeave();
       }}
     >
       <div className="lab">
@@ -238,7 +252,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
         <Input
           id={`${id}-in`}
           labelledBy={`${id}-label`}
-          describedBy={`${id}-problem`}
+          describedBy={`${id}-problem ${tipsId(id)}`}
           invalid={problems.length > 0}
           field={field}
           value={state.values[path]}
@@ -249,6 +263,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
             <p key={problem}>{problem}</p>
           ))}
         </div>
+        <Tips id={id} tips={calm.tips} />
       </div>
     </section>
   );

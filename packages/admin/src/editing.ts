@@ -7,6 +7,7 @@ import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebas
 import { changesOf, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
 import type { TellWebsite } from './tell-website.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
+import { solvedIn, tipsIn, type Tip } from './tips.ts';
 import { canPublish, inLanguage, splitPath } from './translating.ts';
 
 export type Saving =
@@ -36,6 +37,10 @@ export interface PageState extends Changes {
   inBin: boolean;
   /** The parts that someone else changed too, with their version. */
   conflicts: { path: string; theirs: unknown }[];
+  /** What would help more visitors. Never stops publishing. */
+  tips: Tip[];
+  /** How many tips are solved here, while the page on the website still has them. */
+  solved: number;
 }
 
 const PAUSE = 800;
@@ -186,11 +191,12 @@ export class Page {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
+    const before = this.#published;
     const version = await publishDraft(this.#db, this.#config, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     }, what);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
     return version;
   }
 
@@ -203,15 +209,17 @@ export class Page {
   // ---------- Only for an item of a list ----------
 
   async takeOff(): Promise<void> {
+    const before = this.#published;
     await takeOff(this.#db, this.id);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
   }
   async setInBin(inBin: boolean): Promise<void> {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
+    const before = this.#published;
     this.#draft = await setInBin(this.#db, this.#config, this.id, this.#uid, inBin);
     this.#changed();
-    if (inBin) await this.#tellWebsite(this.type);
+    if (inBin) await this.#tell(before);
   }
 
   // ---------- History ----------
@@ -235,11 +243,17 @@ export class Page {
     return before !== undefined && !!this.#published && wasReplaced(before.version, this.#published);
   }
   async undoPublishing(version: string): Promise<void> {
+    const before = this.#published;
     await undoPublishing(this.#db, this.#config, this.id, this.#uid, version);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
   }
 
   // ---------- Inside ----------
+
+  /** With the addresses from before too: visitors shouldn't find the old page there. */
+  #tell(before: Published | null | undefined): Promise<void> {
+    return this.#tellWebsite(this.type, [...new Set([...(before?.slugs ?? []), ...(this.#published?.slugs ?? [])])]);
+  }
 
   #saved(): Values {
     return valuesOf(this.#config, this.type, this.#draft ?? null);
@@ -313,6 +327,7 @@ export class Page {
     const changes = changesOf(this.#config, this, content, published);
     const live = published && valuesOf(this.#config, this.type, published);
     const saved = this.#conflicts.length > 0 ? this.#saved() : {};
+    const tips = tipsIn(this.#config, this.type, content);
     return {
       loaded: this.#draft !== undefined && this.#published !== undefined,
       saving: this.#saving,
@@ -333,6 +348,8 @@ export class Page {
       isNew: !this.#draft && !this.hasUnsaved,
       inBin: (this.#draft?.deletedAt ?? null) !== null,
       conflicts: this.#conflicts.map((path) => ({ path, theirs: saved[path] })),
+      tips,
+      solved: published ? solvedIn(tipsIn(this.#config, this.type, published), tips) : 0,
     };
   }
 }

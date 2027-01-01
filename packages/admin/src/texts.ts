@@ -8,6 +8,7 @@
 import { DAYS, type Day, type PluginProblem, type ProblemCode } from '@lampion-cms/core';
 import { plural } from './plurals.ts';
 import { nl } from './texts.nl.ts';
+import type { TipCode } from './tips.ts';
 
 const many = plural('en-GB');
 const number = new Intl.NumberFormat('en-GB');
@@ -412,6 +413,70 @@ const en = {
     removeLink: 'Remove link',
     linkExample: 'example.com',
     badLink: 'This link doesn’t work. Type an address such as example.com.',
+  },
+
+  /** What would help more visitors. Never say that a website is accessible: we only check the content. */
+  tips: {
+    title: 'Accessibility',
+    about: 'Tips for your texts and photos. We don’t check the design.',
+    tip: 'Tip',
+    tips: 'Tips',
+    optional: 'You can also publish without them.',
+    count: (count: number) => many(count, { one: 'tip', other: 'tips' }),
+    why: 'Why?',
+    row: (place: number) => `row ${place}`,
+    part: (place: number) => `part ${place}`,
+    /** `words` is the text that it is about. */
+    says: {
+      'no-alt': () => 'Photo has no description',
+      'alt-is-file-name': (words) => `“${words}” doesn’t say what is in the photo`,
+      'starts-with-small-heading': (words) => `Small heading “${words}” comes before a heading`,
+      'bold-as-heading': (words) => `“${words}” looks like a heading, but isn’t one`,
+      capitals: (words) => `“${words}” is all capitals`,
+      'long-text': (words) => `Long paragraph: “${words}”`,
+      'vague-link': (words) => `Link “${words}” doesn’t say where it goes`,
+      'address-as-link': (words) => `Link “${words}” is an address, not words`,
+      'link-without-words': () => 'Link has no words',
+      'not-translated': (_, count) => many(count, { one: 'text isn’t translated', other: 'texts aren’t translated' }),
+    } as Record<TipCode, (words: string, count: number) => string>,
+    because: {
+      'no-alt': 'People who can’t see the photo don’t know what it shows.',
+      'alt-is-file-name': 'People who can’t see the photo hear these words instead.',
+      'starts-with-small-heading': 'Many people who listen to a page jump from heading to heading. A missing step is confusing.',
+      'bold-as-heading': 'People who listen to a page jump from heading to heading, and miss this one.',
+      capitals: 'Words in capitals are slower to read, especially with dyslexia.',
+      'long-text': 'Short paragraphs are easier to read, above all on a phone.',
+      'vague-link': 'Some people hear only a list of the links on a page.',
+      'address-as-link': 'A screen reader can read the whole address out loud, sign by sign.',
+      'link-without-words': 'People who can’t see the link don’t know that it is there.',
+      'not-translated': 'Visitors see these in another language. A screen reader may read them with the wrong pronunciation.',
+    } as Record<TipCode, string>,
+    fix: {
+      'no-alt': 'Describe photo',
+      'alt-is-file-name': 'Describe photo',
+      'starts-with-small-heading': 'Change heading',
+      'bold-as-heading': 'Make it a heading',
+      capitals: 'Change text',
+      'long-text': 'Split text',
+      'vague-link': 'Change link',
+      'address-as-link': 'Change link',
+      'link-without-words': 'Add words',
+      'not-translated': 'Translate',
+    } as Record<TipCode, string>,
+    none: 'No tips right now',
+    noneYet: 'No tips in what we checked so far',
+    solved: (page: string, count: number) => `${page}: ${many(count, { one: 'tip', other: 'tips' })} solved, not on your website yet`,
+    checking: (lists: string) => `Checking ${lists}…`,
+    checked: (list: string, count: number) => `${list}: ${number.format(count)} checked, and there are more.`,
+    more: 'Check more',
+    failed: (list: string) => `${list} can’t be checked now. Check your connection.`,
+    again: 'Try again',
+    what: 'What do we check?',
+    whatText: [
+      'Descriptions of photos, headings, links, capitals, long paragraphs and missing translations. Also in changes you haven’t published.',
+      'No tips doesn’t mean that everyone can use your website, or that it follows the law. Colours, buttons and menus count too.',
+    ],
+    ask: (name: string) => `${name} made your website and can check those.`,
   },
 
   /** The same page in the other languages of the website. */

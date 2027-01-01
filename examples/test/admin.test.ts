@@ -901,6 +901,110 @@ test('an owner switches uploading on, adds a photo and a PDF on a phone, and del
   await Promise.all([page, owner, visitor].map((one) => one.context().close()));
 });
 
+test('tips: beside the field, before publishing, and for the whole website', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.noor.email);
+  await openPage(page, 'Bikes page');
+  const box = page.getByLabel('Heading', { exact: true });
+  const before = await box.inputValue();
+  const part = page.locator('#part-fields-heading');
+  const tip = part.getByText('“ALL OUR BIKES FOR SALE” is all capitals', { exact: true });
+  await box.fill('ALL OUR BIKES FOR SALE');
+  // Nobody is corrected while they type. It comes when they go on.
+  await page.getByText('Saved', { exact: true }).waitFor();
+  assert.equal(await part.locator('.tip').count(), 0);
+  await page.keyboard.press('Tab');
+  await tip.first().waitFor();
+  await checkAccessibility(page);
+  // The tip is read out with the field.
+  const ids = (await box.getAttribute('aria-describedby'))!.split(' ');
+  const read = await page.evaluate((all) => all.map((id) => document.getElementById(id)?.textContent).join(' '), ids);
+  assert.match(read, /Tip: “ALL OUR BIKES FOR SALE” is all capitals/);
+  await part.locator('summary').press('Enter');
+  await part.getByText('Words in capitals are slower to read').waitFor();
+
+  // It doesn't stop publishing, and the link goes to the field.
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByText('You can also publish without them.').waitFor();
+  await page.getByRole('button', { name: 'Publish' }).waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('link', { name: 'Heading: “ALL OUR BIKES FOR SALE” is all capitals' }).click();
+  await page.waitForFunction(() => document.activeElement?.closest('#part-fields-heading'));
+
+  // In another language, and in a list.
+  await page.goto(`${ADMIN}/#/pages/contact/in/nl`);
+  await page.getByRole('textbox', { name: 'Heading', exact: true }).fill('KOM LANGS IN DE WERKPLAATS');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.goto(`${ADMIN}/#/lists/news/new-colleague`);
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('A NEW FACE IN THE WORKSHOP');
+  await page.getByText('Saved', { exact: true }).waitFor();
+
+  // An editor sees them too, on a phone. The list is read when the screen opens.
+  const editor = await open(PHONE);
+  await logIn(editor, PEOPLE.daan.email);
+  await heading(editor, 'Pages');
+  await editor.getByRole('link', { name: 'Menu' }).click();
+  await editor.getByRole('main').getByRole('link', { name: /^Accessibility/ }).click();
+  await heading(editor, 'Accessibility');
+  await editor.getByRole('heading', { level: 2, name: 'A NEW FACE IN THE WORKSHOP', exact: true }).waitFor();
+  await checkAccessibility(editor);
+  const contact = editor.locator('section.group', { has: editor.getByRole('heading', { name: 'Contact', exact: true }) });
+  const row = contact.locator('li', { hasText: 'KOM LANGS' });
+  assert.equal(await row.locator('.soft').first().textContent(), 'Heading · Dutch');
+  await row.getByRole('link', { name: 'Change text' }).press('Enter');
+  await heading(editor, 'Contact in Dutch');
+  await editor.waitForFunction(() => (document.activeElement as HTMLInputElement | null)?.value === 'KOM LANGS IN DE WERKPLAATS');
+  await editor.keyboard.type('Kom langs');
+  await editor.getByText('Saved', { exact: true }).waitFor();
+  await editor.goto(`${ADMIN}/#/accessibility`);
+  await editor.getByText('What do we check?').click();
+  await editor.getByText('No tips doesn’t mean that everyone can use your website').waitFor();
+  assert.equal(await row.count(), 0);
+  await checkAccessibility(editor);
+  await editor.context().close();
+
+  await title.fill('A new face in the workshop');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.goto(`${ADMIN}/#/pages/bikesPage`);
+  await box.fill(before);
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.context().close();
+});
+
+for (const [name, width, height] of [['a small phone', 320, 560], ['a computer at 200% zoom', 640, 400]] as const) {
+  test(`every screen works on ${name}, and the keyboard never gets out of sight`, async () => {
+    const page = await open({ viewport: { width, height } });
+    await logIn(page, PEOPLE.noor.email);
+    await heading(page, 'Pages');
+    const screens = ['', 'pages/repairs', 'pages/about', 'pages/about/in/nl', 'pages/home/check', 'pages/home/history', 'lists/news', 'lists/bikes', 'media', 'messages', 'people', 'settings', 'menu', 'accessibility'];
+    for (const screen of screens) {
+      await page.goto(`${ADMIN}/#/${screen}`);
+      await page.getByRole('heading', { level: 1 }).waitFor();
+      await page.waitForFunction(() => document.querySelector('.loading') === null);
+      await checkAccessibility(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press('Tab');
+        const covered = await page.evaluate(() => {
+          const at = document.activeElement;
+          if (!(at instanceof HTMLElement) || at === document.body) return null;
+          const { x, y, width, height } = at.getBoundingClientRect();
+          const places = [[x + width / 2, y + height / 2], [x + 4, y + 4], [x + width - 4, y + height - 4]] as const;
+          const seen = places.some(([left, top]) => {
+            const there = document.elementFromPoint(left, top);
+            return there !== null && (at.contains(there) || there.contains(at) || (at as HTMLInputElement).labels?.[0]?.contains(there));
+          });
+          return seen ? '' : at.outerHTML;
+        });
+        if (covered === null) break;
+        assert.equal(covered, '', `Out of sight on "${screen}".`);
+      }
+    }
+    await page.context().close();
+  });
+}
+
 test('logging out closes the admin', async () => {
   const page = await open();
   await logIn(page, PEOPLE.daan.email);

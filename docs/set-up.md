@@ -145,6 +145,8 @@ It is now at `https://<Project ID>.web.app`. Commit and push `firebase.json` if 
 
 Automatic checks find only some accessibility problems. Lighthouse, in the developer tools of Chrome, is a good start.
 
+Will real visitors use it? Then also go through [Before you go live](before-you-go-live.md).
+
 ## 9. Make it yours
 
 - **The look:** `app/Show.tsx` and `app/website.css`. See [Lampion in a Next.js website](nextjs.md).

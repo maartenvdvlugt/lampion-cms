@@ -1,6 +1,6 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, media, messages, people, settings, translate). Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, media, messages, people, settings, translate, accessibility tips). Don't describe planned parts as if they work.
 
 ## Commands
 
@@ -10,6 +10,8 @@ npm run typecheck     # TypeScript, no output files
 npm start             # example website and admin, with Firebase's test version
 npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
+npm run docs          # docs.lampion.dev on your own computer
+npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
 npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
 npm run test:next     # the Next.js website in a real browser, needs the same
@@ -24,7 +26,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content and sending forms with `fetch`, for any website. Only uses `core` |
 | `packages/search` | Search for visitors, in their own browser. Only uses `core` |
@@ -36,6 +38,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
 | `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |
+| `docs-site` | Makes docs.lampion.dev from `docs`. `pages.ts` is the menu |
 
 ## How content moves
 
@@ -63,6 +66,15 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 ## Languages
 
 One item is one document for all languages. `packages/core/src/translations.ts` decides what differs per language, and `docs/languages.md` explains it. A new kind of field needs a choice there, in `differs` and `FACTS`. Dates, numbers and prices go through `formatsOf`, never through a fixed language.
+
+## The docs
+
+The files in `docs` are also the website docs.lampion.dev. So a change in how something works changes its page in the same pull request.
+
+- A new page needs a line in `docs-site/pages.ts`. Don't rename a page: its name is its address.
+- Put a warning where the reader needs it. Something to check for every website also goes in `docs/before-you-go-live.md`.
+- Write plain Markdown, without HTML or pictures. Use `> [!WARNING]` and the like for what really matters, and sparingly.
+- Link to other pages and headings the way GitHub does. `npm run test:docs` fails on a link that goes nowhere.
 
 ## Before you add a dependency or a component
 

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const at = (...path: string[]) => join(root, ...path);
-export const PACKAGES = ['core', 'website', 'search', 'next', 'editor', 'admin'] as const;
+export const PACKAGES = ['core', 'website', 'search', 'next', 'editor', 'admin', 'plugins'] as const;
 
 interface Manifest {
   name: string;

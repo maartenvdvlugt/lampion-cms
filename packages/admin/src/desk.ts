@@ -151,14 +151,29 @@ export class Desk {
   readonly #items = new Map<string, Page>();
   readonly #watching = new Map<object, () => void>();
   readonly #make: (place: Place) => Page;
+  readonly #listeners = new Set<() => void>();
 
   constructor(db: Firestore, config: Config, uid: string, tellWebsite: TellWebsite = async () => {}) {
     this.lists = listsOf(config).map((type) => new ItemList(db, config, type, tellWebsite));
     this.#make = (place) => {
       const list = this.list(place.type);
-      return new Page(db, config, place, uid, (slug) => list?.isTaken(slug, place.id) ?? false, tellWebsite);
+      const page = new Page(db, config, place, uid, (slug) => list?.isTaken(slug, place.id) ?? false, tellWebsite);
+      page.subscribe(this.#changed);
+      return page;
     };
+    this.lists.forEach((list) => list.subscribe(this.#changed));
     this.pages = pagesOf(config).map((name) => this.#make({ id: name, type: name }));
+  }
+
+  /** Hears about every change in everything that is open. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+  readonly #changed = (): void => this.#listeners.forEach((listener) => listener());
+  /** The items of a list that someone opened. */
+  itemsOf(type: string): Page[] {
+    return [...this.#items.values()].filter((page) => page.type === type);
   }
 
   list(type: string): ItemList | undefined {

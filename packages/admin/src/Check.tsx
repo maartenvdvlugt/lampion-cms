@@ -3,6 +3,7 @@ import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@
 import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Checkbox } from 'react-aria-components';
+import { TipsToCheck } from './Accessibility.tsx';
 import { difference, explain, inWords, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf } from './Fields.tsx';
@@ -35,7 +36,8 @@ interface Group {
 
 function Changes({ page, onPublished }: CheckProps) {
   const { config, t } = useSetup();
-  const { changes, problems, conflicts, live, values, languages } = usePage(page);
+  const state = usePage(page);
+  const { changes, problems, conflicts, live, values, languages } = state;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
   const [left, setLeft] = useState<readonly string[]>([]);
@@ -187,6 +189,7 @@ function Changes({ page, onPublished }: CheckProps) {
           </div>
         </div>
       ))}
+      <TipsToCheck page={page} state={state} paths={new Set(chosen.flatMap((group) => group.changes.map(({ part }) => part.path)))} />
       <div className="acts pub">
         {toFix.length === 0 && chosen.length > 0 && (
           <Action kind="go" icon={Send} isPending={busy} onPress={() => void publish()}>

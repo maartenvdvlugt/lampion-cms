@@ -35,6 +35,7 @@ jobs:
       - run: npm run test:rules
       - run: npm run test:plugins
       - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:docs
       - run: npm run test:admin
       - run: npm run test:next
       - run: npm run test:starter
