@@ -180,6 +180,36 @@ test('fields: stored names can not reach into JavaScript itself', () => {
   assert.equal(({} as { text?: string }).text, undefined);
 });
 
+test('fields: no stored value can stop or freeze a website', () => {
+  const inner = { name: field.text({ label: 'x' }) };
+  const every = {
+    text: field.text({ label: 'x' }), longText: field.longText({ label: 'x' }), richText: field.richText({ label: 'x' }),
+    image: field.image({ label: 'x' }), file: field.file({ label: 'x' }), number: field.number({ label: 'x' }),
+    price: field.price({ label: 'x' }), yesNo: field.yesNo({ label: 'x' }), date: field.date({ label: 'x' }),
+    dateTime: field.dateTime({ label: 'x' }), email: field.email({ label: 'x' }), phone: field.phone({ label: 'x' }),
+    address: field.address({ label: 'x' }), choice: field.choice({ label: 'x', options: { a: 'A' } }), link: field.link({ label: 'x' }),
+    openingHours: field.openingHours({ label: 'x' }), list: field.list({ label: 'x', itemLabel: 'x', fields: inner }),
+  };
+  // JavaScript can't make a text of this one, and stops when you try.
+  const noText = { toString: 1, valueOf: 1 };
+  const names = ['source', 'address', 'path', 'amount', 'currency', 'href', 'label', 'city', 'country', 'street', 'monday', 'id', 'type', 'parts'];
+  const filled = (value: unknown) => Object.fromEntries(names.map((name) => [name, value]));
+  const many = (value: unknown) => Array<unknown>(150_000).fill(value);
+  const strange: unknown[] = [
+    noText, [noText], filled(noText), [filled(noText)],
+    { ...filled(noText), source: 'address' }, { ...filled(noText), source: 'upload' }, { ...filled(noText), amount: 1 },
+    many(null), [{ type: 'text', parts: many(null) }], { monday: many(null) },
+    many({ id: 'same', type: 'quote', text: 'x' }),
+    `a@${'.'.repeat(200_000)} `, `${'+1'.repeat(200_000)}`,
+  ];
+  const start = performance.now();
+  for (const value of strange) {
+    for (const [name, definition] of Object.entries(every)) parseFields({ [name]: definition }, { [name]: value });
+  }
+  // Takes less than a second. Without limits it takes minutes, or stops with an error.
+  assert.ok(performance.now() - start < 20_000);
+});
+
 test('fields: mistakes an editor can make are reported, and their text is kept', () => {
   const { value, problems } = parseFields(everyKind, {
     text: 'too long',

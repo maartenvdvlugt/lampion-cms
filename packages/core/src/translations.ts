@@ -8,7 +8,7 @@
  *
  * So a price that is the same everywhere is stored once, and nobody can forget to change it.
  */
-import { uniqueId } from './blocks.ts';
+import { uniqueId, type UsedIds } from './blocks.ts';
 import type { Config, ContentType } from './config.ts';
 import type { Field, Fields } from './fields.ts';
 import { baseOf, currencyOf, languagesOf, sameLanguage } from './languages.ts';
@@ -82,7 +82,7 @@ function overlay(definitions: Fields, raw: unknown, at: string, take: Take): Rec
       result[name] = take({ path, field, only: null }, value);
     } else if (field.kind === 'list') {
       if (!Array.isArray(value)) continue;
-      const ids = new Set<string>();
+      const ids: UsedIds = new Map();
       result[name] = value.map((row: unknown, i) => {
         if (!isObject(row)) return row;
         const id = uniqueId(row.id, i, ids);

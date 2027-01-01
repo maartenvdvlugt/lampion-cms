@@ -1,6 +1,7 @@
 /** Starts the example website and its admin. `npm start` first starts Firebase's test version. */
 import { fileURLToPath } from 'node:url';
 import { createServer, type ViteDevServer } from 'vite';
+import { adminHeaders } from './headers.ts';
 import { LOCAL } from './local.ts';
 import { PASSWORD, PEOPLE, seed } from './seed.ts';
 
@@ -13,7 +14,7 @@ export async function start(): Promise<() => Promise<void>> {
       // Two servers at once may not share one cache.
       cacheDir: fileURLToPath(new URL(`../node_modules/.vite/${folder}`, import.meta.url)),
       logLevel: 'warn',
-      server: { port, strictPort: true },
+      server: { port, strictPort: true, headers: port === LOCAL.adminPort ? adminHeaders() : {} },
     });
     servers.push(await server.listen());
   }

@@ -63,8 +63,42 @@ test('a stranger stays outside', async () => {
   await heading(page, 'Log in');
   await checkAccessibility(page);
   await logIn(page, PEOPLE.noor.email, 'wrong');
-  await page.getByText('don’t belong together').waitFor();
+  const refused = page.getByText('You can’t log in with this email address and password.');
+  await refused.waitFor();
+
+  // A login that is switched off sounds the same. Otherwise a stranger learns that it exists.
+  await page.route('**/accounts:signInWithPassword*', (route) =>
+    route.fulfill({ status: 400, json: { error: { code: 400, message: 'USER_DISABLED' } } }),
+  );
+  await page.reload();
+  await logIn(page, PEOPLE.noor.email);
+  await refused.waitFor();
   await page.context().close();
+});
+
+test('another website can not show the admin inside itself', async () => {
+  const headers = (await fetch(ADMIN)).headers;
+  assert.match(headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+  assert.equal(headers.get('x-frame-options'), 'DENY');
+
+  // Also when the developer forgot the headers.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.route(`${ADMIN}/`, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, headers: { 'content-type': 'text/html' } });
+  });
+  await page.goto(`${WEBSITE}/contact`);
+  await page.evaluate((address) => {
+    const frame = document.createElement('iframe');
+    frame.src = address;
+    document.body.replaceChildren(frame);
+  }, `${ADMIN}/`);
+  const inside = page.frameLocator('iframe');
+  await inside.getByText('only works in its own window').waitFor();
+  assert.equal(await inside.getByRole('link', { name: 'Open in its own window' }).getAttribute('target'), '_blank');
+  assert.equal(await inside.getByLabel('Password').count(), 0);
+  await context.close();
 });
 
 const { defaultBrowserType: _, ...PHONE } = devices['iPhone 13']!;

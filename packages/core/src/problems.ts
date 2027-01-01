@@ -33,5 +33,10 @@ export interface Parsed<T> {
   problems: Problem[];
 }
 
+/** Not `push(...more)`, because JavaScript stops with an error when there are very many. */
+export const addAll = (problems: Problem[], more: readonly Problem[]): void => {
+  for (const problem of more) problems.push(problem);
+};
+
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

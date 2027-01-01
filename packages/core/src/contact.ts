@@ -4,7 +4,10 @@ import { isObject, type Problem } from './problems.ts';
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const PHONE = /^\+?[0-9(][0-9 ()./-]{2,30}$/;
 
-export const isEmail = (value: string): boolean => EMAIL.test(value);
+/** No real address is longer. Without this, the pattern takes minutes on a very long text. */
+const MAX_EMAIL = 254;
+
+export const isEmail = (value: string): boolean => value.length <= MAX_EMAIL && EMAIL.test(value);
 export const isPhone = (value: string): boolean => PHONE.test(value) && value.replace(/\D/g, '').length >= 3;
 
 /**
