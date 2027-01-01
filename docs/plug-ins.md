@@ -5,7 +5,7 @@ A plug-in does something that a browser can't do safely, because it needs a secr
 | Plug-in | What it does | For whom |
 | --- | --- | --- |
 | [Website update](#build-the-website-after-publishing) | Lets Netlify, Vercel or Cloudflare build the website again after someone publishes | Websites of finished files, such as one made with Astro or Eleventy. **Not for Next.js**, which [refreshes by itself](nextjs.md) |
-| [Emails](#send-emails) | Sends an email to people on the team for each new message from a [form](forms.md), through AhaSend, Lettermint or Resend | Websites with a contact form |
+| [Emails](#send-emails) | Sends an email to people on the team for each new message from a [form](forms.md), through AhaSend, Lettermint or Resend. Can also send [invitations and login emails in your own words](#login-emails-and-invitations-in-your-own-words) | Websites with a contact form, or with members |
 
 There is no shop with plug-ins from others. Every plug-in is part of Lampion, so its code is reviewed like the rest.
 
@@ -86,7 +86,7 @@ In the admin, open **Settings** and choose **Update the website now**. It says *
 
 ## Send emails
 
-Firebase sends the emails about passwords by itself. For other emails you need a service that is made for it, because an email from an unknown server ends up in the spam folder.
+Firebase sends the emails about passwords by itself, with a standard text. For other emails, or for your own text, you need a service that is made for it, because an email from an unknown server ends up in the spam folder.
 
 ### 1. Choose a service
 
@@ -113,6 +113,7 @@ plugins: {
     service: 'lettermint', // or 'ahasend' or 'resend'
     from: 'website@example.com', // on the domain that you confirmed
     // account: '3f2b8c1e-…', // only for AhaSend
+    // color: '#1f5c4a', // of the button in login emails and invitations
   },
 },
 ```
@@ -141,6 +142,20 @@ After a test that worked, **Settings** has a list of the team under **Email for 
 - Someone who leaves the team gets no more emails.
 - The admin deletes old messages, and the emails stay in the mailbox. Say that in the privacy notice, or ask people to delete them too.
 
+### Login emails and invitations in your own words
+
+After a test that worked, an owner can switch on **Own login emails and invitations**. There are three emails: for a new password, to confirm an email address, and for an invitation for the team. Each has a good text in English and Dutch to start with.
+
+An owner changes the words below that switch, for each language of the website, and sees right away what people get. Lampion adds the name of the website and the link. The words are plain text, so nobody can break the email or change where the button goes.
+
+- **Firebase takes over when something is wrong.** After an email that fails, Firebase sends its standard emails for an hour, or until a test works. The same happens after 30 login emails in an hour or 100 in a day. So people can always choose a new password.
+- Someone gets at most three of these emails an hour. Who asks again from the same screen gets the one from Firebase.
+- Visitors only get them when the website has the same `plugins` in its config, so put the website online again too.
+- The page behind the button is still Firebase's own, in the language of the email. To go back to your website after that, its domain has to be in [the authorized domains](nextjs.md).
+- Choosing the free plan in **Settings** switches them off.
+
+Before you stop using the plug-in, switch this off.
+
 ## When something is wrong
 
 | The admin says | What to do |
@@ -148,6 +163,7 @@ After a test that worked, **Settings** has a list of the team under **Email for 
 | No answer | The plug-in isn't installed. Check that it is in `lampion.config.ts`, and run `npm run deploy:plugins` again. For test emails: you can send five in an hour |
 | The key is missing or wrong | Store it again with `functions:secrets:set`, and then run `npm run deploy:plugins`. A plug-in only sees a new key after that |
 | The service refused it | For a build: the address was deleted at the host, so make a new one and store it. For emails: check the key, whether the domain is confirmed, and whether `from` is on that domain |
+| Firebase doesn't let us make login links | In the Google Cloud console, open **IAM** and give the account of the plug-in (`…-compute@developer.gserviceaccount.com`) the role **Firebase Authentication Admin** |
 | The service didn't answer | It tried three times. Try again later |
 
 More is in the Google Cloud console, under **Logs Explorer**. Lampion never writes a key there.

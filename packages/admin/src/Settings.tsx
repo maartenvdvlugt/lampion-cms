@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
 import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
+import { saveEmailSettings } from './emails.ts';
 import { Emails, Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
 import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
@@ -29,6 +30,8 @@ export function Settings({ project, forms }: { project: Project | undefined; for
       if (next.uploads && !(storage && (await checkStorage(storage).then(() => true, () => false)))) {
         return setState('noStorage');
       }
+      // Without server functions nobody would get our own emails. So first back to Firebase's.
+      if (next.plan === 'spark' && config.plugins?.email) await saveEmailSettings(db, { own: false });
       await saveProject(db, next);
       setState('saved');
     } catch {

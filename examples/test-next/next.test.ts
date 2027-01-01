@@ -472,6 +472,23 @@ test('a forgotten password: the same answer whether someone has an account or no
   await linkFor(VISITORS.sem.email, 'PASSWORD_RESET');
 });
 
+test('a forgotten password: the website asks for its own email when an owner switched that on', async () => {
+  await change('plugins/email', { workedAt: { timestampValue: new Date().toISOString() } });
+  await change('settings/emails', { own: { booleanValue: true } });
+  const page = await open(`${WEBSITE}/nl/account`);
+  const email = 'someone.else@example.com';
+  await page.getByRole('button', { name: 'Wachtwoord vergeten?' }).click();
+  await page.getByLabel('E-mailadres').fill(email);
+  await page.getByRole('button', { name: 'Stuur me een link' }).click();
+  await page.getByText(`Als ${email} een account heeft, krijg je een mail met een link.`).waitFor();
+  await change('settings/emails', { own: { booleanValue: false } });
+  const answer = await fetch(`http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/emails`, { headers: { Authorization: 'Bearer owner' } });
+  const { documents = [] } = (await answer.json()) as { documents?: { fields: Record<string, { stringValue: string }> }[] };
+  const asked = documents.map(({ fields }) => [fields.kind, fields.email, fields.language, fields.page].map((one) => one?.stringValue));
+  assert.deepEqual(asked, [['password', email, 'nl', `${WEBSITE}/nl/account`]]);
+  await page.context().close();
+});
+
 test('access ends at once, and a login for the admin never stays on the website', async () => {
   const page = await open(`${WEBSITE}/account`);
   await logInOnWebsite(page, VISITORS.mila.email);

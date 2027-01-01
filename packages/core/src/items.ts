@@ -30,6 +30,8 @@ export const COLLECTIONS = {
   media: 'media',
   plugins: 'plugins',
   usage: 'usage',
+  emails: 'emails',
+  templates: 'templates',
 } as const;
 
 /** What a draft and its published copy have in common. */

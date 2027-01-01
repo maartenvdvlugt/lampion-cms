@@ -113,7 +113,7 @@ test('email: a flood of messages stops, and the last email says so', async () =>
   const day = { hour: 2, day: 3 };
   const at = (hours: number) => hours * 3_600_000 + 24 * 3_600_000;
   const turns = [];
-  for (const [event, hours] of [['a', 0], ['b', 0], ['c', 0], ['d', 1], ['e', 2], ['f', 24]] as const) turns.push(await takeTurn(db, 'x', event, day, at(hours)) !== null);
+  for (const [event, hours] of [['a', 0], ['b', 0], ['c', 0], ['d', 1], ['e', 2], ['f', 24]] as const) turns.push(await takeTurn(db, 'x', event, day, { now: at(hours) }) !== null);
   assert.deepEqual(turns, [true, true, false, true, false, true]);
 });
 

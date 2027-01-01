@@ -186,8 +186,61 @@ service cloud.firestore {
     match /settings/emails {
       allow get: if can('settings.manage');
       allow create, update: if can('settings.manage')
-        && request.resource.data.keys().hasOnly(['messagesTo'])
-        && request.resource.data.messagesTo is list && request.resource.data.messagesTo.size() <= 5;
+        && request.resource.data.keys().hasOnly(['messagesTo', 'own'])
+        && request.resource.data.get('messagesTo', []) is list && request.resource.data.get('messagesTo', []).size() <= 5
+        && request.resource.data.get('own', false) is bool
+        // Only after an email really went out. Otherwise nobody could choose a new password.
+        && (!request.resource.data.get('own', false) || get(docPath('plugins', 'email')).data.workedAt is timestamp);
+    }
+    // The words of our own emails, such as "password_nl". Keep the lengths equal to packages/core/src/emails.ts.
+    match /templates/{id} {
+      allow read: if can('settings.manage');
+      allow create, update: if can('settings.manage')
+        && id.matches('^(password|confirm|invite)_' + language() + '$') && id.size() <= 50
+        && request.resource.data.keys().hasOnly(['subject', 'text', 'button', 'after', 'updatedAt', 'updatedBy'])
+        && isText(request.resource.data.subject, 150) && isText(request.resource.data.text, 2000)
+        && isText(request.resource.data.button, 60) && isText(request.resource.data.after, 1000)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == me();
+      // Then the standard words are back.
+      allow delete: if can('settings.manage');
+    }
+    // Someone asks for an email in our own words. The plug-in looks at what may really be sent,
+    // and only sends to the address of a login or an invitation. When this refuses, the website
+    // and the admin let Firebase send its standard email.
+    match /emails/{id} {
+      // Whether it went out. What was asked is gone by then.
+      allow get: if signedIn() && resource.data.get('uid', '') == me();
+      allow create: if request.resource.data.createdAt == request.time
+        && isLanguage(request.resource.data.language)
+        && (forLogin(request.resource.data) || forOwner(request.resource.data));
+
+      // Strangers can ask for a new password. As with messages, a name is the hour and a number
+      // below 30 and works once, so no more than 30 an hour fit.
+      function forLogin(data) {
+        return id.matches('^[0-9]{6}-[0-2][0-9]$')
+          && id.split('-')[0] == string(request.time.toMillis() / 3600000)
+          && ((data.kind == 'password' && data.keys().hasOnly(['kind', 'email', 'language', 'page', 'createdAt'])
+              && isText(data.email, 254))
+            || (data.kind == 'confirm' && data.keys().hasOnly(['kind', 'uid', 'language', 'page', 'createdAt'])
+              && signedIn() && data.uid == me()))
+          && isText(data.page, 2000)
+          && ownEmailsWork();
+      }
+      function forOwner(data) {
+        return id.matches('^[A-Za-z0-9_-]{20,64}$') && isOwner() && data.uid == me()
+          && ((data.kind == 'invite' && data.keys().hasOnly(['kind', 'uid', 'language', 'code', 'createdAt'])
+              && isText(data.code, 64) && get(docPath('settings', 'emails')).data.own == true)
+            || (data.kind == 'test' && data.keys().hasOnly(['kind', 'uid', 'language', 'name', 'createdAt'])
+              && data.name in ['password', 'confirm', 'invite']));
+      }
+      function ownEmailsWork() {
+        return get(docPath('settings', 'emails')).data.own == true && isOver('brokenUntil') && isOver('fullUntil');
+      }
+      function isOver(pause) {
+        return !(get(docPath('plugins', 'email')).data.get(pause, null) is timestamp)
+          || get(docPath('plugins', 'email')).data[pause] <= request.time;
+      }
     }
     // An owner asks for a test. It only goes to their own address.
     match /settings/emailTest {

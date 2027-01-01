@@ -35,6 +35,7 @@ const aboutFile = (who: string) => ({
 });
 const SENT = '100000-01';
 const aMessage = () => ({ form: 'contact', language: 'en', fields: '{}', createdAt: now(), read: false });
+const words = (who: string) => ({ subject: 'a', text: 'b', button: 'c', after: '', updatedAt: now(), updatedBy: who });
 const NEWS = ['owner', 'editor', 'newsEditor'];
 
 const DATABASE: Record<string, Row> = {
@@ -101,6 +102,21 @@ const DATABASE: Record<string, Row> = {
     create: [['owner'], (db, who) => put(db, 'settings/emailTest', { askedAt: now(), by: who })],
     update: [['owner'], (db, who) => put(db, 'settings/emailTest', { askedAt: now(), by: who })],
     delete: [[], (db) => remove(db, 'settings/emailTest')],
+  },
+  'templates': {
+    get: [['owner'], (db) => see(db, 'templates/password_en')],
+    list: [['owner'], list('templates')],
+    create: [['owner'], (db, who) => put(db, 'templates/confirm_nl-BE', words(who))],
+    update: [['owner'], (db, who) => put(db, 'templates/password_en', words(who))],
+    delete: [['owner'], (db) => remove(db, 'templates/password_en')],
+  },
+  // Anyone can ask for a new password. Nobody sees who did.
+  'emails': {
+    get: [[], (db) => see(db, `emails/${SENT}`)],
+    list: [[], list('emails')],
+    create: [EVERYONE, (db) => put(db, `emails/${messageId(new Date(), 2)}`, { kind: 'password', email: 'a@x.nl', language: 'en', page: '', createdAt: now() })],
+    update: [[], (db) => put(db, `emails/${SENT}`, { email: 'b@x.nl' })],
+    delete: [[], (db) => remove(db, `emails/${SENT}`)],
   },
   // Only server functions write these two, and they go around the rules.
   'plugins': {
@@ -231,6 +247,10 @@ beforeEach(async () => {
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
     for (const path of ['settings/rebuild', 'settings/emails', 'settings/emailTest', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
+    await setDoc(doc(db, 'settings/emails'), { own: true });
+    await setDoc(doc(db, 'plugins/email'), { workedAt: now() });
+    await setDoc(doc(db, 'templates/password_en'), words('owner'));
+    await setDoc(doc(db, `emails/${SENT}`), { takenAt: now() });
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {

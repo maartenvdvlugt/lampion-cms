@@ -140,6 +140,7 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   }
   // All of this goes to the browser.
   const connection: Connection = {
+    ownEmails: config.plugins?.email !== undefined,
     firebase: { projectId: firebase.projectId, apiKey: firebase.apiKey ?? '' },
     ...(local && { local: { host: local.host, authPort: local.authPort, firestorePort: local.firestorePort } }),
   };
