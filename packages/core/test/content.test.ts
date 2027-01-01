@@ -453,3 +453,17 @@ test('structure: core has no dependencies and only imports its own files', () =>
     }
   }
 });
+
+test('config: pages for members need a place to log in, with an address of its own', () => {
+  const site = { name: 'x', url: 'https://example.com', language: 'en', otherLanguages: { de: {} } };
+  const page = { label: 'x', amount: 'one', fields: {} } as const;
+  const club = { ...page, path: '/club', audience: 'members' } as const;
+  assert.throws(() => defineConfig({ site, types: { club } }), /types\.club\.audience is "members".*visitors: \{ account/);
+  for (const account of ['/', 'account', '/Account', '/a/:slug', '//x.example', '/account?a=b']) {
+    assert.throws(() => defineConfig({ site, visitors: { account }, types: { club } }), /visitors\.account is/, account);
+  }
+  for (const paths of [{ path: '/account' }, { path: '/x', paths: { de: '/account' } }]) {
+    assert.throws(() => defineConfig({ site, visitors: { account: '/account' }, types: { page: { ...page, ...paths } } }), /types\.page\.path is the same as visitors\.account/);
+  }
+  assert.ok(defineConfig({ site, visitors: { account: '/account' }, types: { club } }));
+});

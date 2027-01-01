@@ -5,6 +5,7 @@
  * the HTML for search engines and AI assistants. `packages/next` adds what is special to Next.js.
  */
 import {
+  audienceOfUpload,
   inOrder,
   inTitleOrder,
   isSlug,
@@ -19,8 +20,9 @@ import {
   type Image,
   type Download,
   type Item,
+  type KnownAudience,
 } from '@lampion-cms/core';
-import { findOrder, findPublished, type Database, type RequestOptions, type Stored } from './firestore.ts';
+import { findOrder, findPublished, NotForYou, type Database, type RequestOptions, type Stored } from './firestore.ts';
 
 /** From the Firebase console: Project settings, Your apps. None of this is secret. */
 export interface FirebaseProject {
@@ -70,8 +72,24 @@ export interface Website<T extends ContentTypes> {
   at(path: string): Promise<{ item: Item<T>; movedTo: null } | { item: null; movedTo: string } | null>;
   /** Every address of the website, for a sitemap. Pages for members aren't in it. */
   addresses(): Promise<WebsiteAddress[]>;
-  /** The address of a photo or file, for `src` or `href`. Null when it is uploaded and there is no `storageBucket`. */
+  /**
+   * The address of a photo or file, for `src` or `href`. Null when it is uploaded and there is no
+   * `storageBucket`, and for a file that only members may see. Use `protectedFile` for those.
+   */
   fileAddress(file: Image | Download): string | null;
+  /**
+   * Reads what only members may see, as one visitor. `token` comes from their login, and Firebase
+   * checks it. Show the answer only to them: never in a page that is kept or shared.
+   */
+  forMember(token: string): ForMember<T>;
+}
+
+/** Only what is for members. What everyone may see isn't in it. */
+export interface ForMember<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many'> {
+  /** What is at an address, also an old one. Null when there is nothing for this visitor. */
+  at(path: string): Promise<Item<T> | null>;
+  /** An uploaded photo or file. Null when it doesn't exist, or isn't for this visitor. */
+  protectedFile(path: string): Promise<Response | null>;
 }
 
 /** Firestore answers go up to this many at once. Next.js doesn't remember an answer over 2 MB. */
@@ -79,11 +97,59 @@ const AT_ONCE = 50;
 
 export function createWebsite<const T extends ContentTypes>(config: Config<T>, options: WebsiteOptions): Website<T> {
   const { local, firebase } = options;
-  const database: Database = {
+  const connect = (audience: KnownAudience, token?: string): Database => ({
     projectId: firebase.projectId,
     server: local && `http://${local.host}:${local.firestorePort}`,
     request: options.request ?? (() => ({})),
+    audience,
+    token,
+  });
+  const addressOfUpload = (path: string): string | null => {
+    const { storageBucket } = firebase;
+    if (storageBucket === undefined) return null;
+    return local?.storagePort === undefined
+      ? uploadAddress(storageBucket, path)
+      : uploadAddress(storageBucket, path, `http://${local.host}:${local.storagePort}`);
   };
+  return { ...reader(config, connect('public')), fileAddress, forMember };
+
+  function fileAddress(file: Image | Download): string | null {
+    if (file.source === 'address') return file.address;
+    return audienceOfUpload(file.path) === 'public' ? addressOfUpload(file.path) : null;
+  }
+
+  function forMember(token: string): ForMember<T> {
+    // It goes into a header, so it can only be what Firebase makes: three parts with dots in between.
+    const isToken = typeof token === 'string' && /^[\w-]+\.[\w-]+\.[\w-]*$/.test(token);
+    const { one, many, at } = reader(config, connect('members', isToken ? token : 'none'));
+    const orElse = <A extends unknown[], R>(ask: (...a: A) => Promise<R>, nothing: R) => async (...a: A): Promise<R> => {
+      if (!isToken) return nothing;
+      try {
+        return await ask(...a);
+      } catch (error) {
+        if (error instanceof NotForYou) return nothing;
+        throw error;
+      }
+    };
+    return {
+      one: orElse(one as never, null) as Website<T>['one'],
+      many: orElse(many as never, [] as never) as Website<T>['many'],
+      at: orElse(async (path: string) => {
+        const found = await at(path);
+        // No redirect here: this runs after the page is open already.
+        return found?.movedTo ? ((await at(found.movedTo))?.item ?? null) : (found?.item ?? null);
+      }, null),
+      async protectedFile(path) {
+        const address = isToken && typeof path === 'string' && audienceOfUpload(path) !== null ? addressOfUpload(path) : null;
+        if (address === null) return null;
+        const answer = await fetch(address, { headers: { Authorization: `Firebase ${token}` }, cache: 'no-store' });
+        return answer.ok ? answer : null;
+      },
+    };
+  }
+}
+
+function reader<const T extends ContentTypes>(config: Config<T>, database: Database): Pick<Website<T>, 'one' | 'many' | 'at' | 'addresses'> {
   const main = config.site.language;
   const types = Object.entries(config.types).sort(([, a], [, b]) => a.amount === b.amount ? 0 : a.amount === 'one' ? -1 : 1);
   const read = ({ id, data }: Stored, language: string): Item<T>[] => {
@@ -172,15 +238,6 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
         }),
       );
       return all.flat();
-    },
-
-    fileAddress(file) {
-      if (file.source === 'address') return file.address;
-      const { storageBucket } = firebase;
-      if (storageBucket === undefined) return null;
-      return local?.storagePort === undefined
-        ? uploadAddress(storageBucket, file.path)
-        : uploadAddress(storageBucket, file.path, `http://${local.host}:${local.storagePort}`);
     },
   };
 }

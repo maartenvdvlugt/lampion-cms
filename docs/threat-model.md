@@ -17,7 +17,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | The content | Whoever could write it, also around the admin | `parseItem` in `packages/core`. The rules only check the wrapper |
 | The admin | Other websites, and scripts on your own website | [Its own address and its headers](hosting-the-admin.md) |
 | The preview | Any website that puts yours in a frame, or the other way round | `packages/core/src/preview.ts` checks the sender in both directions |
-| The website's server | Anyone can call `/lampion/refresh` and `/lampion/search`, and ask for a preview | Neither has any rights. They read what a stranger can read |
+| The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
@@ -33,6 +33,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `settings/forms` | Everyone | Owners |
 | `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
 | `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
+| `blocked` | Owners. It holds email addresses of visitors without access | Owners |
 | `drafts` | The team | Who may edit that section. Owners delete for good |
 | `published` | Who has the audience, and the team | Who may publish that section, and only the saved draft |
 | `versions` | The team | Nobody. Publishing adds one. Owners delete for good |
@@ -61,18 +62,27 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website reads without a login, so it can't put a members' page in its HTML. An old version never brings its old audience back.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. An old version never brings its old audience back.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
 - `firebase/test/media.test.ts`: photos follow the audience of the page
 - `firebase/test/website.test.ts`: pages for members stay out, whatever the address
+- `firebase/test/website.test.ts`: members read what is for members, and nobody else does
+- `firebase/test/website.test.ts`: files for members
+- `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
+- `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
+- `examples/test-next/next.test.ts`: what is for members is nowhere for someone without a login
+- `examples/test-next/next.test.ts`: a member logs in, sees what is for members, and logs out
+- `examples/test-next/next.test.ts`: access ends at once, and a login for the admin never stays on the website
 - `examples/test-next/next.test.ts`: visitors search with the keyboard, in their own language, and never find what is not public
 - `firebase/test/admin.test.ts`: an old version of a page does not change who may see it
 
 On purpose: the whole team can read all drafts.
 
-What stays: to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
+What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up".
+
+Also, to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
 
 ### 3. Change the website without the right, or without a trace
 
@@ -120,6 +130,7 @@ What stays: a website without Next.js has to send `frame-ancestors` itself.
 What stops it: logging in gives the same answer for a wrong password, an unknown address and a login that is switched off. Firebase does the same when [email enumeration protection](hosting-the-admin.md#settings-in-firebase) is on.
 
 - `examples/test/admin.test.ts`: a stranger stays outside
+- `examples/test-next/next.test.ts`: a forgotten password: the same answer whether someone has an account or not
 
 What stays: Firebase tells anyone who makes a login that an address is already in use. No message of ours can hide that.
 

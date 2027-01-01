@@ -3,7 +3,9 @@
  * new content right after publishing. What isn't special to Next.js is in `packages/website`.
  */
 import {
+  accountPath,
   alternatesOf,
+  audienceOfUpload,
   directionOf,
   formIn,
   formatsOf,
@@ -12,10 +14,12 @@ import {
   languagesOf,
   localeOf,
   parseItem,
+  pathIn,
   structuredData,
   websiteData,
   type Config,
   type ContentTypes,
+  type Download,
   type FormInLanguage,
   type Formats,
   type Image,
@@ -23,17 +27,31 @@ import {
   type Preview,
 } from '@lampion-cms/core';
 import { searchText } from '@lampion-cms/search';
-import { createWebsite, type MessageTarget, type Website, type WebsiteOptions } from '@lampion-cms/website';
+import type { Connection } from '@lampion-cms/visitors';
+import { accountTexts, type AccountTexts } from '@lampion-cms/visitors/texts';
+import { createWebsite, type FirebaseProject, type MessageTarget, type Website, type WebsiteOptions } from '@lampion-cms/website';
 import type { Metadata, MetadataRoute } from 'next';
 import { revalidateTag } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
+import { AccountForm } from './Account.tsx';
+import { MembersOnly, type ShowForMember } from './Members.tsx';
+import { ProtectedLink, ProtectedPhoto } from './ProtectedFile.tsx';
 import { photoWith, richTextWith, type PhotoProps, type RichTextProps } from './RichText.tsx';
 import type { ReactElement, ReactNode } from 'react';
 
 export type { Blocks, PhotoProps, RichTextProps } from './RichText.tsx';
 
-export interface LampionOptions<T extends ContentTypes = ContentTypes> extends Omit<WebsiteOptions, 'request'> {
+export type { ShowForMember } from './Members.tsx';
+export type { ForMember } from '@lampion-cms/website';
+
+export interface LampionOptions<T extends ContentTypes = ContentTypes> extends Omit<WebsiteOptions, 'request' | 'firebase' | 'local'> {
+  /** `apiKey` is only needed when visitors can log in. It isn't secret. */
+  firebase: FirebaseProject & { apiKey?: string };
+  /** Only for trying Lampion on your own computer, with Firebase's test version. */
+  local?: (NonNullable<WebsiteOptions['local']> & { authPort: number }) | undefined;
+  /** Your own words on the account page, by language: `{ en: { logIn: 'Sign in' } }`. */
+  accountTexts?: Readonly<Record<string, Partial<AccountTexts>>>;
   /** The address of your admin, such as "https://my-shop.web.app". */
   admin: string;
   /**
@@ -51,7 +69,7 @@ export interface LampionOptions<T extends ContentTypes = ContentTypes> extends O
 /** What Next.js gives to a page in the folder `app/[[...path]]`. */
 export type Params = Promise<{ path?: string[] }>;
 
-export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many' | 'fileAddress'> {
+export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many' | 'fileAddress' | 'forMember'> {
   /** The item at this address. Shows "not found" when there is none, and sends old addresses on. */
   find(params: Params): Promise<Item<T>>;
   /** The language of this address, for `<html lang dir>`. */
@@ -83,6 +101,21 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   StructuredData(props: { item: Item<T> }): ReactElement;
   Photo(props: PhotoProps): ReactNode;
   RichText(props: RichTextProps): ReactNode;
+  /** A link to download a file. Also works for a file that only members may see. */
+  FileLink(props: { file: Download | null; language?: string }): ReactNode;
+
+  // ---------- Only when visitors can log in: `visitors` in lampion.config.ts ----------
+
+  /** Whether this is the address where visitors log in. */
+  isAccount(params: Params): Promise<boolean>;
+  /** The title of that page. It stays out of search engines. */
+  accountMetadata(params: Params): Promise<Metadata>;
+  /** Signing up, logging in, a forgotten password and deleting an account. */
+  Account(props: { params: Params }): Promise<ReactElement>;
+  /** Around your "not found" page. Shows what is at an address for members, after they log in. */
+  MembersOnly(props: { show: ShowForMember; children: ReactNode }): ReactNode;
+  /** For app/lampion/file/route.ts: photos and files that only members may see. */
+  file(request: Request): Promise<Response>;
 }
 
 /** For going through all types, without knowing which one it is. */
@@ -100,7 +133,17 @@ const thisBuild = (): Record<string, string> =>
 const pathOf = async (params: Params) => `/${((await params).path ?? []).join('/')}`;
 
 export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions<NoInfer<T>>): Lampion<T> {
-  const { admin, refreshAfter = 3600, titleOf, ...rest } = options;
+  const { admin, refreshAfter = 3600, titleOf, accountTexts: ownTexts = {}, ...rest } = options;
+  const { firebase, local } = options;
+  if (config.visitors !== undefined && firebase.apiKey === undefined) {
+    throw new Error('Visitors can log in on this website, so createLampion needs firebase.apiKey. Find it in the Firebase console: Project settings, Your apps.');
+  }
+  // All of this goes to the browser.
+  const connection: Connection = {
+    firebase: { projectId: firebase.projectId, apiKey: firebase.apiKey ?? '' },
+    ...(local && { local: { host: local.host, authPort: local.authPort, firestorePort: local.firestorePort } }),
+  };
+  const textsIn = (language: string) => accountTexts(language, ownTexts[language]);
   const website = createWebsite(config, {
     ...rest,
     // Next.js keeps each answer, until something of this type is published.
@@ -115,12 +158,15 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   const addressOf = (image: Image) => website.fileAddress(image);
   const full = (address: string) => new URL(address, config.site.url).href;
   const titleFor = (item: Item<T>) => titleOf?.(item) ?? item.title;
-  const Photo = photoWith(addressOf);
+  const Photo = photoWith(addressOf, (path, more) => <ProtectedPhoto connection={connection} path={path} {...more} />);
+  const isAccount = async (params: Params) =>
+    config.visitors !== undefined && languageOfPath(config, await pathOf(params)).path === encodeURI(config.visitors.account);
 
   return {
     one: cache(website.one) as Website<T>['one'],
     many: website.many,
     fileAddress: website.fileAddress,
+    forMember: website.forMember,
     Photo,
     RichText: richTextWith(Photo),
     formats: (language) => formatsOf(config, language),
@@ -173,7 +219,9 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
     },
 
     async staticParams() {
-      return (await website.addresses()).map(({ path }) => ({ path: decodeURI(path).split('/').filter(Boolean) }));
+      const accounts = languagesOf(config).flatMap((language) => accountPath(config, language) ?? []);
+      const paths = [...(await website.addresses()).map(({ path }) => path), ...accounts];
+      return paths.map((path) => ({ path: decodeURI(path).split('/').filter(Boolean) }));
     },
 
     async sitemap() {
@@ -224,6 +272,65 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       if (!isObject(given) || typeof given.id !== 'string' || typeof path !== 'string') return null;
       const { item } = parseItem(config, given.id, given.data, languageOfPath(config, path).language);
       return item?.path === path ? item : null;
+    },
+
+    FileLink({ file, language = config.site.language }) {
+      if (file === null) return null;
+      const t = textsIn(language);
+      const words = file.label || t.file;
+      if (file.source === 'upload' && audienceOfUpload(file.path) !== 'public') {
+        const name = `${words.replace(/[\\/:*?"<>|]/g, ' ').trim()}.${file.path.split('.').at(-1)}`;
+        return <ProtectedLink connection={connection} path={file.path} name={name} failed={t.other}>{words}</ProtectedLink>;
+      }
+      const address = website.fileAddress(file);
+      return address && <a href={address}>{words}</a>;
+    },
+
+    isAccount,
+
+    async accountMetadata(params) {
+      const { language } = languageOfPath(config, await pathOf(params));
+      return { title: `${textsIn(language).logIn} | ${config.site.name}`, robots: { index: false } };
+    },
+
+    async Account({ params }) {
+      const { language } = languageOfPath(config, await pathOf(params));
+      return <AccountForm connection={connection} language={language} texts={textsIn(language)} />;
+    },
+
+    MembersOnly({ show, children }) {
+      if (config.visitors === undefined) return children;
+      const languages = languagesOf(config);
+      const places = Object.values(config.types)
+        .filter(({ audience }) => audience === 'members')
+        .flatMap((type) => languages.flatMap((language) => pathIn(config, type, language, 'x') ?? []).map((path) => (type.amount === 'one' ? path : path.slice(0, -1))));
+      return (
+        <MembersOnly
+          connection={connection}
+          // Only what the browser needs.
+          config={{ site: config.site, visitors: config.visitors, types: {} }}
+          places={places}
+          texts={Object.fromEntries(languages.map((language) => [language, textsIn(language)]))}
+          show={show}
+        >
+          {children}
+        </MembersOnly>
+      );
+    },
+
+    /**
+     * Firebase decides whether this visitor may have the file, with the same rules as everywhere.
+     * The answer is for them only, so nothing on the way may keep it.
+     */
+    async file(request) {
+      const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
+      const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+      if (token === undefined) return new Response(null, { status: 401, headers });
+      const path = new URL(request.url).searchParams.get('path') ?? '';
+      const found = await website.forMember(token).protectedFile(path);
+      if (found === null) return new Response(null, { status: 404, headers });
+      const type = found.headers.get('content-type') ?? 'application/octet-stream';
+      return new Response(found.body, { headers: { ...headers, 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment' } });
     },
 
     StructuredData({ item }) {

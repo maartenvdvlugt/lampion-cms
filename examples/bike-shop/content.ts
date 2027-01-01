@@ -89,6 +89,9 @@ export const content: Record<string, Changes> = {
     description: 'Second-hand bikes from Kade Cycles, checked in our own workshop.',
     fields: { heading: 'Bikes for sale', text: 'Every bike is checked and comes with six months of warranty.' },
   },
+  clubPage: {
+    fields: { heading: 'Welcome, riders', text: 'These are the routes of our riding club. Please keep them between us.' },
+  },
 };
 
 const text = (...paragraphs: string[]) => [
@@ -126,6 +129,10 @@ export const items: Record<string, (Changes & { id: string; draft?: true })[]> =
     { id: 'city-bike', title: 'City bike, blue', fields: { price: { amount: 245, currency: 'EUR' }, text: text('Seven gears, new tyres.'), photo: photo('bench', 'A blue city bike on the workbench') } },
     { id: 'tourer', title: 'Touring bike, red', fields: { price: { amount: 480, currency: 'EUR' }, text: text('Made for long trips, with front and back racks.'), photo: photo('canal', 'A red touring bike beside the canal') } },
     { id: 'kids-bike', title: 'Kids’ bike, 20 inch', fields: { price: { amount: 95, currency: 'EUR' }, text: text('For about six to nine years old.') } },
+  ],
+  clubRides: [
+    { id: 'dyke-route', title: 'Along the old dyke', fields: { distance: 42, text: text('We meet at the gate behind the mill. The code is 1882.') } },
+    { id: 'night-ride', title: 'Night ride', draft: true, fields: { distance: 20, text: text('Bring good lights.') } },
   ],
 };
 /** Orders made by hand. */

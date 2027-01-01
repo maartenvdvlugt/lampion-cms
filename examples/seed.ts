@@ -1,4 +1,4 @@
-/** Fills Firebase's test version with the example website and two people who can log in. */
+/** Fills Firebase's test version with the example website and the people who can log in. */
 import { COLLECTIONS, newDraft, publication, sectionOf, withTranslation, type Changes, type Config } from '@lampion-cms/core';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getFirestore, serverTimestamp, writeBatch } from 'firebase/firestore';
@@ -12,9 +12,15 @@ export const PEOPLE = {
   daan: { email: 'daan@example.com', name: 'Daan', role: 'editor' },
 };
 
+/** People who log in on the website. */
+export const VISITORS = {
+  mila: { email: 'mila@example.com', name: 'Mila', audiences: { members: true } },
+  sem: { email: 'sem@example.com', name: 'Sem', audiences: {} },
+};
+
 export async function seed(): Promise<void> {
   const config: Config = bikeShop;
-  for (const [uid, { email }] of Object.entries(PEOPLE)) await addLogin(uid, email);
+  for (const [uid, { email }] of Object.entries({ ...PEOPLE, ...VISITORS })) await addLogin(uid, email);
 
   const app = initializeApp(DEMO, 'seed');
   const db = getFirestore(app);
@@ -22,6 +28,10 @@ export async function seed(): Promise<void> {
   connectFirestoreEmulator(db, LOCAL.host, LOCAL.firestorePort, { mockUserToken: 'owner' });
   const batch = writeBatch(db);
   for (const [uid, person] of Object.entries(PEOPLE)) batch.set(doc(db, COLLECTIONS.team, uid), person);
+  for (const [uid, visitor] of Object.entries(VISITORS)) {
+    batch.set(doc(db, COLLECTIONS.visitors, uid), { ...visitor, blocked: false, createdAt: serverTimestamp() });
+  }
+  batch.set(doc(db, COLLECTIONS.settings, 'visitors'), { signup: 'approval' });
   batch.set(doc(db, COLLECTIONS.settings, 'project'), { plan: 'spark', uploads: false });
   batch.set(doc(db, COLLECTIONS.settings, 'forms'), { open: true, keepDays: 90 });
   batch.set(doc(db, COLLECTIONS.messages, 'example'), {

@@ -50,6 +50,16 @@ Only for a website with [a form](forms.md).
 - [ ] The forms are open. You sent yourself a message, and it arrived.
 - [ ] The privacy notice says what you ask, why, and how long you keep it.
 
+## Pages for members are closed
+
+Only for a website where [visitors log in](nextjs.md#pages-for-members).
+
+- [ ] The domain of the website is in **Authentication**, **Settings**, **Authorized domains**.
+- [ ] An owner chose who can become a member. With open sign-up, anyone with an email address gets in.
+- [ ] Open a page for members in a private window. You see that it is for members, and nothing of what is on it.
+- [ ] Photos for members were uploaded after the page became members-only. Others stay public.
+- [ ] The privacy notice says that you keep the name and email address of members, and why.
+
 ## Your client can take over
 
 - [ ] Your client is an owner in Lampion, and [an owner of the Firebase project](set-up.md#10-hand-it-over).

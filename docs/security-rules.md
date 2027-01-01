@@ -63,7 +63,11 @@ Every save says which version it changes. If someone else saved in the meantime,
 
 Sign-up is closed until an owner switches it on. Then a new visitor sees nothing extra until an owner approves them. An owner can also choose open sign-up. Anyone with a confirmed email address then gets in at once, so "for members" only means "after signing up".
 
-Visitors can delete their own record, unless they are blocked. Otherwise, they could sign up again and undo the block. A blocked person who wants their data removed has to ask the owner.
+A visitor can't change anything about their own access. They choose their name, and the rest is decided here.
+
+Visitors can delete their own record, unless they are blocked. But anyone can delete their login at Firebase, sign up again and look like someone new. So an owner who blocks someone also puts the email address in `blocked`, in the same step, and the rules refuse a new record for that address. Only owners can read that list. A blocked person who wants their data removed has to ask the owner. When the owner deletes them, the block ends too.
+
+Someone with a second email address can always sign up again. That is why an owner approves new visitors, unless they choose open sign-up.
 
 ### Messages from a form
 
@@ -90,6 +94,10 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. The admin makes such a link to show a members' photo to someone on the team. It is never stored in the content. On your website, don't use `getDownloadURL` for protected photos. To break a link that got out, delete the photo, or revoke its token in the Firebase console.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
 - **A login that someone else made with your email address.** Anyone can do that, but without the link and your mailbox it opens nothing. When you find that your address already has a login, choose a new password. That logs the other person out, which can take up to an hour. So do it before you accept the invitation.
+- **Photos on a page that becomes members-only.** A photo that was uploaded while the page was public stays public for who knows its address. Upload it again.
+- **A page that is open already.** When an owner switches off someone's access, the next page they ask for is refused. What is on their screen stays there.
+- **Finding out who has an account.** Logging in and a forgotten password give the same answer for every address. Signing up doesn't: Firebase says that an address already has a login. Firebase also slows down someone who tries many.
+- **Scripts on your website.** They can use the login of the visitor who is there, and read what that visitor can read. So [the website refuses logins of the team](nextjs.md#your-own-login-on-the-website). The rules can't do that.
 - **Server functions.** They go around these rules, so every plugin has to check rights itself.
 - **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
 - **Spam.** A message that fits the limits is accepted, whatever it says. Someone can also fill the 30 places of an hour, and then real visitors have to wait. The rules can't tell people apart.

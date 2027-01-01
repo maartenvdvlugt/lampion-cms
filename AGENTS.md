@@ -29,6 +29,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `tips.ts` the accessibility tips and `report.ts` those for the whole website, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content and sending forms with `fetch`, for any website. Only uses `core` |
+| `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
 | `packages/search` | Search for visitors, in their own browser. Only uses `core` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
@@ -63,9 +64,10 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
    A message from a form comes from a stranger. Read it with `readMessage`, show it as text, and make no links from it except with `email` of `readMessage` and `phoneLink`.
 5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
-7. **Storage rules can do two database lookups per check.** A custom role already uses both.
-8. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
-9. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+7. **What is for members never goes where others can get it**: not in HTML, a cache, the sitemap, structured data, search or the preview. The website reads it only with `forMember`, and never keeps the answer.
+8. **Storage rules can do two database lookups per check.** A custom role already uses both.
+9. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
+10. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
 
 ## Languages
 

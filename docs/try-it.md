@@ -28,7 +28,7 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
-The website is plain HTML. To see the same one [made with Next.js](nextjs.md), use `npm run start:next` instead.
+The website is plain HTML. To see the same one [made with Next.js](nextjs.md), use `npm run start:next` instead. That one also has pages for members. Open **Club** and log in as `mila@example.com`, with the same password as the owner. Sem (`sem@example.com`) is still waiting.
 
 ## Next
 

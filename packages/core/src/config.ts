@@ -7,7 +7,7 @@ import { DESCRIBES, type Describes } from './describes.ts';
 import { checkForms, type Forms } from './forms.ts';
 import { safeImageAddress } from './links.ts';
 import type { WebsitePhoto } from './media.ts';
-import { LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
+import { accountPath, LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
 export type KnownAudience = 'public' | 'members';
@@ -82,6 +82,11 @@ export interface Config<T extends ContentTypes = ContentTypes> {
     timeZone?: string;
   };
   /**
+   * Lets visitors sign up and log in on the website, for pages that only members may see.
+   * `account` is the address of the page where they do that: `{ account: '/account' }`.
+   */
+  visitors?: { account: string };
+  /**
    * Photos that come with your website. Editors can choose them, also on Firebase's free plan,
    * where uploading isn't possible: `[{ address: '/photos/shop.jpg', alt: 'Our shop' }]`.
    */
@@ -100,6 +105,7 @@ const PATH_WITH_SLUG = /^(?:\/[\p{Ll}\p{Lo}\p{M}\p{N}-]+)*\/:slug$/u;
 export function defineConfig<const T extends ContentTypes>(config: Config<T>): Config<T> {
   const mistakes: string[] = [];
   const paths = new Map<string, string>();
+  const accounts = new Set<string>();
 
   if (!URL.canParse(config.site.url) || !/^https?:$/.test(new URL(config.site.url).protocol)) {
     mistakes.push(`site.url is "${config.site.url}", but must be a full address such as "https://example.com".`);
@@ -110,8 +116,19 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
   });
   const sound = { ...config, site: checkLanguages(config.site, mistakes) };
   const languages = languagesOf(sound);
+  const { visitors } = config;
+  if (visitors !== undefined) {
+    if (!PATH.test(visitors.account) || visitors.account === '/') {
+      mistakes.push(`visitors.account is "${visitors.account}", but must look like "/account".`);
+    } else {
+      for (const language of languages) accounts.add(accountPath(sound, language)!);
+    }
+  }
   for (const [name, type] of Object.entries(config.types)) {
     const at = `types.${name}`;
+    if (type.audience === 'members' && visitors === undefined) {
+      mistakes.push(`${at}.audience is "members", so visitors must be able to log in. Add visitors: { account: '/account' }.`);
+    }
     if (!NAME.test(name)) {
       mistakes.push(`${at}: use a name that starts with a small letter and has only letters and numbers, such as "newsPost".`);
     }
@@ -135,6 +152,7 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     for (const language of type.path === undefined ? [] : languages) {
       // With the real slugs filled in, two lists can only clash when their paths are the same.
       const path = pathIn(sound, type, language, ':slug')!;
+      if (accounts.has(path)) mistakes.push(`${at}.path is the same as visitors.account.`);
       const other = paths.get(path);
       if (other === name) continue;
       if (other !== undefined) mistakes.push(`${at}.path is the same as the path of "${other}"${language === languages[0] ? '' : ` in "${language}"`}.`);

@@ -21,6 +21,7 @@ export const COLLECTIONS = {
   roles: 'roles',
   settings: 'settings',
   visitors: 'visitors',
+  blocked: 'blocked',
   drafts: 'drafts',
   published: 'published',
   versions: 'versions',

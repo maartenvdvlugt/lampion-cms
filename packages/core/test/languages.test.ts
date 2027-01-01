@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  alternatesOf, changedDraft, countryOf, currencyOf, defineConfig, directionOf, field, formatsOf, inTitleOrder, isUpToDate,
+  accountPath, alternatesOf, changedDraft, countryOf, currencyOf, defineConfig, directionOf, field, formatsOf, inTitleOrder, isUpToDate,
   languageOfPath, newDraft, parseItem, publication, restoredDraft, slugKeys, toTranslate, withTranslation,
   type Changes, type Config, type Draft, type TranslationChanges,
 } from '../src/index.ts';
@@ -270,4 +270,11 @@ test('config: mistakes in languages are explained', () => {
   ] as const) {
     assert.ok(attempt(site, types).includes(says), `${says}\n${attempt(site, types)}`);
   }
+});
+
+test('visitors log in at an address in their own language', () => {
+  assert.equal(accountPath(config, 'nl-NL'), null);
+  const open = defineConfig({ ...config, visitors: { account: '/mijn-account' } });
+  assert.equal(accountPath(open, 'nl-NL'), '/mijn-account');
+  assert.equal(accountPath(open, 'de'), '/de/mijn-account');
 });

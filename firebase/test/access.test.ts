@@ -106,6 +106,13 @@ const DATABASE: Record<string, Row> = {
     update: [['owner'], (db) => updateDoc(doc(db, 'visitors/pending'), { audiences: { members: true } })],
     delete: [['owner', 'pending'], (db) => remove(db, 'visitors/pending')],
   },
+  'blocked': {
+    get: [['owner'], (db) => see(db, 'blocked/old@x.nl')],
+    list: [['owner'], list('blocked')],
+    create: [['owner'], (db) => put(db, 'blocked/new@x.nl', { blockedAt: now() })],
+    update: [[], (db) => put(db, 'blocked/old@x.nl', { blockedAt: now() })],
+    delete: [['owner'], (db) => remove(db, 'blocked/old@x.nl')],
+  },
   'drafts': {
     get: [TEAM, (db) => see(db, 'drafts/secret')],
     list: [TEAM, list('drafts')],
@@ -183,6 +190,7 @@ const works = async (request: Promise<unknown>): Promise<boolean> => {
 beforeEach(async () => {
   await withoutRules(async (db) => {
     await setDoc(doc(db, 'visitors/blocked'), { email: 'blocked@x.nl', audiences: {}, blocked: true, createdAt: now() });
+    await setDoc(doc(db, 'blocked/old@x.nl'), { blockedAt: now() });
     await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
