@@ -3,6 +3,7 @@ import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/aut
 import { LogIn, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
+import { ChooseLanguage } from './language.tsx';
 import { useSetup } from './setup.ts';
 import type { Texts } from './texts.ts';
 import { Action, Brand, useTitle } from './ui.tsx';
@@ -89,6 +90,7 @@ export function Login() {
         {forgot ? t.back : t.forgot}
       </Action>
       <p className="soft">{config.site.name}</p>
+      <ChooseLanguage />
     </main>
   );
 }

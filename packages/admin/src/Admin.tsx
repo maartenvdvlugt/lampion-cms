@@ -11,8 +11,10 @@ import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
 import { Pages } from './Pages.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
+import { ChooseLanguage } from './language.tsx';
 import { readRoute, to, useHash } from './route.ts';
 import { useSetup } from './setup.ts';
+import { saveLanguage } from './store.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
 type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' };
@@ -81,6 +83,10 @@ export function Admin({ uid }: { uid: string }) {
     </>
   );
 
+  const chooseLanguage = (
+    // Without a connection it still changes here, and Firebase saves it later.
+    <ChooseLanguage onChoose={(language) => void saveLanguage(db, uid, language).catch(() => {})} />
+  );
   let screen: ReactNode;
   if (open && route.screen === 'edit') {
     screen = <Edit key={open.id} page={open} at={route.at} onDone={(what) => tell(open, { what })} />;
@@ -102,6 +108,7 @@ export function Admin({ uid }: { uid: string }) {
           </nav>
         )}
         <Help />
+        {chooseLanguage}
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
           {t.menu.logOut}
         </Action>
@@ -141,6 +148,7 @@ export function Admin({ uid }: { uid: string }) {
         </nav>
         <div className="side low">
           <Help />
+          {chooseLanguage}
           <Action className="out" icon={LogOut} onPress={() => void logOut()}>
             {t.menu.logOut}
           </Action>

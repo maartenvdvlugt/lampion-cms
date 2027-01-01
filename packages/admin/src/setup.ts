@@ -2,13 +2,15 @@ import type { Config } from '@lampion-cms/core';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { createContext, useContext } from 'react';
-import type { Texts } from './texts.ts';
+import type { Language, Texts } from './texts.ts';
 
-/** What doesn't change while the admin is open. */
+/** What every screen can use. */
 export interface SetupValue {
   config: Config;
   /** The texts in the language of the admin. */
   t: Texts;
+  language: Language;
+  setLanguage: (language: Language) => void;
   auth: Auth;
   db: Firestore;
   /** The address of the website. */
