@@ -96,3 +96,4 @@ Also write down what you looked at and found in order, and what you couldn't che
 | 2027-01-01 | `238b366` | Areas A, B, C and E again: access, publishing and uploads | Three checks added to the admin. No change in the rules |
 | 2027-01-01 | `8b72571` | The details of Aikido's findings on access, publishing and uploads | Roles work by type, and ids can't clash. Two new questions above |
 | 2027-01-01 | `c413562` | Second scan by Aikido, all code, now with plug-ins, visitors and releases | 19 smaller findings. 16 fixed in #43, #44 and #45. The rest isn't ours to fix, or was no problem after all |
+| 2027-01-01 | `7c921a7` | Aikido's answer to those 16 fixes | 5 needed more: uploads, old addresses, left-out languages, password emails and requests from visitors. Done in #46 |

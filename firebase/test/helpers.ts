@@ -1,4 +1,5 @@
 /** Shared set-up: a small website with people in every position, inside the emulator. */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach } from 'node:test';
 import {
@@ -15,11 +16,12 @@ import {
   setDoc,
   setLogLevel,
   Timestamp,
+  updateDoc,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
-import { changedDraft, newDraft, publication, type Changes, type Draft, type Published, type Version, type What } from '../../packages/core/src/index.ts';
+import { changedDraft, emailDocuments, messageId, newDraft, publication, type Changes, type Draft, type Published, type Version, type What } from '../../packages/core/src/index.ts';
 
 // Refusals are expected here. Without this, each one prints a warning.
 setLogLevel('silent');
@@ -116,7 +118,7 @@ export const purge = (db: Firestore, uid: string, id: string, wrong: object = {}
 /** Asks to store a file, which has to happen before storing it. */
 export const askUpload = (uid: string, path: string, wrong: object = {}) => {
   const [, audience, id, kind] = /^media\/([^/]*)\/([^.]*)\.(.*)$/.exec(path)!;
-  return put(as(uid), `uploads/${id}`, { audience, kind, createdAt: now(), createdBy: uid, ...wrong });
+  return updateDoc(doc(as(uid), 'team', uid), { upload: { id, audience, kind, at: now(), ...wrong } });
 };
 
 /** Accepts an invitation the way the admin does. */
@@ -203,3 +205,14 @@ export function setUp(): void {
 
 export const remove = (db: Firestore, path: string) => deleteDoc(doc(db, path));
 export const see = (db: Firestore, path: string) => getDoc(doc(db, path));
+
+/** Asks for a login email the way the website and the admin do. `wrong` is for each of the two documents. */
+export const askEmail = (db: Firestore, place: number, request: Parameters<typeof emailDocuments>[1], turn = 0, wrong: { emails?: object; emailTurns?: object } = {}) => {
+  const id = messageId(new Date(), place);
+  const person = createHash('sha256').update(`${request.kind} ${'email' in request ? request.email : 'uid' in request ? request.uid : ''}`).digest('hex');
+  const batch = writeBatch(db);
+  for (const [name, one] of Object.entries(emailDocuments({ id, turn: `${id.split('-')[0]}-${person}-${turn}` }, request))) {
+    batch.set(doc(db, name, one.id), { ...one.data, createdAt: now(), ...wrong[name as keyof typeof wrong] });
+  }
+  return batch.commit();
+};

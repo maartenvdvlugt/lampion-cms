@@ -1,7 +1,7 @@
 /** Members in the admin, and what is only for them, against the real security rules. */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { deleteDoc, doc, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc, Timestamp, writeBatch, type Firestore } from 'firebase/firestore';
 import type { Draft, Published } from '../../packages/core/src/index.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
 import { NotWhatWasChecked } from '../../packages/admin/src/store.ts';
@@ -53,6 +53,19 @@ test('who waits, and who an owner decided about', async (t) => {
   assert.deepEqual((await look('old', 50))[0], []);
   // Someone who waits is found too, also when the list of requests is full.
   assert.deepEqual(uids((await look('pend', 50))[0]), ['pending waiting']);
+});
+
+test('between many requests, the one who waits longest comes first and everyone can be reached', async (t) => {
+  await withoutRules(async (db) => {
+    const batch = writeBatch(db);
+    for (let i = 0; i < 120; i++) batch.set(doc(db, `visitors/flood-${i}`), { email: `a${i}@x.nl`, name: 'a', audiences: {}, blocked: false, createdAt: Timestamp.fromMillis(Date.now() + 60_000 + i) });
+    await batch.commit();
+  });
+  const waiting = (count?: number) => first<Visitor[]>(t, (use) => watchWaiting(as('owner'), use, count));
+  const some = await waiting();
+  assert.equal(some.length, 100);
+  assert.deepEqual(some.slice(0, 3).map(({ uid }) => uid), ['pending', 'flood-0', 'flood-1']);
+  assert.equal((await waiting(201)).length, 121);
 });
 
 test('removing yourself does not get you past an owner who refuses you', async () => {

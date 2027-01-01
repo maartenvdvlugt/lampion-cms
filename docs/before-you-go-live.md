@@ -18,7 +18,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 ## The database is closed
 
 - [ ] In **Firestore**, **Rules** shows [the rules of Lampion](security-rules.md), without changes. Not sure? Run `npm run deploy:rules` again.
-- [ ] The three **Indexes** say **Enabled**.
+- [ ] The four **Indexes** say **Enabled**.
 - [ ] Open the admin in a private window. Without a login you see nothing.
 
 ## The admin is protected

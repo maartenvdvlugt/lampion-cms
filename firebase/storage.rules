@@ -4,7 +4,8 @@ rules_version = '2';
 //
 // Firebase allows at most two database lookups per check here. A team member with a custom role
 // already needs both, so a rule with a third lookup will not work. That is why firestore.rules decides
-// who may upload, in `uploads`, and this file only looks whether that happened.
+// who may upload, in `upload` of their own record in `team`. This file looks whether that happened, and
+// whether uploads are still on.
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -44,17 +45,19 @@ service firebase.storage {
 
       // Photos and PDF only. SVG and HTML files are refused, because they can contain scripts.
       // Firebase also calls replacing a file "create", so we check that there is none yet.
-      allow create: if isTeam()
+      allow create: if request.auth != null
         && resource == null
-        && isAskedFor(firestore.get(docPath('uploads', file.split('[.]')[0])).data)
+        // Fails for who isn't on the team any more.
+        && isAskedFor(firestore.get(docPath('team', request.auth.uid)).data.upload)
+        && firestore.get(docPath('settings', 'project')).data.uploads == true
         && audience.matches('^[a-z][a-z0-9-]{0,39}$')
         && file.matches('^[A-Za-z0-9_-]{20,64}[.](jpg|png|webp|avif|gif|pdf)$')
         // What the browser is told about a file always fits its name.
         && request.resource.contentType == kindOf(file)
         && request.resource.size <= 5 * 1024 * 1024;
       function isAskedFor(asked) {
-        return asked.createdBy == request.auth.uid
-          && asked.createdAt > request.time - duration.value(10, 'm')
+        return asked.id == file.split('[.]')[0]
+          && asked.at > request.time - duration.value(10, 'm')
           && asked.audience == audience
           && asked.kind == file.split('[.]')[1];
       }

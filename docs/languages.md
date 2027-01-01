@@ -123,7 +123,7 @@ A row in a list is found by its `id`, so a translation stays with its row when r
 - `withTranslation` changes one language, and gives the `translations` for `changedDraft`.
 - `publication` publishes everything, or only some languages: `{ main: false, translations: ['de'] }`. What isn't named stays as it is on the website.
 
-Anyone can read everything in a published item, also what no page shows. So a translation that visitors can't see isn't in there: one without a title, or of a language where the page is left out. `newDraft` and `changedDraft` keep it in `resting`, which only a draft has. `allTranslations(draft)` gives all of them together.
+Anyone can read everything in a published item, also what no page shows. So a translation that visitors can't see isn't in there: one without a title, or of a language where the page is left out. `newDraft` and `changedDraft` keep it in `resting`, which only a draft has. `allTranslations(draft)` gives all of them together. Leaving a page out of a language always goes along with the next publication, also when someone only chose another language.
 
 The history keeps all languages together: each version is exactly what was on the website. Putting an old version back therefore brings back its translations too. A language that was left out at the time keeps the text that is in the draft now.
 

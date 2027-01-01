@@ -1,5 +1,6 @@
 /** Every write the admin does. What is allowed is decided by firebase/firestore.rules, not here. */
 import {
+  allTranslations,
   baseOf,
   changedDraft,
   COLLECTIONS,
@@ -10,6 +11,8 @@ import {
   publication,
   restoredDraft,
   sectionOf,
+  settled,
+  slugKeys,
   type Config,
   type Draft,
   type Published,
@@ -126,53 +129,71 @@ export async function publishDraft(
   await withRetry(() => runTransaction(db, async (transaction) => {
     const draftPlace = doc(db, COLLECTIONS.drafts, page);
     const publishedPlace = doc(db, COLLECTIONS.published, page);
-    const draft = (await transaction.get(draftPlace)).data() as Draft | undefined;
+    const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
     if (published?.version === place.id) return;
-    if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
+    if (stored?.revision !== checked.revision) throw new NotWhatWasChecked();
     // Before looking at the addresses: see `/turns` in firestore.rules.
-    const turn = doc(db, COLLECTIONS.turns, draft.type);
+    const turn = doc(db, COLLECTIONS.turns, stored.type);
     await transaction.get(turn);
 
-    const languages = { main: what.main, translations: withWhatFollows(config, draft, what.translations, published === undefined) };
+    // Someone who writes around the admin can leave texts in the draft that no visitor may see.
+    const isSettled = isSame(settled(config, allTranslations(stored)).translations, stored.translations);
+    const draft = isSettled ? stored : changedDraft(config, stored, {}, { uid, now: serverTimestamp() as unknown });
+    const languages = { main: what.main, translations: withWhatFollows(config, draft, what.translations) };
     const copies = publication<unknown>(draft, published ?? newest?.version ?? null, { item: page, version: place.id }, { uid, now: serverTimestamp() }, languages);
     for (const language of [...(what.main ? [config.site.language] : []), ...what.translations]) {
       // Someone can also take a page out of a language. Then there is nothing to check.
       if (problemsIn(config, page, copies.published, language).some(({ code }) => code !== 'not-in-language')) throw new NotWhatWasChecked();
-      const slug = language === config.site.language ? copies.published.slug : copies.published.translations[language]?.slug;
-      if (slug && (await isTaken(db, config, draft, page, slug))) throw new NotWhatWasChecked();
     }
+    const slugs = await ownAddresses(db, config, copies.published, page);
+    copies.published.slugs = copies.version.slugs = slugs;
+    if (!isSettled) transaction.set(draftPlace, draft);
     transaction.set(turn, { at: serverTimestamp() });
     putOnWebsite(db, transaction, copies);
   }));
   return place.id;
 }
 
-/**
- * Leaving out "nl-NL" also leaves out "nl-BE", which has nothing of its own to publish then. And the
- * first time on the website, a country that is left out has to be left out right away.
- */
-function withWhatFollows(config: Config, draft: Draft, chosen: readonly string[], isFirst: boolean): string[] {
+/** Leaving out "nl-NL" also leaves out "nl-BE", which has nothing of its own to publish then. */
+function withWhatFollows(config: Config, draft: Draft, chosen: readonly string[]): string[] {
   const gone = (language: string) => !isIn(config, draft, language);
-  const follows = languagesOf(config).filter((language) => gone(language) && chosen.includes(baseOf(config, language) ?? ''));
-  const leftOut = isFirst ? Object.keys(draft.translations).filter((language) => draft.translations[language]!.hidden) : [];
-  return [...new Set([...chosen, ...follows, ...leftOut])];
+  const follows = languagesOf(config).filter((language) => {
+    const base = baseOf(config, language) ?? '';
+    return gone(language) && (chosen.includes(base) || draft.translations[base]?.hidden === true);
+  });
+  return [...new Set([...chosen, ...follows])];
 }
 
-/** Whether another item on the website has this address, now or in the past, in any language. Like `isTaken` of a list. */
-async function isTaken(db: Firestore, config: Config, { type }: Draft, item: string, slug: string): Promise<boolean> {
-  const addresses = [slug, ...languagesOf(config).slice(1).map((language) => `${language}/${slug}`)];
+/**
+ * Every address that this item keeps, now and from before. Another item can have taken an old one while
+ * this was off the website: then that one keeps it. When it took one that is needed now, nothing is
+ * published, and the editor chooses another address.
+ */
+async function ownAddresses(db: Firestore, config: Config, { type, slug, translations, slugs }: Published, item: string): Promise<string[]> {
+  const others = languagesOf(config).slice(1);
+  const now = new Set([...(slug === null ? [] : [slug]), ...Object.entries(translations).flatMap(([language, one]) => (one.slug === null ? [] : [`${language}/${one.slug}`]))]);
+  // Visitors in every language can use the address of the main language.
+  const sameAs = (address: string): string[] => {
+    const [last = '', language] = address.split('/').reverse();
+    return now.has(address) || language === undefined
+      ? [last, ...others.map((one) => `${one}/${last}`)]
+      : [address, ...slugKeys(config, language, last)];
+  };
+  const wanted = [...new Set(slugs.flatMap(sameAs))];
+  const taken = new Set<string>();
   // Firebase looks for at most 30 at a time.
-  for (let from = 0; from < addresses.length; from += 30) {
+  for (let from = 0; from < wanted.length; from += 30) {
     const same = query(
       collection(db, COLLECTIONS.published),
       where('type', '==', type),
-      where('slugs', 'array-contains-any', addresses.slice(from, from + 30)),
-      limit(2),
+      where('slugs', 'array-contains-any', wanted.slice(from, from + 30)),
     );
-    if ((await getDocs(same)).docs.some(({ id }) => id !== item)) return true;
+    for (const other of (await getDocs(same)).docs) if (other.id !== item) for (const one of (other.data() as Published).slugs) taken.add(one);
   }
-  return false;
+  const free = slugs.filter((address) => !sameAs(address).some((one) => taken.has(one)));
+  if ([...now].some((address) => !free.includes(address))) throw new NotWhatWasChecked();
+  return free;
 }
 
 function putOnWebsite(db: Firestore, transaction: Transaction, { published, version }: ReturnType<typeof publication<unknown>>): void {
@@ -327,9 +348,15 @@ export async function undoPublishing(
     const languages = Object.keys(live.translations);
     if (!languages.every((language) => isSame(live.translations[language], stored.translations[language]))) throw new NotWhatWasChecked();
 
+    const turn = doc(db, COLLECTIONS.turns, stored.type);
+    await transaction.get(turn);
+
     const draft = restoredDraft(config, stored, before.version, { uid, now: serverTimestamp() as unknown });
-    transaction.set(draftPlace, draft);
     const translations = Object.keys(before.version.translations);
-    putOnWebsite(db, transaction, publication<unknown>(draft, live, { item: page, version: place.id }, { uid, now: serverTimestamp() }, { translations }));
+    const copies = publication<unknown>(draft, live, { item: page, version: place.id }, { uid, now: serverTimestamp() }, { translations });
+    copies.published.slugs = copies.version.slugs = await ownAddresses(db, config, copies.published, page);
+    transaction.set(draftPlace, draft);
+    transaction.set(turn, { at: serverTimestamp() });
+    putOnWebsite(db, transaction, copies);
   }));
 }

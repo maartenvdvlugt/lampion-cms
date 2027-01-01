@@ -11,7 +11,7 @@ import { beforeEach, test } from 'node:test';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
 import { COLLECTIONS, messageId, ROLES } from '../../packages/core/src/index.ts';
 import {
-  as, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, purge, put, remove, see, setUp, storageAs,
+  as, askEmail, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, purge, put, remove, see, setUp, storageAs,
   storageWithoutRules, stranger, withoutRules,
 } from './helpers.ts';
 
@@ -34,6 +34,7 @@ const aboutFile = (who: string) => ({
   audience: 'public', kind: 'jpg', name: 'bike.jpg', alt: '', decorative: false, width: 800, height: 600, size: 9, createdAt: now(), createdBy: who,
 });
 const SENT = '100000-01';
+const TURN = `100000-${'a'.repeat(64)}-0`;
 const aMessage = () => ({ form: 'contact', language: 'en', fields: '{}', createdAt: now(), read: false });
 const words = (who: string) => ({ subject: 'a', text: 'b', button: 'c', after: '', updatedAt: now(), updatedBy: who });
 const NEWS = ['owner', 'editor', 'newsEditor'];
@@ -114,9 +115,17 @@ const DATABASE: Record<string, Row> = {
   'emails': {
     get: [[], (db) => see(db, `emails/${SENT}`)],
     list: [[], list('emails')],
-    create: [EVERYONE, (db) => put(db, `emails/${messageId(new Date(), 2)}`, { kind: 'password', email: 'a@x.nl', language: 'en', page: '', createdAt: now() })],
+    create: [EVERYONE, (db) => askEmail(db, 2, { kind: 'password', email: 'a@x.nl', language: 'en', page: '' })],
     update: [[], (db) => put(db, `emails/${SENT}`, { email: 'b@x.nl' })],
     delete: [[], (db) => remove(db, `emails/${SENT}`)],
+  },
+  // Only together with a request, which is `emails` above.
+  'emailTurns': {
+    get: [[], (db) => see(db, `emailTurns/${TURN}`)],
+    list: [[], list('emailTurns')],
+    create: [[], (db) => put(db, `emailTurns/${messageId(new Date(), 0).split('-')[0]}-${'a'.repeat(64)}-0`, { request: SENT, createdAt: now() })],
+    update: [[], (db) => put(db, `emailTurns/${TURN}`, { request: '100000-02', createdAt: now() })],
+    delete: [[], (db) => remove(db, `emailTurns/${TURN}`)],
   },
   // Only server functions write these two, and they go around the rules.
   'plugins': {
@@ -144,16 +153,9 @@ const DATABASE: Record<string, Row> = {
   'media': {
     get: [TEAM, (db) => see(db, `media/${FILE}`)],
     list: [TEAM, list('media')],
-    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `media/${'n'.repeat(20)}`, aboutFile(who))],
+    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `media/${letterOf(who).repeat(20)}`, aboutFile(who))],
     update: [['owner', 'editor', 'writer'], (db) => updateDoc(doc(db, `media/${FILE}`), { alt: 'A red bike' })],
     delete: [['owner'], (db) => remove(db, `media/${FILE}`)],
-  },
-  'uploads': {
-    get: [[], (db) => see(db, `uploads/${FILE}`)],
-    list: [[], list('uploads')],
-    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `uploads/${'n'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: who })],
-    update: [[], (db) => updateDoc(doc(db, `uploads/${FILE}`), { createdAt: now() })],
-    delete: [['editor'], (db) => remove(db, `uploads/${FILE}`)],
   },
   'visitors': {
     get: [['owner', 'member'], (db) => see(db, 'visitors/member')],
@@ -270,8 +272,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'purged/old-1'), { purgedAt: now(), purgedBy: 'owner', done: false });
     await setDoc(doc(db, 'versions/left'), { item: 'old-1' });
     await setDoc(doc(db, 'turns/news'), { at: now() });
-    await setDoc(doc(db, `uploads/${FILE}`), { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: 'editor' });
-    for (const who of EVERYONE.filter((one) => !['newsEditor', 'sly'].includes(one))) await setDoc(doc(db, `uploads/${letterOf(who).repeat(20)}`), { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: who });
+    for (const who of EVERYONE.filter((one) => !['newsEditor', 'sly'].includes(one))) if (TEAM.includes(who)) await updateDoc(doc(db, 'team', who), { upload: { id: letterOf(who).repeat(20), audience: 'public', kind: 'jpg', at: now() } });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
     for (const path of ['settings/rebuild', 'settings/emails', 'settings/emailTest', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
@@ -279,6 +280,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'plugins/email'), { workedAt: now() });
     await setDoc(doc(db, 'templates/password_en'), words('owner'));
     await setDoc(doc(db, `emails/${SENT}`), { takenAt: now() });
+    await setDoc(doc(db, `emailTurns/${TURN}`), { request: SENT, createdAt: now() });
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {

@@ -75,7 +75,7 @@ export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, uploadAddress, uploadsIn, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export {
-  askLoginEmail, EMAIL_COLOR, EMAIL_LENGTHS, EMAIL_PARTS, emailHtml, EMAILS, emailStyles, emailText, paragraphsOf, parseWords, standardWords, templateId, wordsFor,
+  askLoginEmail, emailDocuments, type EmailPlace, EMAIL_COLOR, EMAIL_LENGTHS, EMAIL_PARTS, emailHtml, EMAILS, emailStyles, emailText, paragraphsOf, parseWords, standardWords, templateId, wordsFor,
   type EmailLook, type EmailName, type EmailRequest, type EmailWords,
 } from './emails.ts';
 export {
@@ -96,6 +96,7 @@ export {
   type Piece,
   type PieceToTranslate,
   allTranslations,
+  settled,
   type Translation,
   type TranslationChanges,
   type Translations,

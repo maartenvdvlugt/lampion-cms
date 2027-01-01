@@ -178,6 +178,25 @@ export type EmailRequest =
   /** One of the three, to the owner who asks. */
   | { kind: 'test'; uid: string; language: string; name: EmailName };
 
+/** The place of one request: its own document, and one of the three turns that a person has in an hour. */
+export interface EmailPlace {
+  id: string;
+  turn: string;
+}
+/** How many emails one person gets in an hour. Also in `/emailTurns` in firestore.rules. */
+const MAX_EACH = 3;
+
+async function fingerprintOf(text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** The two documents of a request, by collection. Store them in one step, each with the time in `createdAt`. */
+export const emailDocuments = ({ id, turn }: EmailPlace, request: EmailRequest) => ({
+  emails: { id, data: { ...request, turn: turn.slice(-1) } },
+  emailTurns: { id: turn, data: { request: id } },
+});
+
 /** True for a color that white words on a button are easy to read on (WCAG 2.2, 4.5 to 1). */
 export function isButtonColor(color: string): boolean {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return false;
@@ -192,18 +211,24 @@ const asked = new Set<string>();
 /**
  * Asks for an email in our own words, and tells whether that worked. If not, let Firebase send its
  * standard one. The same again always gives false: then the first one didn't arrive, so it is
- * better to try the other way. `store` adds a document to `emails`, and fails when Firebase refuses.
+ * better to try the other way. `store` adds what `emailDocuments` gives, and fails when Firebase refuses:
+ * also when this person had three this hour already.
  */
 export async function askLoginEmail(
   request: Extract<EmailRequest, { kind: 'password' | 'confirm' }>,
-  store: (id: string, request: EmailRequest) => Promise<unknown>,
+  store: (place: EmailPlace, request: EmailRequest) => Promise<unknown>,
 ): Promise<boolean> {
   const who = request.kind === 'password' ? request.email.toLowerCase() : request.uid;
   if (asked.has(`${request.kind} ${who}`)) return false;
   asked.add(`${request.kind} ${who}`);
-  // Someone else can have the same place, so twice.
-  for (let tries = 0; tries < 2; tries++) {
-    const stored = store(messageId(new Date(), Math.floor(Math.random() * MAX_PER_HOUR)), request).then(() => true, () => false);
+  const asks = request.kind === 'password' ? { ...request, email: who } : request;
+  // Browsers only make a fingerprint on a safe address. Then Firebase's own email is fine.
+  const person = await fingerprintOf(`${request.kind} ${who}`).catch(() => null);
+  if (person === null) return false;
+  // Someone else can have the same place, so once more than there are turns.
+  for (let tries = 0; tries <= MAX_EACH; tries++) {
+    const id = messageId(new Date(), Math.floor(Math.random() * MAX_PER_HOUR));
+    const stored = store({ id, turn: `${id.split('-')[0]}-${person}-${tries % MAX_EACH}` }, asks).then(() => true, () => false);
     // Without a connection Firebase keeps waiting.
     const waited = new Promise<null>((resolve) => setTimeout(resolve, 8_000, null));
     const answer = await Promise.race([stored, waited]);

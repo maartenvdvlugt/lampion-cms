@@ -21,8 +21,12 @@ export interface OwnEmailWork extends EmailWork {
   auth: EmailWork['auth'] & Pick<Auth, 'getUserByEmail' | 'generatePasswordResetLink' | 'generateEmailVerificationLink'>;
 }
 
-/** What strangers can cause. Firebase's standard emails take over when it is full. */
-export const LOGIN_LIMIT: Limit = { hour: 30, day: 100, each: 3 };
+/**
+ * What strangers can cause. Firebase's standard emails take over when it is full. The rules already
+ * say how many fit in an hour, and for one person. So what they accepted isn't refused here: whoever
+ * asked doesn't hear that. Twice 30 in an hour, because the last ones of the hour before can come late.
+ */
+export const LOGIN_LIMIT: Limit = { hour: 60, day: 160, fullFrom: 100 };
 export const INVITE_LIMIT: Limit = { hour: 20, day: 50, each: 3 };
 /** How long Firebase's standard emails take over after something went wrong. */
 const PAUSE = 3_600_000;
@@ -78,8 +82,7 @@ export async function sendOwnEmail(work: OwnEmailWork, place: DocumentReference)
     }
   });
   if (!isSent) await pause('brokenUntil', Date.now() + PAUSE);
-  // Only what strangers cause can fill up. The rules then refuse, and Firebase's own email goes out. Also
-  // when it is full for one person: a stranger can ask for them, and they have to get an email too.
+  // Only what strangers cause can fill up. The rules then refuse, and Firebase's own email goes out.
   else if (ready.limit === LOGIN_LIMIT && turn.fullUntil !== null) await pause('fullUntil', turn.fullUntil);
   if (isSent && asked.kind === 'test') await health.update({ brokenUntil: null });
   await place.update({ problem });
@@ -175,8 +178,10 @@ async function lookOf({ db, config }: OwnEmailWork, { name, link, language }: Re
 
 /** Requests are only kept to count them. */
 async function forgetOld({ db }: OwnEmailWork): Promise<void> {
-  const old = await db.collection(COLLECTIONS.emails).where('createdAt', '<', Timestamp.fromMillis(Date.now() - KEEP)).limit(50).get();
-  const batch = db.batch();
-  for (const one of old.docs) batch.delete(one.ref);
-  if (!old.empty) await batch.commit();
+  for (const name of [COLLECTIONS.emails, COLLECTIONS.emailTurns]) {
+    const old = await db.collection(name).where('createdAt', '<', Timestamp.fromMillis(Date.now() - KEEP)).limit(50).get();
+    const batch = db.batch();
+    for (const one of old.docs) batch.delete(one.ref);
+    if (!old.empty) await batch.commit();
+  }
 }

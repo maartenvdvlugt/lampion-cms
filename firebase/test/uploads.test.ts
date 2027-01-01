@@ -18,6 +18,11 @@ const ready = (kind: Kind = 'jpg'): Ready => ({ blob: new Blob(['photo']), kind,
 const words = { name: 'canal', alt: ' A bike ', decorative: false };
 const add = (who = 'editor', audience = 'public') => upload(files(who), as(who), who, audience, ready(), words);
 const ID = 'n'.repeat(32);
+/** Asks to store that file first, which the rules want to see. */
+const putNote = async (who: string, id: string, data: ReturnType<typeof note>) => {
+  await withoutRules((db) => updateDoc(doc(db, 'team', who), { upload: { id, audience: data.audience, kind: data.kind, at: now() } }).catch(() => {}));
+  return put(as(who), `media/${id}`, data);
+};
 const note = (who = 'editor', wrong: object = {}) => ({
   audience: 'public', kind: 'jpg', name: 'x', alt: 'x', decorative: false, width: 800, height: 600, size: 10, createdAt: now(), createdBy: who, ...wrong,
 });
@@ -35,28 +40,31 @@ test('uploading stores the file and what is known about it', async () => {
 });
 
 test('notes about files: the team reads them, and only people who edit content write them', async () => {
-  await yes(put(as('editor'), `media/${ID}`, note()));
+  await no(put(as('editor'), `media/${ID}`, note())); // Never asked.
+  await yes(putNote('editor', ID, note()));
+  for (const wrong of [{ audience: 'members' }, { kind: 'pdf' }]) await no(put(as('editor'), `media/${ID}`, note('editor', wrong)));
   await yes(see(as('writer'), `media/${ID}`));
   for (const who of ['nobody', 'member', 'gold']) {
     await no(see(as(who), `media/${ID}`));
     await no(getDocs(collection(as(who), 'media')));
-    await no(put(as(who), `media/${'m'.repeat(32)}`, note(who)));
+    await no(putNote(who, 'm'.repeat(32), note(who)));
   }
-  await no(put(as('sly'), `media/${'m'.repeat(32)}`, note('sly')));
+  await no(putNote('sly', 'm'.repeat(32), note('sly')));
 });
 
 test('notes about files: the same kinds as in the content, and nothing strange', async () => {
   for (const [i, kind] of [...IMAGES, ...DOWNLOADS].entries()) {
-    await yes(put(as('editor'), `media/${String(i).repeat(32)}`, note('editor', { kind, width: null, height: null })));
+    await yes(putNote('editor', String(i).repeat(32), note('editor', { kind, width: null, height: null })));
   }
   const wrong = [
     { kind: 'svg' }, { audience: '../x' }, { name: 1 }, { name: 'x'.repeat(201) }, { alt: 'x'.repeat(1001) }, { decorative: 'no' },
     { width: 0 }, { height: '1' }, { size: 5 * 1024 * 1024 + 1 }, { createdBy: 'owner' }, { createdAt: new Date(0) }, { extra: 1 },
   ];
-  for (const part of wrong) await no(put(as('editor'), `media/${ID}`, note('editor', part)));
+  for (const part of wrong) await no(putNote('editor', ID, note('editor', part)));
   const { alt, ...incomplete } = note();
-  await no(put(as('editor'), `media/${ID}`, incomplete));
-  await no(put(as('editor'), 'media/short', note()));
+  await no(putNote('editor', ID, incomplete as ReturnType<typeof note>));
+  await no(putNote('editor', 'short', note()));
+  await yes(putNote('editor', ID, note()));
 });
 
 test('only the words of a file can change', async () => {

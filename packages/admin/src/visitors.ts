@@ -56,12 +56,13 @@ function follow(found: Query, use: (visitors: Visitor[]) => void): () => void {
 
 /** More than this don't fit on a badge. */
 export const MAX_WAITING = 100;
-export const watchWaiting = (db: Firestore, use: (visitors: Visitor[]) => void): (() => void) =>
-  follow(query(collection(db, COLLECTIONS.visitors), where('audiences', '==', {}), where('blocked', '==', false), limit(MAX_WAITING)), use);
+/** Who waits for an owner, the longest first. There can be more than `count`, so ask for one more to know. */
+export const watchWaiting = (db: Firestore, use: (visitors: Visitor[]) => void, count = MAX_WAITING): (() => void) =>
+  follow(query(collection(db, COLLECTIONS.visitors), where('audiences', '==', {}), where('blocked', '==', false), orderBy('createdAt'), limit(count)), use);
 
 /**
  * The ones an owner decided about, by email address. `find` is how that address starts. Then it is
- * everyone, because someone can make so many requests that a real one doesn't fit in `watchWaiting`.
+ * everyone, because between many requests a name is easier to find by its address.
  */
 export const watchVisitors = (
   db: Firestore,

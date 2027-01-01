@@ -1,17 +1,20 @@
 /** Emails in the words of the website. The plug-in sends them: see packages/plugins. No screens in here. */
 import {
-  askLoginEmail, COLLECTIONS, MAX_RECIPIENTS, PLUGIN_PROBLEMS, templateId,
-  type Config, type EmailName, type EmailRequest, type EmailWords, type PluginProblem,
+  askLoginEmail, COLLECTIONS, emailDocuments, MAX_RECIPIENTS, PLUGIN_PROBLEMS, templateId,
+  type Config, type EmailName, type EmailPlace, type EmailRequest, type EmailWords, type PluginProblem,
 } from '@lampion-cms/core';
 import { FirebaseError } from 'firebase/app';
 import { sendEmailVerification, sendPasswordResetEmail, type Auth, type User } from 'firebase/auth';
-import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import { newCode } from './team.ts';
 
 // ---------- For someone who logs in ----------
 
-const store = (db: Firestore) => (id: string, request: EmailRequest) =>
-  setDoc(doc(db, COLLECTIONS.emails, id), { ...request, createdAt: serverTimestamp() });
+const store = (db: Firestore) => (place: EmailPlace, request: EmailRequest) => {
+  const batch = writeBatch(db);
+  for (const [name, { id, data }] of Object.entries(emailDocuments(place, request))) batch.set(doc(db, name, id), { ...data, createdAt: serverTimestamp() });
+  return batch.commit();
+};
 const here = () => location.href.replace(/#.*$/, '');
 
 /** Sends a link for a new password. Says nothing about whether the address has a login. */

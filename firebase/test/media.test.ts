@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { deleteField, doc, updateDoc } from 'firebase/firestore';
 import { audienceOfUpload } from '../../packages/core/src/index.ts';
-import { as, askUpload, clearPhotos, inDays, manage, no, put, setUp, storageAs, storageWithoutRules, withoutRules, yes } from './helpers.ts';
+import { as, askUpload, clearPhotos, inDays, manage, no, now, put, setUp, storageAs, storageWithoutRules, withoutRules, yes } from './helpers.ts';
 
 setUp();
 
@@ -11,6 +12,8 @@ const photo = (audience: string, file = name('a')) => `media/${audience}/${file}
 const store = async (who: string | null, path: string, type = 'image/jpeg', bytes = 10) => {
   await storageAs(who).ref(path).put(new Uint8Array(bytes), { contentType: type });
 };
+/** As if this person asked, a minute ago. */
+const asked = (who: string, upload: object) => withoutRules((db) => updateDoc(doc(db, 'team', who), { upload: { at: inDays(0), ...upload } }));
 /** Asks as well, and tries to store it also when asking was refused. */
 const upload = async (who: string | null, path: string, type?: string, bytes?: number) => {
   if (who !== null) await askUpload(who, path).catch(() => {});
@@ -67,7 +70,7 @@ test('only photos and PDF, of a normal size, with an unguessable name', async ()
   const upload = async (who: string, path: string, type = 'image/jpeg', bytes = 10) => {
     const [, audience = '', file = ''] = path.split('/');
     const [id, kind = ''] = file.split('.');
-    if (id) await withoutRules((db) => put(db, `uploads/${id}`, { audience, kind, createdAt: inDays(0), createdBy: who }));
+    if (id) await asked(who, { id, audience, kind });
     await store(who, path, type, bytes);
   };
   const path = photo('public', name('e'));
@@ -100,14 +103,15 @@ test('storing a file only works after asking for exactly that file, while upload
   await yes(askUpload('editor', path));
   await no(store('owner', path)); // Someone else asked.
   await no(store('editor', photo('public', name('g'))));
+  await no(store('editor', photo('members', name('z'))));
   await no(store('editor', photo('members', `${'g'.repeat(20)}.pdf`), 'application/pdf'));
   await yes(store('editor', path));
 
-  for (const wrong of [{ createdBy: 'owner' }, { createdAt: inDays(1) }, { audience: 'Public' }, { kind: 'svg' }, { more: 1 }]) await no(askUpload('editor', photo('public', name('h')), wrong));
+  for (const wrong of [{ id: 'short' }, { at: inDays(1) }, { audience: 'Public' }, { kind: 'svg' }, { more: 1 }]) await no(askUpload('editor', photo('public', name('h')), wrong));
   // Asked too long ago.
-  await withoutRules((db) => put(db, `uploads/${'i'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: inDays(0), createdBy: 'editor' }));
+  await asked('editor', { id: 'i'.repeat(20), audience: 'public', kind: 'jpg' });
   await yes(store('editor', photo('public', name('i'))));
-  await withoutRules((db) => put(db, `uploads/${'j'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: inDays(-1), createdBy: 'editor' }));
+  await asked('editor', { id: 'j'.repeat(20), audience: 'public', kind: 'jpg', at: inDays(-1) });
   await no(store('editor', photo('public', name('j'))));
 
   await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: false }));
@@ -117,6 +121,24 @@ test('storing a file only works after asking for exactly that file, while upload
   }
   await withoutRules((db) => put(db, 'settings/project', {}));
   await no(askUpload('owner', photo('public', name('k'))));
+});
+
+test('switching uploads off also stops what was asked for before', async () => {
+  const path = photo('public', name('m'));
+  const about = { audience: 'public', kind: 'jpg', name: 'x', alt: '', decorative: false, width: 8, height: 6, size: 9, createdAt: now(), createdBy: 'editor' };
+  await yes(askUpload('editor', path));
+  await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: false }));
+  await no(store('editor', path));
+  await no(put(as('editor'), `media/${'m'.repeat(20)}`, about));
+  await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: true }));
+  await yes(store('editor', path));
+  await yes(put(as('editor'), `media/${'m'.repeat(20)}`, about));
+  // Stopping is always allowed, and nobody asks for someone else.
+  await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: false }));
+  await yes(updateDoc(doc(as('editor'), 'team/editor'), { upload: deleteField() }));
+  await yes(put(as('owner'), 'settings/project', { plan: 'blaze', uploads: true }));
+  await no(updateDoc(doc(as('owner'), 'team/editor'), { upload: { id: 'm'.repeat(20), audience: 'public', kind: 'jpg', at: now() } }));
+  await no(updateDoc(doc(as('editor'), 'team/editor'), { role: 'owner', upload: { id: 'm'.repeat(20), audience: 'public', kind: 'jpg', at: now() } }));
 });
 
 test('a photo is never replaced, and only an owner deletes it', async () => {

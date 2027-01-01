@@ -10,7 +10,7 @@ import { parseFields, type ValuesOf } from './fields.ts';
 import { languagesOf, pathIn, sameLanguage } from './languages.ts';
 import { audienceOfUpload, uploadsIn } from './media.ts';
 import { addAll, isObject, type Problem } from './problems.ts';
-import { allTranslations, contentIn, isIn, isSame, settled, slugIn, type Translations } from './translations.ts';
+import { allTranslations, contentIn, isIn, isSame, LEFT_OUT, settled, slugIn, type Translations } from './translations.ts';
 
 /** The version of the wrapper. Goes up when stored content has to be converted. */
 export const SCHEMA = 1;
@@ -30,10 +30,10 @@ export const COLLECTIONS = {
   orders: 'orders',
   messages: 'messages',
   media: 'media',
-  uploads: 'uploads',
   plugins: 'plugins',
   usage: 'usage',
   emails: 'emails',
+  emailTurns: 'emailTurns',
   templates: 'templates',
 } as const;
 
@@ -253,10 +253,15 @@ export function publication<Time>(
   const live = last !== null && 'firstPublishedAt' in last ? last : null;
   if (what.main === false && live === null) throw new Error('The main language has to be on the website first.');
   const translations: Translations = { ...live?.translations };
-  for (const language of what.translations ?? Object.keys({ ...translations, ...draft.translations })) {
+  // A language that is left out always comes along. Otherwise its texts stay where everyone can read them.
+  const leftOut = Object.keys(draft.translations).filter((language) => draft.translations[language]!.hidden === true);
+  for (const language of [...(what.translations ?? Object.keys({ ...translations, ...draft.translations })), ...leftOut]) {
     const translation = draft.translations[language];
     if (translation === undefined) delete translations[language];
     else translations[language] = translation;
+  }
+  for (const [language, { hidden }] of Object.entries(translations)) {
+    if (hidden === true) translations[language] = LEFT_OUT;
   }
   const from = what.main === false ? live! : draft;
   // Named one by one, so nothing about who wrote it ends up on the website.

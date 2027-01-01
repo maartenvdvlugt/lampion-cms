@@ -5,7 +5,7 @@ import { Button, Input, Label, TextField } from 'react-aria-components';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { Action, Ask, Explain, Go } from './ui.tsx';
-import { decide, forget, MAX_WAITING, watchSignUp, watchVisitors, type SignUp, type Visitor } from './visitors.ts';
+import { decide, forget, MAX_WAITING, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from './visitors.ts';
 
 const nameOf = ({ name, email }: Visitor) => name || email;
 const SOME = 50;
@@ -22,16 +22,24 @@ export function Waiting({ count }: { count: number }) {
   );
 }
 
-export function Visitors({ waiting }: { waiting: readonly Visitor[] }) {
+export function Visitors({ waiting: first }: { waiting: readonly Visitor[] }) {
   const { db, t } = useSetup();
   const [others, setOthers] = useState<{ visitors: Visitor[]; hasMore: boolean }>();
   const [signUp, setSignUp] = useState<SignUp>();
   const [count, setCount] = useState(SOME);
+  /** The first ones are there already, for the badge. Only who wants to see more of them, asks for more. */
+  const [more, setMore] = useState<{ count: number; visitors?: Visitor[] }>({ count: MAX_WAITING });
   const [find, setFind] = useState('');
   const [asking, setAsking] = useState<{ visitor: Visitor; what: 'off' | 'forget' }>();
   const [told, tell] = useState<{ text: string; failed: boolean }>();
   const message = useRef<HTMLParagraphElement>(null);
   useEffect(() => watchSignUp(db, setSignUp), [db]);
+  useEffect(
+    () => (more.count > MAX_WAITING ? watchWaiting(db, (visitors) => setMore((old) => ({ ...old, visitors })), more.count + 1) : undefined),
+    [db, more.count],
+  );
+  const waiting = (more.visitors ?? first).slice(0, more.count);
+  const hasMoreWaiting = more.visitors ? more.visitors.length > more.count : first.length >= MAX_WAITING;
   useEffect(() => watchVisitors(db, find, count, (visitors, hasMore) => setOthers({ visitors, hasMore })), [db, find, count]);
 
   const act = async (what: Promise<void>, text: string) => {
@@ -90,8 +98,13 @@ export function Visitors({ waiting }: { waiting: readonly Visitor[] }) {
       )}
       {find === '' && waiting.length > 0 && (
         <ul className="sheet who" aria-label={t.visitors.waiting}>
-          {waiting.toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), t.locale)).map(request)}
+          {waiting.map(request)}
         </ul>
+      )}
+      {find === '' && hasMoreWaiting && (
+        <Action about={t.visitors.waiting} onPress={() => setMore((old) => ({ ...old, count: old.count + MAX_WAITING }))}>
+          {t.media.more}
+        </Action>
       )}
       {mayFind && (
         <TextField className="find" type="search" value={find} onChange={setFind}>

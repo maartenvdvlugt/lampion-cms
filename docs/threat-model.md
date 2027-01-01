@@ -27,7 +27,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 
 | Path | Who can read it | Who can change it |
 | --- | --- | --- |
-| `team` | Owners, and you your own record | Owners. You only your own name and language. Joining needs an invitation |
+| `team` | Owners, and you your own record | Owners. You only your own name and language, and `upload`. Joining needs an invitation. With `upload`, who may edit asks to store one file in the next 10 minutes, while uploads are on. The admin removes it afterwards |
 | `invites` | Owners, and the person it is for, with the code | Owners. Using one removes it |
 | `roles` | The team | Nobody yet |
 | `settings/visitors` | Everyone | Owners |
@@ -37,6 +37,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `settings/emails` | Owners | Owners. Who gets an email for each message, at most five, and whether login emails are in our own words. That only after an email really went out |
 | `templates` | Owners | Owners. The words of those emails, as plain text with a maximum |
 | `emails` | Only whether your own request worked | Nobody changes one. Everyone can ask for a new password while our own emails are on, at most 30 times an hour together. Who logged in can ask to confirm their own address, and owners can send an invitation or a test |
+| `emailTurns` | Nobody. It holds a fingerprint of an address, for a day | Everyone, only together with a request in `emails`. Each person has three turns an hour for each kind of email |
 | `settings/emailTest` | Nobody | Owners. It only holds the time and their own id, and sends a test to themselves |
 | `plugins` | Owners. Only whether a plug-in works | Only the plug-in |
 | `usage` | Nobody. It counts what a plug-in did | Only the plug-in |
@@ -49,9 +50,8 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `versions` | The team | Nobody. Publishing adds one. Owners delete them, only after the item itself is deleted for good |
 | `turns` | Who may publish that type | Who may publish that type. It only holds the time, so two people can't publish the same address at once |
 | `orders` | Everyone. It only holds ids | Who may publish that type |
-| `media` | The team. It is what we know about each file, such as its description | Who may edit adds, and changes only the words. Owners delete |
-| `uploads` | Nobody | Who may edit, while uploads are on. It asks to store one file, in the next 10 minutes, and the admin removes it afterwards |
-| `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who asked for it in `uploads` adds. Nobody replaces. Owners delete |
+| `media` | The team. It is what we know about each file, such as its description | Who asked to store that file adds, while uploads are on. Who may edit changes only the words. Owners delete |
+| `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who asked for it in `team` adds, while uploads are still on. Nobody replaces. Owners delete |
 
 `access.test.ts` tries every one of these as every kind of person, from a stranger to an owner.
 
@@ -85,9 +85,11 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/website.test.ts`: files for members
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
+- `firebase/test/visitors.test.ts`: between many requests, the one who waits longest comes first and everyone can be reached
 - `firebase/test/visitors.test.ts`: removing yourself does not get you past an owner who refuses you
 - `packages/core/test/languages.test.ts`: publishing: what visitors can not see in a language is never on the website
 - `firebase/test/admin.test.ts`: a language that is left out takes its texts off the website
+- `firebase/test/admin.test.ts`: texts of a left-out language never go on the website, also when a draft still has them
 - `firebase/test/visitors.test.ts`: an old text that was for members never becomes public by itself
 - `firebase/test/visitors.test.ts`: a page that became members-only does not become public again with one click
 - `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
@@ -100,7 +102,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 
 On purpose: the whole team can read all drafts.
 
-What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. A public page that becomes members-only is still there for a few seconds, and someone may have kept a copy. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up".
+What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. A public page that becomes members-only is still there for a few seconds, and someone may have kept a copy. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up". With many addresses someone can also send many requests. The one who waits longest comes first, an owner can go through all of them or look for an address, and can close sign-up.
 
 Also, to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
 
@@ -108,7 +110,7 @@ Also, to show a members' photo in the admin, Firebase makes a link that works fo
 
 Publish outside your part of the website, take the place of another page, publish something nobody saved, or rewrite the history.
 
-What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy, and it stays as long as the item exists. What an owner deletes for good never comes back under the same id. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
+What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy, and it stays as long as the item exists. What an owner deletes for good never comes back under the same id. The admin checks the newest draft and all its addresses again while it publishes, also the old ones, and not only on the screen.
 
 - `firebase/test/content.test.ts`: only the saved draft can go on the website
 - `firebase/test/content.test.ts`: every language can be published on its own, and only as it was saved
@@ -123,6 +125,7 @@ What stops it: only the saved draft can be published, together with a copy in th
 - `firebase/test/admin.test.ts`: something that was off the website does not come back with an older text
 - `firebase/test/admin.test.ts`: an address that is used already is not published, also when the screen missed it
 - `firebase/test/admin.test.ts`: two people publish the same address at the same moment: only one gets it
+- `firebase/test/admin.test.ts`: back on the website after it was taken off: an old address that someone else has now stays theirs
 
 What stays: an editor whose login is stolen can publish what that editor can publish. The history shows what changed, and one click puts the old version back. The rules can't search, so someone who goes around the admin can publish an address that is in use already.
 
@@ -174,6 +177,7 @@ Or by storing many files, with the login of an editor.
 Nothing stops this completely. Files can only be stored while an owner has uploads on. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
 
 - `firebase/test/media.test.ts`: storing a file only works after asking for exactly that file, while uploads are on
+- `firebase/test/media.test.ts`: switching uploads off also stops what was asked for before
 - `examples/test-next/next.test.ts`: the website stays online when Firestore refuses, also right after a refresh
 
 ### 8. Come in through the Firebase project or a package
@@ -217,7 +221,7 @@ What stays: whoever fills the 30 places of an hour keeps real visitors out until
 
 What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the service in the config, and doesn't follow when that sends it on. Emails only go to the address that someone on the team logs in with, and the plug-in looks up who is on the team right then.
 
-[Login emails in our own words](plug-ins.md#login-emails-and-invitations-in-your-own-words) are different: a stranger can ask for one. So the request only has an address, a language and a page to go back to. The email only goes to the address of a login that exists, Firebase makes the link, and the page has to be on the website or the admin. What was asked is deleted right away. The words come from an owner, and never become HTML. When the service fails or a limit is reached, also the limit for one person, Firebase's standard emails take over, so nobody can keep others from a new password this way.
+[Login emails in our own words](plug-ins.md#login-emails-and-invitations-in-your-own-words) are different: a stranger can ask for one. So the request only has an address, a language and a page to go back to. The email only goes to the address of a login that exists, Firebase makes the link, and the page has to be on the website or the admin. What was asked is deleted right away. The words come from an owner, and never become HTML. When the service fails or a limit is reached, Firebase's standard emails take over. The rules count how many one person gets. So whoever asks for a fourth hears that right away, and Firebase sends its own: nobody can keep others from a new password this way.
 
 - `firebase/test/plugins.test.ts`: only an owner can ask to build the website again, and only that
 - `firebase/test/plugins.test.ts`: only a plug-in says whether it works, and only owners read it
@@ -229,12 +233,14 @@ What stops it: the key is never in the code, the database, the admin or the log.
 - `firebase/test-plugins/email.test.ts`: email: says what is wrong, without the key or an address
 - `firebase/test/plugins.test.ts`: own emails: only after one really went out, and only an owner switches them on
 - `firebase/test/plugins.test.ts`: own emails: anyone can ask for a new password, at most 30 an hour, and nobody can read it
+- `firebase/test/plugins.test.ts`: own emails: a fourth request for one person is refused right away, whoever asks
+- `firebase/test/plugins.test.ts`: own emails: who asks hears that there is no turn left, so Firebase can send its own
 - `firebase/test/plugins.test.ts`: own emails: while they are broken or full, and when they are off, Firebase sends its own
 - `firebase/test/plugins.test.ts`: own emails: someone confirms only their own address, and only owners invite
 - `firebase/test/plugins.test.ts`: own emails: an owner writes the words, with a maximum and nothing else
 - `firebase/test-plugins/own-emails.test.ts`: own emails: a new password, in the words of the website, only to the address of the login
 - `firebase/test-plugins/own-emails.test.ts`: own emails: the button never leads to another website
-- `firebase/test-plugins/own-emails.test.ts`: own emails: one person gets at most three an hour, and when it is full Firebase takes over
+- `firebase/test-plugins/own-emails.test.ts`: own emails: what the rules accepted goes out, and when a day is full Firebase takes over
 - `packages/core/test/emails.test.ts`: emails: words from an owner never become HTML, and the button never another link
 - `firebase/test-plugins/functions.test.ts`: plug-ins: no function can be called from the internet, and each has only its own secret
 

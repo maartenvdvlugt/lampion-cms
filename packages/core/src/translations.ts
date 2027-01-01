@@ -136,6 +136,9 @@ export function isIn(config: Config, raw: Source, language: string): boolean {
   return base === undefined ? !isEmpty(valuesIn(raw, language).title) : isIn(config, raw, base);
 }
 
+/** All that the website says about a language that is left out. */
+export const LEFT_OUT: Translation = { slug: null, values: {}, madeFrom: {}, files: [], hidden: true };
+
 /**
  * Keeps apart what visitors can't see: a language that is left out, or that has no title yet.
  *
@@ -151,7 +154,7 @@ export function settled(config: Config, all: Translations): { translations: Tran
       translations[language] = one;
     } else {
       resting[language] = one;
-      if (one.hidden === true) translations[language] = { slug: null, values: {}, madeFrom: {}, files: [], hidden: true };
+      if (one.hidden === true) translations[language] = LEFT_OUT;
     }
   }
   return { translations, resting };

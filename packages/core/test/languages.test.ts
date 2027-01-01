@@ -219,6 +219,19 @@ test('publishing: what visitors can not see in a language is never on the websit
   }
   assert.equal(publication(leftOut, null, ids, by).published.translations.de?.hidden, true);
 
+  // Taking a language off the website never waits until someone chooses that language.
+  const visible = translate(leftOut, 'de', { hidden: false });
+  const live = publication(visible, null, ids, by).published;
+  assert.equal(secret(live), true);
+  const without = translate(visible, 'de', { hidden: true });
+  for (const what of [{ translations: [] }, { main: false, translations: ['en-GB'] }]) {
+    const { published, version } = publication(without, live, ids, by, what);
+    assert.deepEqual([secret(published), secret(version), published.translations.de], [false, false, { slug: null, values: {}, madeFrom: {}, files: [], hidden: true }]);
+  }
+  // Also when something else than Lampion stored the draft, or what is on the website.
+  const whole = { ...without, translations: { de: { ...live.translations.de!, hidden: true } } };
+  assert.equal(secret(publication(whole, { ...live, translations: whole.translations }, ids, by, { translations: [] }).published), false);
+
   // Nothing is lost: it is still there to translate, after every save, and when it is shown again.
   const german = (draft: Draft) => toTranslate(plain, plain.types.bikes!, draft, 'de').find(({ path }) => path === 'title')?.value;
   assert.equal(german(changedDraft(plain, leftOut, { title: 'Andere fiets' }, by)), 'Geheim');
