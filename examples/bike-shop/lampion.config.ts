@@ -9,7 +9,7 @@ const heading = field.text({
 const photo = field.image({ label: 'Photo', shape: '16:9' });
 
 export default defineConfig({
-  site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'en', country: 'NL', currency: 'EUR' },
+  site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'en', country: 'NL', currency: 'EUR', timeZone: 'Europe/Amsterdam' },
   types: {
     home: {
       label: 'Home page',
@@ -50,12 +50,13 @@ export default defineConfig({
       about: 'Opening hours, phone number, email, address',
       amount: 'one',
       path: '/contact',
+      describes: 'location',
       fields: {
         heading,
         hours: field.openingHours({ label: 'Opening hours' }),
-        phone: field.text({ label: 'Phone number', format: 'phone' }),
-        email: field.text({ label: 'Email address', format: 'email' }),
-        address: field.longText({ label: 'Address' }),
+        phone: field.phone({ label: 'Phone number' }),
+        email: field.email({ label: 'Email address' }),
+        address: field.address({ label: 'Address' }),
         photo,
       },
     },

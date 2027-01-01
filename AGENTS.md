@@ -1,6 +1,6 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history). Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists). Don't describe planned parts as if they work.
 
 ## Commands
 
@@ -21,7 +21,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts` and `editing.ts` hold the logic, `store.ts` every write, `texts.ts` every word on the screens, the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write, `texts.ts` every word on the screens, the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
@@ -45,7 +45,7 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
    - paths and kinds of files: `packages/core/src/media.ts` and `storage.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
-5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content.
+5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **Storage rules can do two database lookups per check.** A custom role already uses both.
 8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.

@@ -192,7 +192,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   const [theirs, mine] = conflict ? compare(t, part, conflict.theirs, state.values[path], false) : [];
   const Icon = iconOf(field);
   const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : FieldInput;
-  const isLine = ['text', 'longText', 'number', 'price', 'date', 'choice'].includes(field.kind);
+  const isLine = ['text', 'longText', 'email', 'phone', 'number', 'price', 'date', 'dateTime', 'choice'].includes(field.kind);
   const label: ReactNode = (
     <>
       <Icon className="ic" aria-hidden />

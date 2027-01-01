@@ -5,8 +5,10 @@
  * them, and `parseFields` turns anything it gets into values of the right kind.
  */
 import { isEmptyText, parseBlocks, uniqueId, type Block } from './blocks.ts';
+import { isEmail, isPhone, parseAddress, type Address } from './contact.ts';
 import { safeLink } from './links.ts';
 import { parseDownload, parseImage, type Download, type Image } from './media.ts';
+import { isDate, isDateTime } from './moments.ts';
 import { isObject, type Parsed, type Problem } from './problems.ts';
 
 interface Base {
@@ -28,7 +30,6 @@ interface Base {
 
 export interface TextField extends Base {
   kind: 'text';
-  format?: 'email' | 'phone';
   maxLength?: number;
 }
 export interface LongTextField extends Base {
@@ -63,6 +64,19 @@ export interface YesNoField extends Base {
 export interface DateField extends Base {
   kind: 'date';
 }
+/** A day with a time, such as when an event starts. */
+export interface DateTimeField extends Base {
+  kind: 'dateTime';
+}
+export interface EmailField extends Base {
+  kind: 'email';
+}
+export interface PhoneField extends Base {
+  kind: 'phone';
+}
+export interface AddressField extends Base {
+  kind: 'address';
+}
 export interface ChoiceField<Option extends string = string> extends Base {
   kind: 'choice';
   /** What is stored, with the words the editor sees. */
@@ -84,6 +98,10 @@ export type SimpleField =
   | PriceField
   | YesNoField
   | DateField
+  | DateTimeField
+  | EmailField
+  | PhoneField
+  | AddressField
   | ChoiceField
   | LinkField;
 
@@ -109,6 +127,10 @@ export const field = {
   price: (options: Omit<PriceField, 'kind'>): PriceField => ({ kind: 'price', ...options }),
   yesNo: (options: Omit<YesNoField, 'kind'>): YesNoField => ({ kind: 'yesNo', ...options }),
   date: (options: Omit<DateField, 'kind'>): DateField => ({ kind: 'date', ...options }),
+  dateTime: (options: Omit<DateTimeField, 'kind'>): DateTimeField => ({ kind: 'dateTime', ...options }),
+  email: (options: Omit<EmailField, 'kind'>): EmailField => ({ kind: 'email', ...options }),
+  phone: (options: Omit<PhoneField, 'kind'>): PhoneField => ({ kind: 'phone', ...options }),
+  address: (options: Omit<AddressField, 'kind'>): AddressField => ({ kind: 'address', ...options }),
   choice: <const Option extends string>(
     options: Omit<ChoiceField<Option>, 'kind'>,
   ): ChoiceField<Option> => ({ kind: 'choice', ...options }),
@@ -153,7 +175,7 @@ export type ValueOf<F> = F extends ListField<infer Inner>
   ? ({ id: string } & { -readonly [Key in keyof Inner]: ValueOf<Inner[Key]> })[]
   : F extends ChoiceField<infer Option>
     ? Option | null
-    : F extends TextField | LongTextField
+    : F extends TextField | LongTextField | EmailField | PhoneField
       ? string
       : F extends RichTextField
         ? Block[]
@@ -167,8 +189,10 @@ export type ValueOf<F> = F extends ListField<infer Inner>
               ? Price | null
             : F extends YesNoField
               ? boolean
-              : F extends DateField
+              : F extends DateField | DateTimeField
                 ? string | null
+                : F extends AddressField
+                  ? Address | null
                 : F extends LinkField
                   ? Link | null
                   : F extends OpeningHoursField
@@ -177,17 +201,8 @@ export type ValueOf<F> = F extends ListField<infer Inner>
 
 export type ValuesOf<F extends Fields> = { -readonly [Key in keyof F]: ValueOf<F[Key]> };
 
-const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
-const PHONE = /^\+?[0-9][0-9 ()./-]{2,30}$/;
 export const CURRENCY = /^[A-Z]{3}$/;
 const TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
-
-const isDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  // 30 February would silently become 2 March.
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
-};
 
 function parseField(definition: Field, raw: unknown, path: string, problems: Problem[]): unknown {
   const problem = (code: Problem['code'], at = path) => problems.push({ path: at, code });
@@ -205,11 +220,21 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
       if (definition.maxLength !== undefined && value.length > definition.maxLength) {
         problem('too-long');
       }
-      if (definition.kind === 'text' && value !== '') {
-        if (definition.format === 'email' && !EMAIL.test(value)) problem('bad-email');
-        if (definition.format === 'phone' && !PHONE.test(value)) problem('bad-phone');
-      }
       return value;
+    }
+    case 'email':
+    case 'phone': {
+      if (!missing && typeof raw !== 'string') problem('wrong-kind');
+      const value = typeof raw === 'string' ? raw : '';
+      required(value.trim() === '');
+      if (value.trim() !== '' && definition.kind === 'email' && !isEmail(value.trim())) problem('bad-email');
+      if (value.trim() !== '' && definition.kind === 'phone' && !isPhone(value.trim())) problem('bad-phone');
+      return value;
+    }
+    case 'address': {
+      const address = parseAddress(raw, path, problems);
+      required(address === null);
+      return address;
     }
     case 'richText': {
       const blocks = parseBlocks(raw, path);
@@ -258,6 +283,13 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
       required(missing);
       if (missing) return null;
       if (typeof raw === 'string' && isDate(raw)) return raw;
+      problem('bad-date');
+      return null;
+    }
+    case 'dateTime': {
+      required(missing);
+      if (missing) return null;
+      if (typeof raw === 'string' && isDateTime(raw)) return raw;
       problem('bad-date');
       return null;
     }

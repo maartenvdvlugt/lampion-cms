@@ -27,7 +27,7 @@ export default defineConfig({
       fields: {
         heading: field.text({ label: 'Heading', required: true }),
         hours: field.openingHours({ label: 'Opening hours' }),
-        phone: field.text({ label: 'Phone number', format: 'phone' }),
+        phone: field.phone({ label: 'Phone number' }),
       },
     },
   },
@@ -65,10 +65,11 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 3. Choose **Preview** to see the page with your change. Visitors don't see it yet.
 4. Choose **Check and publish**, and then **Publish**.
 5. Choose **See it** to open the example website with your new price. Or choose **Put the old version back**. **History** has every version.
+6. Open **News** and choose **New post**. Or open **Bikes for sale**, move a bike with the arrows, and choose **Publish order**.
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
-Not there yet: lists such as news, and uploading photos.
+Not there yet: uploading photos and files, adding people, and settings.
 
 ## Work on Lampion
 
@@ -85,6 +86,7 @@ The first run downloads the rest of the test version, about 190 MB in total. To 
 | --- | --- |
 | [How Lampion is built](docs/architecture.md) | Which part goes where, and why |
 | [The content model](docs/content-model.md) | Types, fields, and how content is stored |
+| [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |

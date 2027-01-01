@@ -25,7 +25,7 @@ Three choices explain most of it:
 | `firebase` | Security rules and their tests | Here |
 | `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
-| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists |
 | `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |

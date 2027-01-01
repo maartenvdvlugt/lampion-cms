@@ -4,7 +4,7 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { askForPreview, DAYS, formatsOf, inOrder, parseItem, slugKeys, type Block, type Item, type TextPiece } from '@lampion-cms/core';
+import { askForPreview, DAYS, formatsOf, inOrder, parseItem, phoneLink, slugKeys, structuredData, type Block, type Item, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
@@ -91,6 +91,9 @@ if (page === null) {
 } else {
   document.title = page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`;
   add(document.head, 'meta', '', { name: 'description', content: page.description });
+  // Tells search engines what this page is about.
+  const data = structuredData(config, page);
+  if (data) add(document.head, 'script', data, { type: 'application/ld+json' });
   show(page);
   if (page.type === 'newsPage') showList(await readList('news'));
   if (page.type === 'bikesPage') showList(await readList('bikes'));
@@ -120,9 +123,9 @@ function show(item: NonNullable<typeof page>): void {
   if (factOf(item)) add(words, 'p', factOf(item));
   if (item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage') add(words, 'p', item.fields.text);
   if (item.type === 'contact') {
-    add(words, 'p', item.fields.address);
-    const { phone, email } = item.fields;
-    if (phone) add(add(words, 'p'), 'a', phone, { href: `tel:${phone.replace(/[^+\d]/g, '')}` });
+    const { address, phone, email } = item.fields;
+    if (address) add(words, 'p', formatsOf(config, item.language).address(address).join('\n'));
+    if (phone) add(add(words, 'p'), 'a', phone, { href: phoneLink(phone) });
     if (email) add(add(words, 'p'), 'a', email, { href: `mailto:${email}` });
   }
   // Uploaded photos come with the Media screen of the admin.

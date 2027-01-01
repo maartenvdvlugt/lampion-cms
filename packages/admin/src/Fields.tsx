@@ -1,9 +1,10 @@
 /** The input for each kind of field. */
-import { DAYS, parseFields, slugFrom, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
-import { AlignLeft, Clock, Calendar, Hash, Image as Photo, Link2, List, ListChecks, Mail, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
+import { AlignLeft, Calendar, CalendarClock, Clock, Hash, Image as Photo, Link2, List, ListChecks, Mail, MapPin, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, NumberField, TextArea, TextField } from 'react-aria-components';
 import { Blocks, Line, LinkLine } from './Blocks.tsx';
+import { AddressInput, ContactInput, DateTimeInput } from './ContactFields.tsx';
 import { inWords, MAX_DESCRIPTION } from './content.ts';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
@@ -12,7 +13,15 @@ import { Action, Explain, useBin } from './ui.tsx';
 export function iconOf(field: Field): LucideIcon {
   switch (field.kind) {
     case 'text':
-      return field.format === 'email' ? Mail : field.format === 'phone' ? Phone : Type;
+      return Type;
+    case 'email':
+      return Mail;
+    case 'phone':
+      return Phone;
+    case 'address':
+      return MapPin;
+    case 'dateTime':
+      return CalendarClock;
     case 'longText':
       return AlignLeft;
     case 'image':
@@ -58,6 +67,13 @@ export function FieldInput(props: InputProps) {
     case 'text':
     case 'longText':
       return <Words {...(props as Of<'text' | 'longText', string>)} />;
+    case 'email':
+    case 'phone':
+      return <ContactInput kind={props.field.kind} {...(props as InputProps<Field, string>)} />;
+    case 'address':
+      return <AddressInput {...(props as InputProps<Field, Address | null>)} />;
+    case 'dateTime':
+      return <DateTimeInput {...(props as InputProps<Field, string | null>)} />;
     case 'richText':
       return <Blocks {...(props as Of<'richText', Block[]>)} />;
     case 'image':
@@ -227,7 +243,6 @@ export function SlugInput({ id, labelledBy, describedBy, invalid, value, onChang
 }
 
 function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }: Of<'text' | 'longText', string>) {
-  const format = field.kind === 'text' ? field.format : undefined;
   return (
     <TextField
       id={id}
@@ -236,7 +251,6 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       isInvalid={invalid}
       value={value}
       onChange={onChange}
-      {...(format && { inputMode: format === 'phone' ? 'tel' : 'email' })}
       // The security rules refuse anything longer.
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
       {...(id === 'part-title-in' && { maxLength: 200 })}

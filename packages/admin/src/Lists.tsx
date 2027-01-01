@@ -72,7 +72,7 @@ export function ListScreen({ list, news, onNews }: { list: ItemList; news: News 
         <div className="sheet">
           {!list.byHand && (
             <div className="cols" aria-hidden="true">
-              <span>{t.edit.title}</span>
+              <span>{type?.titleLabel ?? t.edit.title}</span>
               <span>{t.pages.status}</span>
               <span>{t.pages.lastPublished}</span>
             </div>
@@ -140,7 +140,7 @@ function Item({ list, row, name }: { list: ItemList; row: Row; name: string }) {
     : [];
   // What the list is sorted by, or else the first short fact, such as a price.
   const sortedBy = typeof type?.order === 'object' ? type.order.field : undefined;
-  const fact = sortedBy ?? Object.keys(type?.fields ?? {}).find((key) => ['date', 'price', 'number'].includes(type?.fields[key]?.kind ?? ''));
+  const fact = sortedBy ?? Object.keys(type?.fields ?? {}).find((key) => ['date', 'dateTime', 'price', 'number'].includes(type?.fields[key]?.kind ?? ''));
   const field = fact === undefined ? undefined : type?.fields[fact];
   const about = field && fact ? inWords(t, field, valuesOf(config, list.type, row.draft)[`fields.${fact}`]) : '';
   return (

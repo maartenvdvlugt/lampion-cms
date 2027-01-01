@@ -16,10 +16,15 @@ A type is one page, or a kind of item you have many of.
 | `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in |
 | `order` | The order of a list on the website. See [Lists](#lists) |
+| `itemLabel` | What one item of a list is called, such as "post". The admin makes "New post" of it |
+| `titleLabel` | What the title of an item is called, such as "Name". Without it: "Title" |
+| `describes` | What the items are, for search engines: `'product'`, `'event'` and so on. See [Ready-made sets](ready-made-sets.md#tell-search-engines-what-it-is) |
 | `fields` | What can be filled in |
 
 > [!IMPORTANT]
 > Choose the name, `amount` and `section` of a type once. They are stored with the content, so after a change the website no longer shows what was made before. You can change labels, paths and fields at any time.
+
+For a blog, products, events, a team, locations and questions, you can start from a [ready-made set](ready-made-sets.md).
 
 ## Lists
 
@@ -40,7 +45,7 @@ blog: { label: 'Blog', amount: 'many', path: '/blog/:slug', order: { field: 'dat
 | `{ field: 'date', first: 'highest' }` | By a date, number or text field. This puts the newest first |
 | `'by hand'` | The editor decides |
 
-An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as it is saved. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
+An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as the editor chooses **Publish order**. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
 
 ## Fields
 
@@ -48,7 +53,7 @@ Every field has a `label`, and can have a `hint`, `required` and `localized`. Th
 
 | Field | For | Your website gets |
 | --- | --- | --- |
-| `field.text` | One line. Options: `format: 'email'` or `'phone'`, `maxLength` | `string` |
+| `field.text` | One line. Option: `maxLength` | `string` |
 | `field.longText` | Plain text with several lines. Option: `maxLength` | `string` |
 | `field.richText` | Text with headings, lists, links, photos, quotes and buttons | `Block[]` |
 | `field.image` | A photo with its description. Option: `shape: '16:9'` | `Image` or `null` |
@@ -57,12 +62,31 @@ Every field has a `label`, and can have a `hint`, `required` and `localized`. Th
 | `field.price` | An amount. Options: `min`, `max`. Needs `currency` in `site` | `{ amount: 12.5, currency: 'EUR' }` or `null` |
 | `field.yesNo` | A switch | `boolean` |
 | `field.date` | A day | `'2027-01-31'` or `null` |
+| `field.dateTime` | A day with a time, such as the start of an event | `'2027-05-01T19:30'` or `null` |
+| `field.email` | An email address | `string` |
+| `field.phone` | A phone number, the way the editor wrote it | `string` |
+| `field.address` | A postal address | `{ street, postalCode, city, region, country }` or `null` |
 | `field.choice` | One of a few `options` | The name of the option, or `null` |
 | `field.link` | A link with its text | `{ label, href }` or `null` |
 | `field.openingHours` | Times per day, with breaks. Closing can be up to 6:00 the next day, so `to` can be earlier than `from` | `{ monday: [{ from, to }], … }` |
 | `field.list` | Rows, such as a price list. Has its own `fields` | A list of rows, each with an `id` |
 
 An empty field is never `undefined`. You get `''`, `[]`, `false` or `null`.
+
+### Show an address, a phone number or a time
+
+```ts
+const formats = formatsOf(config, item.language);
+
+formats.address(address);      // ['Molenkade 12', '3421 AA Oudewater'], one line each
+formats.dateTime(start);       // '1 May 2027 at 19:30'
+phoneLink(phone);              // 'tel:+31205550142', for the link
+momentOf(start, 'Europe/Amsterdam') > new Date();   // is it still to come?
+```
+
+- **An address** is written in the order of its own country. An empty `country` means the country of the website, and visitors from elsewhere see its name below the address. Lampion knows the order for the countries where it differs most, such as the United States and the United Kingdom. Everywhere else the postal code comes before the city.
+- **A date with a time** is the time on the clock at the place itself. It stays the same when summer time starts. Set `timeZone` in `site`, so Lampion knows which moment it is.
+- **A phone number** isn't changed or checked against the rules of a country, because that needs a large list that changes often. A number without `+` and the country code only works inside that country.
 
 ## Reading content
 
@@ -156,4 +180,4 @@ All versions are kept. That costs one extra write for each publish, and reading 
 
 Before an owner deletes an item for good, the admin has to delete its versions. The rules can't check that.
 
-Two items in a list can get the same slug, because the database can't prevent that. The admin has to check it before publishing.
+Two items in a list can get the same slug, because the database can't prevent that. The admin checks it before publishing.

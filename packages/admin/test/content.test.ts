@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
-import { changedParts, difference, explain, inWords, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
+import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, clock, weekday } from '../src/texts.ts';
 import { readRoute, to } from '../src/route.ts';
 
@@ -42,6 +42,7 @@ test('problems: explained in words that say where it is', () => {
     'Phone number can only have numbers and + ( ) - . /',
     'Email address isn’t a complete email address.',
   ]);
+  assert.deepEqual(problemsOf('contact', { heading: 'Hi', address: { street: 'Kade 1' } }), ['City is empty.']);
   assert.deepEqual(problemsOf('repairs', { heading: ' ', prices: [{ id: 'a', name: 'Tyre', price: '1' }, { id: 'b', name: 'Chain' }] }), [
     'Heading is empty.',
     'Price list, row 2: Price is empty.',
@@ -130,4 +131,9 @@ test('facts: written the way the language does it', () => {
   assert.equal(inWords(german, field.number({ label: 'x' }), 1250.5), '1.250,5');
   assert.equal(inWords(TEXTS.en, field.price({ label: 'x' }), { amount: 1250, currency: 'EUR' }), '€1,250.00');
   assert.equal(inWords(TEXTS.en, fields.date, null), '');
+  const address = { street: 'Kade 1', postalCode: '1000 AA', city: 'Amsterdam', region: '', country: '' };
+  assert.equal(inWords(TEXTS.en, field.address({ label: 'x' }), address), 'Kade 1, 1000 AA Amsterdam');
+  const named = { ...bikeShop, types: { ...bikeShop.types, news: { ...bikeShop.types.news, titleLabel: 'Headline' } } };
+  assert.equal(labelOf(TEXTS.en, partsOf(named, 'news')[0]!), 'Headline');
+  assert.equal(labelOf(TEXTS.en, partsOf(bikeShop, 'news')[0]!), 'Title');
 });

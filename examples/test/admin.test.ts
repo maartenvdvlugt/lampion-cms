@@ -43,6 +43,8 @@ const openPage = (page: Page, name: string) => page.locator('a.row', { hasText: 
 /** Automatic checks find only a part of all problems. They don't replace trying a screen reader. */
 async function checkAccessibility(page: Page): Promise<void> {
   await page.evaluate(axe);
+  // What stays in view while you scroll can cover half a button, and that depends on where the page is.
+  const still = await page.addStyleTag({ content: '.bar, .bar2, .tabs, .pub { position: static !important; }' });
   const problems = await page.evaluate(async () => {
     const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -50,6 +52,7 @@ async function checkAccessibility(page: Page): Promise<void> {
     const { violations } = await checker.run({ exclude: '[data-live-announcer]' }, { runOnly: tags });
     return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
   });
+  await still.evaluate((style) => (style as HTMLStyleElement).remove());
   assert.deepEqual(problems, []);
   const tooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   assert.equal(tooWide, false, 'The page is wider than the screen.');
@@ -83,7 +86,15 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
     await page.getByText('next day').waitFor();
     assert.equal(await page.getByLabel('Friday, closes at').getAttribute('aria-invalid'), 'false');
     assert.equal(await page.getByLabel('Saturday, closes at').getAttribute('aria-invalid'), 'true');
-    await page.getByText('2 changes not published').first().waitFor();
+    // Only a country isn't an address yet, but the choice stays.
+    const street = page.getByLabel('Street and number');
+    await street.fill('');
+    await page.getByLabel('City').fill('');
+    await page.getByLabel('Country').selectOption('Belgium');
+    assert.equal(await page.getByLabel('Country').inputValue(), 'BE');
+    await street.fill(`Kade ${name.length}`);
+    await page.getByLabel('Postal code').fill('9000');
+    await page.getByText('3 changes not published').first().waitFor();
     await page.getByText('Saved', { exact: true }).waitFor();
     await checkAccessibility(page);
 
@@ -92,6 +103,11 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
     await heading(page, 'Check your changes to Contact');
     assert.equal(await page.getByRole('button', { name: 'Publish' }).count(), 0);
     await checkAccessibility(page);
+    await page.getByRole('link', { name: 'City is empty.' }).click();
+    await page.locator('#part-fields-address').getByText('City is empty.').waitFor();
+    assert.equal(await page.getByLabel('City').getAttribute('aria-invalid'), 'true');
+    await page.getByLabel('City').fill('Gent');
+    await page.getByRole('link', { name: 'Check and publish' }).click();
     await page.getByRole('link', { name: 'Saturday closes before it opens.' }).click();
     await page.locator('#part-fields-hours').getByText('Saturday closes before it opens.').waitFor();
     await page.getByLabel('Saturday, closes at').selectOption(name === 'phone' ? '15:00' : '14:00');
@@ -103,6 +119,9 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
 
     await page.goto(`${WEBSITE}/contact`);
     await page.getByRole('link', { name: phone }).waitFor();
+    await page.getByText(`Kade ${name.length}\n9000 Gent\nBelgium`).waitFor();
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '');
+    assert.deepEqual([data['@type'], data.name, data.address.addressCountry], ['LocalBusiness', 'Kade Cycles', 'BE']);
     await checkAccessibility(page);
     await page.context().close();
   });
@@ -256,7 +275,7 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
     await page.getByText('In Google', { exact: true }).click();
     const address = page.getByLabel('Address', { exact: true });
     assert.equal(await address.inputValue(), `eclairs-for-the-${name}`);
-    await address.fill('winter-check');
+    await address.fill('winter-check-for-twenty-euros');
     await page.getByRole('textbox', { name: 'Description in Google' }).fill('Something sweet in the shop.');
     await page.getByText('is already used').waitFor();
     await address.fill(`eclairs-${name}`);
@@ -332,7 +351,7 @@ test('bikes: an order by hand with the keyboard, and a price', async () => {
   await page.getByText('Saved', { exact: true }).waitFor();
   await checkAccessibility(page);
   await page.getByRole('link', { name: 'Check and publish' }).click();
-  await page.getByText('€199.50').waitFor();
+  await page.locator('mark', { hasText: '€199.50' }).waitFor();
   await page.getByRole('button', { name: 'Publish' }).click();
   await page.getByRole('heading', { name: 'City bike, blue is published' }).waitFor();
   await visitor.reload();

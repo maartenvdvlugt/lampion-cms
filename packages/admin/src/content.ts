@@ -1,5 +1,6 @@
 /** What the screens need to know about a page. No React and no Firebase, so it is easy to test. */
 import {
+  type Address,
   isSlug,
   parseFields,
   parseItem,
@@ -15,7 +16,7 @@ import {
   type Link,
   type Price,
 } from '@lampion-cms/core';
-import { dayOf, weekday, type Texts } from './texts.ts';
+import { dateAndTime, dayOf, weekday, type Texts } from './texts.ts';
 
 /** One thing an editor can change. `path` is the same as in a `Problem`: "fields.hours". */
 export interface Part {
@@ -37,7 +38,7 @@ export type PageProblem = Omit<Problem, 'code'> & { code: Problem['code'] | 'slu
 /** The security rules refuse a longer one. */
 export const MAX_DESCRIPTION = 500;
 /** The labels and hints of these come from the language of the admin. See `labelOf`. */
-const TITLE: Part = { path: 'title', field: { kind: 'text', label: '', maxLength: 200 } };
+const titleOf = (label = ''): Part => ({ path: 'title', field: { kind: 'text', label, maxLength: 200 } });
 const SLUG: Part = { path: 'slug', field: { kind: 'text', label: '' } };
 const DESCRIPTION: Part = { path: 'description', field: { kind: 'longText', label: '', maxLength: MAX_DESCRIPTION } };
 /** What belongs to the address and to search engines, and not to the text on the page. */
@@ -69,7 +70,7 @@ export function partsOf(config: Config, type: string): Part[] {
   const isItem = config.types[type]?.amount === 'many';
   const hasPath = config.types[type]?.path !== undefined;
   return [
-    ...(isItem ? [TITLE] : []),
+    ...(isItem ? [titleOf(config.types[type]?.titleLabel)] : []),
     ...Object.entries(fieldsOf(config, type)).map(([key, field]) => ({ path: `fields.${key}`, field })),
     ...(isItem && hasPath ? [SLUG] : []),
     ...(hasPath ? [DESCRIPTION] : []),
@@ -118,7 +119,7 @@ export function problemsIn(config: Config, id: string, draft: Content): Problem[
 
 /** The developer names the fields in the config. Lampion itself names the rest. */
 export const labelOf = (t: Texts, { path, field }: Part): string =>
-  path === 'title' || path === 'slug' || path === 'description' ? t.edit[path] : field.label;
+  field.label || (path === 'title' || path === 'slug' || path === 'description' ? t.edit[path] : '');
 export const hintOf = (t: Texts, { path, field }: Part): string | undefined =>
   path === 'description' ? t.edit.descriptionHint : path === 'slug' ? t.edit.slugHint : field.hint;
 
@@ -133,6 +134,7 @@ export function explain(t: Texts, parts: Part[], problem: PageProblem): string {
     const inner = second === undefined ? undefined : part.field.fields[second];
     return t.problem.inRow(part.field.label, Number(first) + 1, say(inner?.label ?? t.problem.thisRow));
   }
+  if (part.field.kind === 'address' && (first === 'city' || first === 'country')) return say(t.field.address[first]);
   if (part.field.kind === 'richText' && first && second) {
     const names: Record<string, string> = { text: t.block.quote, label: t.block.label };
     const problemText = second === 'link' ? t.problem.noLink(t.block.link) : say(names[second] ?? t.problem.thisPart);
@@ -173,6 +175,12 @@ export function inWords(t: Texts, field: Field, value: unknown): string {
       return value ? t.field.yes : t.field.no;
     case 'date':
       return dayOf(t, new Date(`${value as string}T00:00:00`));
+    case 'dateTime':
+      return dateAndTime(t, value as string);
+    case 'address': {
+      const { street, postalCode, city } = value as Address;
+      return [...street.split('\n'), `${postalCode} ${city}`.trim()].filter((line) => line !== '').join(', ');
+    }
     case 'choice':
       return field.options[value as string] ?? '';
     case 'link': {

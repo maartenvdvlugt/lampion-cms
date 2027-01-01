@@ -1,5 +1,7 @@
 export { parseBlocks, type Block, type TextPart, type TextPiece } from './blocks.ts';
 export { defineConfig, sectionOf, type Config, type ContentType, type ContentTypes, type KnownAudience, type Order, type OtherLanguage } from './config.ts';
+export { countries, phoneLink, type Address } from './contact.ts';
+export { type Describes } from './describes.ts';
 export {
   DAYS,
   field,
@@ -47,9 +49,12 @@ export {
 } from './languages.ts';
 export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, type Download, type Image } from './media.ts';
+export { momentOf } from './moments.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export type { Parsed, Problem, ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';
+export { sets } from './sets.ts';
+export { structuredData, type StructuredDataOptions } from './structured-data.ts';
 export {
   toTranslate,
   withTranslation,
