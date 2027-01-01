@@ -4,7 +4,7 @@ import { EMAILS, type EmailName } from '@lampion-cms/core';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
-  | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'accessibility' | 'people' | 'settings' }
+  | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'accessibility' | 'help' | 'people' | 'settings' }
   | { screen: 'list'; list: string }
   | { screen: 'email'; name: EmailName }
   /** `at` is the part to go to, such as "fields.hours". With a row or a part of a text: "fields.prices.tyre". */
@@ -21,6 +21,7 @@ export const to = {
   media: '#/media',
   messages: '#/messages',
   accessibility: '#/accessibility',
+  help: '#/help',
   people: '#/people',
   settings: '#/settings',
   email: (name: EmailName) => `#/settings/${name}`,
@@ -40,7 +41,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false, mayReadMessages = false): Route {
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
-  if (first === 'menu' || first === 'media' || first === 'accessibility') return { screen: first };
+  if (first === 'menu' || first === 'media' || first === 'accessibility' || first === 'help') return { screen: first };
   if (first === 'messages' && mayReadMessages) return { screen: first };
   const email = EMAILS.find((one) => one === rest[0]);
   if (first === 'settings' && isOwner && email) return { screen: 'email', name: email };
