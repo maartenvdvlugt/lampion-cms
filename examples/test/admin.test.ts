@@ -1242,6 +1242,43 @@ test('an editor makes a page for members only', async () => {
   await page.context().close();
 });
 
+test('help: short answers for what someone can do, and who to call', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.daan.email);
+  await page.getByRole('link', { name: 'Help' }).click();
+  await heading(page, 'Help');
+  assert.equal(await page.getByRole('link', { name: '555 0188' }).getAttribute('href'), 'tel:5550188');
+  // Only an owner can invite someone.
+  assert.equal(await page.getByText('Let someone help you').count(), 0);
+  await checkAccessibility(page);
+  await page.getByText('Add something to News').click();
+  await page.getByText('choose “New post”').waitFor();
+  await page.getByRole('main').getByRole('link', { name: 'News' }).click();
+  await heading(page, 'News');
+  await page.context().close();
+
+  const phone = await open(PHONE);
+  await logIn(phone, PEOPLE.noor.email);
+  const tabs = phone.getByRole('navigation', { name: 'Main' });
+  await tabs.getByRole('link', { name: 'Menu' }).click();
+  await phone.getByRole('main').getByRole('link', { name: 'Help' }).click();
+  await heading(phone, 'Help');
+  assert.equal(await tabs.getByRole('link', { name: 'Menu' }).getAttribute('aria-current'), 'true');
+  await phone.getByText('Let someone help you').click();
+  await checkAccessibility(phone);
+  await phone.context().close();
+});
+
+test('the admin can go on the home screen of a phone', async () => {
+  const page = await open();
+  const address = await page.locator('link[rel=manifest]').getAttribute('href');
+  const { icons, start_url } = (await (await fetch(new URL(address!, ADMIN))).json()) as { icons: { src: string }[]; start_url: string };
+  assert.equal(start_url, '/');
+  for (const { src } of icons) assert.match((await fetch(new URL(src, ADMIN))).headers.get('content-type') ?? '', /^image\/png/);
+  assert.match((await fetch(ADMIN)).headers.get('content-security-policy') ?? '', /manifest-src 'self'/);
+  await page.context().close();
+});
+
 test('logging out closes the admin', async () => {
   const page = await open();
   await logIn(page, PEOPLE.daan.email);

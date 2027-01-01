@@ -10,6 +10,7 @@ import { Desk } from './desk.ts';
 import { EmailScreen } from './Email.tsx';
 import { Edit } from './Edit.tsx';
 import type { Page } from './editing.ts';
+import { Help } from './Help.tsx';
 import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
 import { Media } from './Media.tsx';
@@ -31,6 +32,9 @@ import { saveLanguage } from './store.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
 type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' };
+
+/** On a phone you get to these screens through the menu, so that stays marked. */
+const IN_MENU: readonly string[] = ['people', 'settings', 'email', 'accessibility', 'help'];
 
 export function Admin({ uid, role }: { uid: string; role: string }) {
   const isOwner = role === 'owner';
@@ -152,6 +156,10 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         {t.tips.title}
         <TipCount />
       </a>
+      <a href={to.help} aria-current={route.screen === 'help' ? 'page' : undefined}>
+        <LifeBuoy className="ic" aria-hidden />
+        {t.help.title}
+      </a>
     </>
   );
 
@@ -176,6 +184,8 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     screen = <Media />;
   } else if (route.screen === 'accessibility') {
     screen = <Accessibility />;
+  } else if (route.screen === 'help') {
+    screen = <Help hasMessages={hasMessages} />;
   } else if (route.screen === 'settings') {
     screen = <Settings project={project} forms={forms} />;
   } else if (route.screen === 'email' && config.plugins?.email) {
@@ -197,7 +207,6 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         <nav className="menu manage" aria-label={t.menu.manage}>
           {manageLinks}
         </nav>
-        <Help />
         {chooseLanguage}
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
           {t.menu.logOut}
@@ -240,14 +249,13 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
           </nav>
           <div className="side low">
             <nav aria-label={t.menu.manage}>{manageLinks}</nav>
-            <Help />
             {chooseLanguage}
             <Action className="out" icon={LogOut} onPress={() => void logOut()}>
               {t.menu.logOut}
             </Action>
           </div>
           <nav className="tabs" aria-label={t.menu.main}>
-            <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
+            <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : open && !list ? 'true' : undefined}>
               <FileText className="ic" aria-hidden />
               {t.menu.pages}
             </a>
@@ -256,7 +264,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
               {t.media.title}
             </a>
             {messagesLink}
-            <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
+            <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : list || IN_MENU.includes(route.screen) ? 'true' : undefined}>
               <Menu className="ic" aria-hidden />
               {t.menu.title}
               <Waiting count={waiting.length} />
@@ -300,29 +308,5 @@ function ViewWebsite() {
     <Go href={website} kind="web" icon={ExternalLink} outside>
       {t.menu.viewWebsite}
     </Go>
-  );
-}
-
-function Help() {
-  const { help, t } = useSetup();
-  if (!help) return null;
-  return (
-    <details className="help">
-      <summary>
-        <LifeBuoy className="ic" aria-hidden />
-        {t.menu.help}
-      </summary>
-      <p>{t.menu.madeBy(help.name)}</p>
-      {help.phone && (
-        <p>
-          <a href={`tel:${help.phone.replace(/[^+\d]/g, '')}`}>{help.phone}</a>
-        </p>
-      )}
-      {help.email && (
-        <p>
-          <a href={`mailto:${help.email}`}>{help.email}</a>
-        </p>
-      )}
-    </details>
   );
 }

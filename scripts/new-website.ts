@@ -50,6 +50,8 @@ json('firebase.json', {
 });
 // In quotes in the code, so a name with a quote stays one text.
 change('lampion.config.ts', (text) => text.replace("'My website'", () => JSON.stringify(name)));
+// The name below the icon, for who puts the admin on the home screen of a phone.
+change('admin/public/manifest.webmanifest', (text) => text.replace('"My website"', () => JSON.stringify(name)));
 change('project.ts', (text) => text.replaceAll('my-project', project));
 
 const versions = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).devDependencies as Record<string, string>;

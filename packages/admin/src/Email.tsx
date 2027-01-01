@@ -3,14 +3,14 @@ import {
   EMAIL_COLOR, EMAIL_LENGTHS, EMAIL_PARTS, EMAIL_SERVICES, emailStyles, formatsOf, languagesOf, paragraphsOf, parseWords, sameLanguage,
   templateId, wordsFor, type EmailName, type EmailWords,
 } from '@lampion-cms/core';
-import { ArrowLeft, Check, Send, Undo2 } from 'lucide-react';
+import { Check, Send, Undo2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Input, Label, TextArea, TextField } from 'react-aria-components';
 import { forgetWords, saveWords, sendEmail, watchWords } from './emails.ts';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { LANGUAGES } from './texts.ts';
-import { Action, Explain, Go, Loading, Title } from './ui.tsx';
+import { Action, Explain, Loading, Title } from './ui.tsx';
 
 /** What someone typed and didn't use yet. Stays when they look at another screen. */
 const typed = new Map<string, EmailWords>();
@@ -26,9 +26,11 @@ export function EmailScreen({ name }: { name: EmailName }) {
   const id = useId();
   return (
     <>
+      <a className="text" href={to.settings}>
+        ‹ {t.settings.title}
+      </a>
       <div className="head">
         <Title>{t.emails.name[name]}</Title>
-        <Go href={to.settings} icon={ArrowLeft} kind="text">{t.settings.title}</Go>
       </div>
       <p className="soft">{t.emails.when[name]}</p>
       <div className="lab pickone">
@@ -96,7 +98,7 @@ function Words({ name, language, own }: { name: EmailName; language: string; own
     });
 
   return (
-    <div className="mail">
+    <div className="letter">
       <form
         className="form"
         onSubmit={(event) => {

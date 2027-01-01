@@ -158,9 +158,11 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 ## 10. Hand it over
 
 1. Invite your client in the admin, under **People**, as an owner.
-2. In the Firebase console, **Project settings**, **Users and permissions**, make your client an owner of the project.
-3. Look at who else is in that list. Everyone there can do everything, whatever their role in Lampion.
-4. Switch on [2-step verification](https://myaccount.google.com/security) for your own Google account, and ask everyone in that list to do the same. Whoever gets into one of those accounts has the whole website.
+2. Fill in `help` in `admin/main.ts`, and run `npm run deploy:admin`. Under **Help** your client then sees who to call, next to short answers to common questions.
+3. Put the admin on the home screen of their phone. **Help** explains how.
+4. In the Firebase console, **Project settings**, **Users and permissions**, make your client an owner of the project.
+5. Look at who else is in that list. Everyone there can do everything, whatever their role in Lampion.
+6. Switch on [2-step verification](https://myaccount.google.com/security) for your own Google account, and ask everyone in that list to do the same. Whoever gets into one of those accounts has the whole website.
 
 ## Uploading photos, and what that can cost
 
