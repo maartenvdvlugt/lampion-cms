@@ -70,7 +70,14 @@ test('only photos and PDF, of a normal size, with an unguessable name', async ()
   await no(upload('editor', photo('Public', name('e'))));
   await no(upload('editor', name('e')));
   assert.equal(audienceOfUpload(path), 'public');
-  await yes(upload('editor', path, 'image/png', 5 * 1024 * 1024));
+  // A kind that doesn't fit the name.
+  await no(upload('editor', path, 'image/png'));
+  await no(upload('editor', path, 'application/pdf'));
+  await no(upload('editor', photo('public', `${'p'.repeat(20)}.pdf`), 'image/jpeg'));
+  await yes(upload('editor', path, 'image/jpeg', 5 * 1024 * 1024));
+  for (const kind of ['png', 'webp', 'avif', 'gif']) {
+    await yes(upload('editor', photo('public', `${'k'.repeat(20)}.${kind}`), `image/${kind}`));
+  }
   await yes(upload('editor', photo('public', `${'p'.repeat(20)}.pdf`), 'application/pdf'));
 });
 

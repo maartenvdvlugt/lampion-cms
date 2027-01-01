@@ -100,7 +100,7 @@ function parseParts(raw: unknown, path: string, problems: Problem[]): TextPart[]
 export function parseBlocks(raw: unknown, path = ''): Parsed<Block[]> {
   const problems: Problem[] = [];
   const value: Block[] = [];
-  const ids = new Set<string>();
+  const ids: UsedIds = new Map();
 
   list(raw, path, problems).forEach((block, i) => {
     const at = path === '' ? `${i}` : `${path}.${i}`;
@@ -140,12 +140,17 @@ export function parseBlocks(raw: unknown, path = ''): Parsed<Block[]> {
   return { value, problems };
 }
 
+/** The ids so far, each with the number that its next copy gets. Without it, many equal ids are very slow. */
+export type UsedIds = Map<string, number>;
+
 /** Ids tell the admin which block moved and which one changed. */
-export function uniqueId(raw: unknown, index: number, used: Set<string>): string {
+export function uniqueId(raw: unknown, index: number, used: UsedIds): string {
   const wanted = typeof raw === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(raw) ? raw : `part-${index + 1}`;
   let id = wanted;
-  for (let copy = 2; used.has(id); copy++) id = `${wanted}-${copy}`;
-  used.add(id);
+  let copy = used.get(wanted) ?? 2;
+  while (used.has(id)) id = `${wanted}-${copy++}`;
+  used.set(wanted, copy);
+  if (id !== wanted) used.set(id, 2);
   return id;
 }
 

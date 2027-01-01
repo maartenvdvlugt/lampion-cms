@@ -4,12 +4,12 @@
  * The security rules don't look inside fields. So the website can't trust
  * them, and `parseFields` turns anything it gets into values of the right kind.
  */
-import { isEmptyText, parseBlocks, uniqueId, type Block } from './blocks.ts';
+import { isEmptyText, parseBlocks, uniqueId, type Block, type UsedIds } from './blocks.ts';
 import { isEmail, isPhone, parseAddress, type Address } from './contact.ts';
 import { safeLink } from './links.ts';
 import { parseDownload, parseImage, type Download, type Image } from './media.ts';
 import { isDate, isDateTime } from './moments.ts';
-import { isObject, type Parsed, type Problem } from './problems.ts';
+import { addAll, isObject, type Parsed, type Problem } from './problems.ts';
 
 interface Base {
   /** What the editor sees. Use words your client uses, such as "Price list". */
@@ -238,7 +238,7 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
     }
     case 'richText': {
       const blocks = parseBlocks(raw, path);
-      problems.push(...blocks.problems);
+      addAll(problems, blocks.problems);
       required(isEmptyText(blocks.value));
       return blocks.value;
     }
@@ -265,11 +265,11 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
     case 'price': {
       required(missing);
       if (missing) return null;
-      if (!isObject(raw) || !Number.isFinite(raw.amount) || !CURRENCY.test(String(raw.currency))) {
+      if (!isObject(raw) || !Number.isFinite(raw.amount) || typeof raw.currency !== 'string' || !CURRENCY.test(raw.currency)) {
         problem('wrong-kind');
         return null;
       }
-      const price = { amount: raw.amount as number, currency: String(raw.currency) };
+      const price = { amount: raw.amount as number, currency: raw.currency };
       if (price.amount < (definition.min ?? 0) || price.amount > (definition.max ?? Infinity)) {
         problem('out-of-range');
       }
@@ -349,14 +349,14 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
     }
     case 'list': {
       if (!missing && !Array.isArray(raw)) problem('wrong-kind');
-      const ids = new Set<string>();
+      const ids: UsedIds = new Map();
       const rows = (Array.isArray(raw) ? raw : []).flatMap((row: unknown, i) => {
         if (!isObject(row)) {
           problem('wrong-kind', `${path}.${i}`);
           return [];
         }
         const values = parseFields(definition.fields, row, `${path}.${i}`);
-        problems.push(...values.problems);
+        addAll(problems, values.problems);
         return [{ id: uniqueId(row.id, i, ids), ...values.value }];
       });
       required(rows.length === 0);

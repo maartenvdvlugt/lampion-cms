@@ -25,6 +25,8 @@ Everything is closed, unless a rule opens it.
 
 **Rules ask for a right, not a role.** They ask "may this person publish in News?", not "is this an editor?". One function, `rightsOf`, turns a role into rights. New roles can be added later without changing the other rules. Until then, nobody can create one.
 
+**The whole team can read all drafts.** Also those in a section where someone may not edit. A role limits what you can change, not what you can read.
+
 **Managing people is not a right.** Only an owner can do it. Otherwise, someone with a custom role could use it to make themselves owner.
 
 **What you see depends on the audience.** Each item has one: `public` or `members`. A visitor has a pass for each audience they may see. A pass can have an end date, for paid members later.
@@ -61,12 +63,14 @@ Visitors can delete their own record, unless they are blocked. Otherwise, they c
 
 ### Photos and files
 
-Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB. SVG files can contain scripts, so they are refused. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
+Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has to fit the name: a `.jpg` can't say that it is a PDF. SVG files can contain scripts, so they are refused. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
 
 ## What the rules don't protect against
 
 - **People with access to the Firebase project.** They can do everything, whatever their role in Lampion. Check that list when you hand over a website.
 - **Strange content.** The rules check the wrapper around an item and not what is in the fields or translations. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
+- **What is really in a file.** Firebase only knows what the uploader says it is. Because it is always sent as a photo or PDF, a browser doesn't run it as a web page.
+- **Publishing something that isn't finished.** The admin checks a draft right before it publishes, but the rules can't look inside the fields. Someone on the team who goes around the admin can publish a page with an empty heading. Their name is in the history.
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. Lampion must not use `getDownloadURL` for protected photos.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
 - **Server functions.** They go around these rules, so every plugin has to check rights itself.

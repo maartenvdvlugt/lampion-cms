@@ -8,6 +8,7 @@ import { I18nProvider } from 'react-aria-components';
 import { createRoot } from 'react-dom/client';
 import './admin.css';
 import { Gate } from './Gate.tsx';
+import { stayClosed, whyClosed } from './closed.ts';
 import { Setup } from './setup.ts';
 import { TEXTS } from './texts.ts';
 
@@ -22,6 +23,14 @@ export interface AdminOptions {
 }
 
 export function startAdmin(element: HTMLElement, { config, firebase, help, local }: AdminOptions): void {
+  const t = TEXTS.en;
+  document.documentElement.lang = t.locale;
+  document.documentElement.dir = t.direction;
+  const website = local?.website ?? config.site.url;
+  // Before anything else, so nobody is logged in yet.
+  const reason = whyClosed(window, website);
+  if (reason !== null) return stayClosed(element, reason, t.closed);
+
   const app = initializeApp(firebase);
   const auth = initializeAuth(app, { persistence: browserLocalPersistence });
   const db = getFirestore(app);
@@ -29,14 +38,11 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, local
     connectAuthEmulator(auth, `http://${local.host}:${local.authPort}`, { disableWarnings: true });
     connectFirestoreEmulator(db, local.host, local.firestorePort);
   }
-  const t = TEXTS.en;
-  document.documentElement.lang = t.locale;
-  document.documentElement.dir = t.direction;
   createRoot(element).render(
     <StrictMode>
       {/* React Aria has its own texts for screen readers, in the same language. */}
       <I18nProvider locale={t.locale}>
-        <Setup value={{ config, t, auth, db, help, website: local?.website ?? config.site.url }}>
+        <Setup value={{ config, t, auth, db, help, website }}>
           <Gate />
         </Setup>
       </I18nProvider>

@@ -87,8 +87,8 @@ export function Published({ page, version }: { page: Page; version: string }) {
   useEffect(() => message.current?.focus(), [undo === 'done' || undo === 'failed']);
   useEffect(() => {
     // The button just doesn't show when this fails.
-    page.history(2).then((found) => setHasOlder(found.length > 1), () => {});
-  }, [page]);
+    page.canUndoPublishing().then(setHasOlder, () => {});
+  }, [page, state.version]);
 
   const putBack = async () => {
     setUndo('busy');

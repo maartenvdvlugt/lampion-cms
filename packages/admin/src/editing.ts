@@ -5,7 +5,7 @@
 import { COLLECTIONS, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
 import { changedParts, partsOf, problemsIn, same, valuesOf, withEdits, type PageProblem, type Part, type Place, type Values } from './content.ts';
-import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, type Entry } from './store.ts';
+import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
 
 export type Saving =
   | 'saved'
@@ -172,7 +172,7 @@ export class Page {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
-    return publishDraft(this.#db, this.id, this.#uid, {
+    return publishDraft(this.#db, this.#config, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     });
@@ -210,6 +210,11 @@ export class Page {
     if (this.hasUnsaved) throw new Error('Not saved.');
     this.#draft = await restoreVersion(this.#db, this.#config, this.id, this.#uid, version, this.#draft?.revision ?? null);
     this.#changed();
+  }
+  /** Whether visitors saw another version right before this one. */
+  async canUndoPublishing(): Promise<boolean> {
+    const [, before] = await this.history(2);
+    return before !== undefined && !!this.#published && wasReplaced(before.version, this.#published);
   }
   undoPublishing(version: string): Promise<void> {
     return undoPublishing(this.#db, this.#config, this.id, this.#uid, version);

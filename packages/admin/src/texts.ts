@@ -29,6 +29,13 @@ const en = {
   explain: (what: string) => `Explain: ${what}`,
   cancel: 'Cancel',
 
+  /** Instead of the admin, when it isn't safe to open it. */
+  closed: {
+    framed: 'For your safety, this only works in its own window.',
+    open: 'Open in its own window',
+    sameAddress: 'The admin can’t run on the same address as the website. Give it its own, such as admin.example.com.',
+  },
+
   logIn: {
     title: 'Log in',
     email: 'Email address',
@@ -45,8 +52,7 @@ const en = {
     problem: {
       offline: 'No connection. Check your internet and try again.',
       tooMany: 'Too many tries. Wait a few minutes, or choose a new password.',
-      off: 'This login is switched off. Ask the owner of the website.',
-      wrong: 'This email address and password don’t belong together.',
+      wrong: 'You can’t log in with this email address and password. Check both, or ask the owner of the website.',
       badEmail: 'This isn’t a complete email address.',
       other: 'Logging in didn’t work. Try again in a minute.',
     },

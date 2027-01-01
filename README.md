@@ -89,6 +89,7 @@ The first run downloads the rest of the test version, about 190 MB in total. To 
 | [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
+| [Hosting the admin](docs/hosting-the-admin.md) | Its own address, and the headers that protect it |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |
 | [AGENTS.md](AGENTS.md) | Instructions for AI coding tools in this repository |
 | [Lampion for AI tools](docs/ai-instructions-for-websites.md) | Instructions for AI coding tools in your website |

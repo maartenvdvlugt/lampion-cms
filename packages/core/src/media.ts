@@ -73,7 +73,8 @@ export function parseImage(raw: unknown, path: string, problems: Problem[]): Ima
 
 export function parseDownload(raw: unknown, path: string, problems: Problem[]): Download | null {
   if (raw === null || raw === undefined) return null;
-  const webOnly = (value: unknown) => (/^(?:https?:|\/)/i.test(String(value)) ? safeLink(value) : null);
+  const webOnly = (value: unknown) =>
+    typeof value === 'string' && /^(?:https?:|\/)/i.test(value) ? safeLink(value) : null;
   const place = isObject(raw) ? parsePlace(raw, DOWNLOADS, webOnly) : null;
   if (!isObject(raw) || place === null) {
     problems.push({ path, code: 'bad-file' });

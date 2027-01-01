@@ -7,7 +7,7 @@ import { Desk } from '../../packages/admin/src/desk.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, publishOrder, saveEdits } from '../../packages/admin/src/store.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
-import { as, draftBy, manage, no, publish, put, read, remove, setUp } from './helpers.ts';
+import { as, draftBy, edited, manage, no, publish, put, read, remove, setUp } from './helpers.ts';
 
 setUp();
 
@@ -103,19 +103,55 @@ test('only what was checked is published', async () => {
   const db = as('editor');
   const draft = await save('editor', 'home', { [HEADING]: 'Checked' });
   await save('owner', 'home', { 'fields.text': 'Added later' });
-  const publishing = publishDraft(db, 'home', 'editor', { revision: draft.revision, isOnWebsite: true });
+  const publishing = publishDraft(db, bikeShop, 'home', 'editor', { revision: draft.revision, isOnWebsite: true });
   await assert.rejects(publishing, NotWhatWasChecked);
   assert.equal((await read<Published>('published/home')).fields.heading, undefined);
 });
 
+test('a draft with mistakes is not published, also when the screen missed it', async () => {
+  const draft = await save('editor', 'home', { [HEADING]: '' });
+  const publishing = publishDraft(as('editor'), bikeShop, 'home', 'editor', { revision: draft.revision, isOnWebsite: true });
+  await assert.rejects(publishing, NotWhatWasChecked);
+});
+
+test('an old version of a page does not change who may see it', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change(HEADING, 'For everyone');
+  await page.publish();
+  const [old] = await page.history(1);
+  await put(as('editor'), 'drafts/home', await edited('home', 'editor', { audience: 'members' }));
+  await publish(as('editor'), 'editor', 'home');
+  await until(page, () => page.state.version !== old?.id);
+  await page.restore(old!.version);
+  assert.equal((await read<Draft>('drafts/home')).audience, 'members');
+});
+
+test('something that was off the website does not come back with an older text', async (t) => {
+  const page = await open(t, 'editor', 'home');
+  page.change(HEADING, 'Taken off for a reason');
+  await page.publish();
+  await page.takeOff();
+  await until(page, () => page.state.live === null);
+  page.change(HEADING, 'New');
+  const version = await page.publish();
+  await until(page, () => page.state.version === version);
+  assert.equal(await page.canUndoPublishing(), false);
+  await assert.rejects(page.undoPublishing(version), NotWhatWasChecked);
+  page.change(HEADING, 'Newer');
+  const next = await page.publish();
+  await until(page, () => page.state.version === next);
+  assert.equal(await page.canUndoPublishing(), true);
+});
+
 test('back on the website after it was taken off: old addresses still work', async () => {
   const db = as('editor');
-  await put(db, 'drafts/trip', draftBy('editor', 'news', { title: 'Old name' }));
+  const fields = { date: '2027-01-01', text: [{ id: 'a', type: 'quote', text: 'Hi', source: '' }] };
+  await put(db, 'drafts/trip', draftBy('editor', 'news', { title: 'Old name', fields }));
   await publish(db, 'editor', 'trip');
   await remove(db, 'published/trip');
   const draft = await read<Draft>('drafts/trip');
-  await put(db, 'drafts/trip', { ...draftBy('editor', 'news', { title: 'New name' }), createdAt: draft.createdAt, revision: 2 });
-  await publishDraft(db, 'trip', 'editor', { revision: 2, isOnWebsite: false });
+  await put(db, 'drafts/trip', { ...draftBy('editor', 'news', { title: 'New name', fields }), createdAt: draft.createdAt, revision: 2 });
+  await publishDraft(db, bikeShop, 'trip', 'editor', { revision: 2, isOnWebsite: false });
   assert.deepEqual((await read<Published>('published/trip')).slugs, ['new-name', 'old-name']);
 });
 
