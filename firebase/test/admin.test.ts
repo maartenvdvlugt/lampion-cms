@@ -1,6 +1,7 @@
 /** The admin itself, against the real security rules. */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { doc, updateDoc } from 'firebase/firestore';
 import type { Draft, Published, Version } from '../../packages/core/src/index.ts';
 import { valuesOf } from '../../packages/admin/src/content.ts';
 import { Desk } from '../../packages/admin/src/desk.ts';
@@ -166,6 +167,22 @@ test('back on the website after it was taken off: old addresses still work', asy
   await put(db, 'drafts/trip-1', { ...draftBy('editor', 'news', { title: 'New name', fields }), createdAt: draft.createdAt, revision: 2 });
   await publishDraft(db, bikeShop, 'trip-1', 'editor', { revision: 2, isOnWebsite: false });
   assert.deepEqual((await read<Published>('published/trip-1')).slugs, ['new-name', 'old-name']);
+});
+
+test('back on the website after it was taken off: an old address that someone else has now stays theirs', async () => {
+  const db = as('editor');
+  const fields = { date: '2027-01-01', text: [{ id: 'a', type: 'quote', text: 'Hi', source: '' }] };
+  const trip = (title: string) => draftBy('editor', 'news', { title, fields });
+  await put(db, 'drafts/trip-1', trip('Same name'));
+  await publish(db, 'editor', 'trip-1');
+  await remove(db, 'published/trip-1');
+  await put(db, 'drafts/trip-2', trip('Same name'));
+  await publishDraft(db, bikeShop, 'trip-2', 'editor', { revision: 1, isOnWebsite: false });
+  await put(db, 'drafts/trip-1', { ...trip('New name'), createdAt: (await read<Draft>('drafts/trip-1')).createdAt, revision: 2 });
+  const version = await publishDraft(db, bikeShop, 'trip-1', 'editor', { revision: 2, isOnWebsite: false });
+  assert.deepEqual((await read<Published>('published/trip-1')).slugs, ['new-name']);
+  assert.deepEqual((await read<Version>(`versions/${version}`)).slugs, ['new-name']);
+  assert.deepEqual((await read<Published>('published/trip-2')).slugs, ['same-name']);
 });
 
 test('someone without access can not save, and keeps their text', async (t) => {
@@ -430,6 +447,17 @@ test('a language that is left out takes its texts off the website', async (t) =>
   const hidden = await page.publish();
   await until(page, () => page.state.version === hidden);
   assert.deepEqual([await onWebsite(), page.state.toPublish], [false, 0]);
+  // Also when only another language is published.
+  page.change('in/nl/hidden', false);
+  await until(page, () => page.state.languages[0]?.hidden === false);
+  const back = await page.publish();
+  await until(page, () => page.state.version === back);
+  assert.equal(await onWebsite(), true);
+  page.change('in/nl/hidden', true);
+  page.change(HEADING, 'Hey');
+  const other = await page.publish({ main: true, translations: [] });
+  await until(page, () => page.state.version === other);
+  assert.equal(await onWebsite(), false);
   // Saving something else, or publishing it, changes nothing about that.
   page.change(HEADING, 'Hello');
   const next = await page.publish();
@@ -444,6 +472,15 @@ test('a language that is left out takes its texts off the website', async (t) =>
   // Putting the version before it back leaves it out again, and keeps the text in the draft.
   await page.undoPublishing(shown);
   assert.equal(await onWebsite(), false);
+  assert.equal((await read<Draft>('drafts/home')).resting.nl?.values.title, 'Geheim');
+});
+
+test('texts of a left-out language never go on the website, also when a draft still has them', async () => {
+  const hidden = { slug: null, values: { title: 'Geheim' }, madeFrom: {}, files: [], hidden: true };
+  await withoutRules((db) => updateDoc(doc(db, 'drafts/home'), { 'fields.heading': 'Hi', translations: { nl: hidden }, resting: {} }));
+  await publishDraft(as('editor'), bikeShop, 'home', 'editor', { revision: 1, isOnWebsite: true }, { main: true, translations: [] });
+  const live = await read<Published>('published/home');
+  assert.ok(!JSON.stringify([live, await read<Version>(`versions/${live.version}`)]).includes('Geheim'));
   assert.equal((await read<Draft>('drafts/home')).resting.nl?.values.title, 'Geheim');
 });
 

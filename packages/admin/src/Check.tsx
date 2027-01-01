@@ -56,7 +56,8 @@ function Changes({ page, onPublished }: CheckProps) {
     },
     ...languages.filter(canPublish).map((one): Group => ({
       language: one.language,
-      isFree: true,
+      // Taking texts off the website never waits.
+      isFree: !languages.some(({ language, hidden }) => hidden && (language === one.language || language === one.base)),
       changes: one.changes.map((part) => {
         const nothing = asValue(part.field);
         const show = (value: unknown) => (part.piece === 'hidden' ? (value ? t.translate.isOut : t.translate.isIn) : (value ?? nothing));

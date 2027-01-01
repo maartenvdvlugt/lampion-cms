@@ -3,6 +3,7 @@ import { allTranslations, COLLECTIONS, contentIn, languagesOf, parseFields, uplo
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   limit,
@@ -194,8 +195,8 @@ export async function upload(
     size: blob.size,
   };
   // storage.rules only lets a file through that was asked for here.
-  const asked = doc(db, COLLECTIONS.uploads, one.id);
-  await setDoc(asked, { audience, kind, createdAt: serverTimestamp(), createdBy: uid });
+  const me = doc(db, COLLECTIONS.team, uid);
+  await updateDoc(me, { upload: { id: one.id, audience, kind, at: serverTimestamp() } });
   await uploadBytes(ref(storage, pathOfUpload(one)), blob, {
     contentType: TYPES[kind],
     // A file never changes, so a browser can keep it.
@@ -204,7 +205,7 @@ export async function upload(
   const { id, ...known } = one;
   const batch = writeBatch(db);
   batch.set(doc(db, COLLECTIONS.media, id), { ...known, createdAt: serverTimestamp(), createdBy: uid });
-  batch.delete(asked);
+  batch.update(me, { upload: deleteField() });
   await batch.commit();
   return one;
 }

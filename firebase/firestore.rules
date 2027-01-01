@@ -81,9 +81,22 @@ service cloud.firestore {
           && isText(request.resource.data.get('name', ''), 100)
           // The language of the admin, for this person.
           && (!('language' in request.resource.data) || isLanguage(request.resource.data.language)))
+        // Asking to store one file, right before storing it. Storage can do only two lookups, so who
+        // may upload is decided here. In their own record, so it ends when they leave the team.
+        || (me() == uid && can('content.edit') && onlyChanges(['upload'])
+          && (!('upload' in request.resource.data) || asksWell(request.resource.data.upload)))
         || (isOwner() && me() == uid && onlyChanges(['managedTeamAt'])
           && request.resource.data.managedTeamAt == request.time);
       allow delete: if ownerManages();
+
+      function asksWell(asked) {
+        return asked.keys().hasOnly(['id', 'audience', 'kind', 'at'])
+          && asked.id.matches('^[A-Za-z0-9_-]{20,64}$')
+          && isAudience(asked.audience)
+          && asked.kind in ['jpg', 'png', 'webp', 'avif', 'gif', 'pdf']
+          && asked.at == request.time
+          && uploadsAreOn();
+      }
 
       // The owner also has to write the time in their own record, in the same step. When two
       // owners remove each other at once, that makes one of the two fail.
@@ -116,6 +129,8 @@ service cloud.firestore {
 
     // ---------- Settings ----------
 
+    function uploadsAreOn() { return get(docPath('settings', 'project')).data.uploads == true; }
+
     // Without this document nobody can sign up as a visitor.
     match /settings/visitors {
       // Public, so the website knows whether to show a sign-up form.
@@ -143,6 +158,9 @@ service cloud.firestore {
       allow read: if isTeam();
       allow create: if can('content.edit')
         && id.matches('^[A-Za-z0-9_-]{20,64}$')
+        // Only of the file that this person just asked to store, while uploads are on.
+        && isAskedFor(get(docPath('team', me())).data.upload)
+        && uploadsAreOn()
         && request.resource.data.keys().hasOnly(['audience', 'kind', 'name', 'alt', 'decorative', 'width', 'height',
           'size', 'createdAt', 'createdBy'])
         && isAudience(request.resource.data.audience)
@@ -157,24 +175,16 @@ service cloud.firestore {
       allow update: if can('content.edit') && onlyChanges(['name', 'alt', 'decorative']) && hasWords(request.resource.data);
       allow delete: if can('content.purge');
 
+      function isAskedFor(asked) {
+        return asked.id == id
+          && asked.at > request.time - duration.value(10, 'm')
+          && asked.audience == request.resource.data.audience
+          && asked.kind == request.resource.data.kind;
+      }
       function hasWords(data) {
         return isText(data.name, 200) && isText(data.alt, 1000) && data.decorative is bool;
       }
       function isSize(value, max) { return value == null || (value is int && value > 0 && value <= max); }
-    }
-
-    // Asking to store one file, right before storing it. Storage can do only two lookups, so who may
-    // upload, and whether uploads are on, is decided here. storage.rules reads this.
-    match /uploads/{id} {
-      allow create: if can('content.edit')
-        && id.matches('^[A-Za-z0-9_-]{20,64}$')
-        && request.resource.data.keys().hasOnly(['audience', 'kind', 'createdAt', 'createdBy'])
-        && isAudience(request.resource.data.audience)
-        && request.resource.data.kind in ['jpg', 'png', 'webp', 'avif', 'gif', 'pdf']
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.createdBy == me()
-        && get(docPath('settings', 'project')).data.uploads == true;
-      allow delete: if isTeam() && resource.data.createdBy == me();
     }
 
     // Without this document nobody can send a message.
@@ -234,11 +244,14 @@ service cloud.firestore {
       function forLogin(data) {
         return id.matches('^[0-9]{6}-[0-2][0-9]$')
           && id.split('-')[0] == string(request.time.toMillis() / 3600000)
-          && ((data.kind == 'password' && data.keys().hasOnly(['kind', 'email', 'language', 'page', 'createdAt'])
-              && isText(data.email, 254))
-            || (data.kind == 'confirm' && data.keys().hasOnly(['kind', 'uid', 'language', 'page', 'createdAt'])
+          && ((data.kind == 'password' && data.keys().hasOnly(['kind', 'email', 'language', 'page', 'turn', 'createdAt'])
+              && isText(data.email, 254) && data.email == data.email.lower())
+            || (data.kind == 'confirm' && data.keys().hasOnly(['kind', 'uid', 'language', 'page', 'turn', 'createdAt'])
               && signedIn() && data.uid == me()))
           && isText(data.page, 2000)
+          // No more than three an hour for one person. Decided here, and not by the plug-in: then whoever
+          // asks hears it when there is no turn left, and lets Firebase send its standard email.
+          && getAfter(docPath('emailTurns', turnOf(id, data))).data.request == id
           && ownEmailsWork();
       }
       function forOwner(data) {
@@ -255,6 +268,20 @@ service cloud.firestore {
         return !(get(docPath('plugins', 'email')).data.get(pause, null) is timestamp)
           || get(docPath('plugins', 'email')).data[pause] <= request.time;
       }
+    }
+    // One of the three emails that someone can get in an hour. Its name is the hour, a fingerprint of the
+    // person and a number, and it can be used once. Only together with the request itself.
+    match /emailTurns/{turn} {
+      allow create: if turn.matches('.*-[0-2]$')
+        && request.resource.data.keys().hasOnly(['request', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && isText(request.resource.data.request, 9)
+        && turn == turnOf(request.resource.data.request, getAfter(docPath('emails', request.resource.data.request)).data);
+    }
+    function turnOf(id, asked) {
+      return id.split('-')[0] + '-'
+        + hashing.sha256(asked.kind + ' ' + (asked.kind == 'password' ? asked.email : asked.uid)).toHexString().lower()
+        + '-' + asked.turn;
     }
     // An owner asks for a test. It only goes to their own address.
     match /settings/emailTest {

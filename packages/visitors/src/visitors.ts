@@ -3,7 +3,7 @@
  * itself: passwords, emails and proof of who someone is. What a visitor may see is decided by the
  * security rules. This only tells them where they stand.
  */
-import { askLoginEmail, COLLECTIONS, type EmailRequest } from '@lampion-cms/core';
+import { askLoginEmail, COLLECTIONS, emailDocuments } from '@lampion-cms/core';
 import { FirebaseError, getApps, initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
@@ -23,7 +23,7 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore/lite';
+import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, serverTimestamp, setDoc, writeBatch, type Firestore } from 'firebase/firestore/lite';
 
 /** How this website lets people in. An owner chooses it in the admin. */
 export type SignUp = 'closed' | 'approval' | 'open';
@@ -152,7 +152,11 @@ export function visitorsWith(auth: Auth, db: Firestore, ownEmails = false): Visi
   /** False when Firebase has to send its standard email. */
   const sendOwn = async (request: Parameters<typeof askLoginEmail>[0]): Promise<boolean> =>
     ownEmails &&
-    (await askLoginEmail(request, (id, asked: EmailRequest) => setDoc(doc(db, COLLECTIONS.emails, id), { ...asked, createdAt: serverTimestamp() })));
+    (await askLoginEmail(request, (place, asked) => {
+      const batch = writeBatch(db);
+      for (const [name, { id, data }] of Object.entries(emailDocuments(place, asked))) batch.set(doc(db, name, id), { ...data, createdAt: serverTimestamp() });
+      return batch.commit();
+    }));
   const language = () => auth.languageCode ?? 'en';
   const userOf = (): User => {
     if (auth.currentUser === null) throw new Problem('wrong');

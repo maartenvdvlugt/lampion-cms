@@ -56,7 +56,7 @@ npx firebase-tools login
 npm run deploy:rules
 ```
 
-Use the Google account that can open the Firebase project. Check the result in the console: under **Firestore**, **Rules** starts with the rules of Lampion, and **Indexes** has three of them. Wait until they say **Enabled**. That can take a few minutes.
+Use the Google account that can open the Firebase project. Check the result in the console: under **Firestore**, **Rules** starts with the rules of Lampion, and **Indexes** has four of them. Wait until they say **Enabled**. That can take a few minutes.
 
 > [!CAUTION]
 > Never change these rules to make something work. Without them, anyone can change your client's website.

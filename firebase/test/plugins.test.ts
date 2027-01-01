@@ -1,7 +1,9 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { serverTimestamp, Timestamp } from 'firebase/firestore';
-import { messageId } from '../../packages/core/src/index.ts';
-import { as, no, put, see, setUp, stranger, withoutRules, yes } from './helpers.ts';
+import { doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
+import { askLoginEmail, emailDocuments, messageId, type EmailPlace, type EmailRequest } from '../../packages/core/src/index.ts';
+import { as, askEmail, no, put, remove, see, setUp, stranger, withoutRules, yes } from './helpers.ts';
 
 setUp();
 
@@ -44,7 +46,7 @@ const ready = (more: object = {}) =>
     await put(db, 'settings/emails', { own: true });
   });
 const place = (number: number) => `emails/${messageId(new Date(), number)}`;
-const forPassword = { kind: 'password', email: 'a@x.nl', language: 'nl', page: 'https://x.nl/account', createdAt: serverTimestamp() };
+const forPassword = { kind: 'password' as const, email: 'a@x.nl', language: 'nl', page: 'https://x.nl/account' };
 
 test('own emails: only after one really went out, and only an owner switches them on', async () => {
   const on = { own: true, messagesTo: [] };
@@ -60,38 +62,88 @@ test('own emails: only after one really went out, and only an owner switches the
 
 test('own emails: anyone can ask for a new password, at most 30 an hour, and nobody can read it', async () => {
   const db = stranger();
-  await no(put(db, place(1), forPassword));
+  await no(askEmail(db, 1, forPassword));
   await ready();
-  await no(put(db, 'emails/aaaaaaaaaaaaaaaaaaaaaaaa', forPassword));
-  await no(put(db, place(30), forPassword));
-  await no(put(db, `emails/${messageId(new Date(Date.now() - 3_600_000), 1)}`, forPassword));
-  await no(put(db, place(1), { ...forPassword, subject: 'Buy this' }));
-  await no(put(db, place(1), { ...forPassword, email: 'a'.repeat(255) }));
-  await no(put(db, place(1), { ...forPassword, page: 'a'.repeat(2001) }));
-  await no(put(db, place(1), { ...forPassword, createdAt: Timestamp.fromMillis(0) }));
-  await yes(put(db, place(1), forPassword));
-  await no(put(db, place(1), forPassword));
+  await no(put(db, 'emails/aaaaaaaaaaaaaaaaaaaaaaaa', { ...forPassword, turn: '0', createdAt: serverTimestamp() }));
+  await no(askEmail(db, 30, forPassword));
+  await no(put(db, `emails/${messageId(new Date(Date.now() - 3_600_000), 1)}`, { ...forPassword, turn: '0', createdAt: serverTimestamp() }));
+  for (const wrong of [{ subject: 'Buy this' }, { page: 'a'.repeat(2001) }, { createdAt: Timestamp.fromMillis(0) }]) await no(askEmail(db, 1, forPassword, 0, { emails: wrong }));
+  await no(askEmail(db, 1, { ...forPassword, email: 'a'.repeat(255) }));
+  await yes(askEmail(db, 1, forPassword));
+  await no(askEmail(db, 1, { ...forPassword, email: 'b@x.nl' }));
   await no(see(db, place(1)));
   await no(see(as('owner'), place(1)));
+});
+
+test('own emails: a fourth request for one person is refused right away, whoever asks', async () => {
+  await ready();
+  const db = stranger();
+  // Without a turn, with the one of someone else, or with capitals to look like someone else.
+  await no(put(db, place(1), { ...forPassword, turn: '0', createdAt: serverTimestamp() }));
+  await no(askEmail(db, 1, forPassword, 0, { emails: { email: 'other@x.nl' } }));
+  await no(askEmail(db, 1, { ...forPassword, email: 'A@x.nl' }));
+  await no(askEmail(db, 1, forPassword, 3));
+  await no(askEmail(db, 1, forPassword, 0, { emails: { turn: '1' } }));
+  // A turn of someone else, alone or next to a real request, would keep our own email from them.
+  const [hour] = messageId(new Date(), 0).split('-');
+  const other = createHash('sha256').update('password other@x.nl').digest('hex');
+  const take = { request: messageId(new Date(), 1), createdAt: serverTimestamp() };
+  await no(put(db, `emailTurns/${hour}-${other}-0`, take));
+  const batch = writeBatch(db);
+  const mine = createHash('sha256').update('password a@x.nl').digest('hex');
+  batch.set(doc(db, place(1)), { ...forPassword, turn: '0', createdAt: serverTimestamp() });
+  for (const person of [mine, other]) batch.set(doc(db, `emailTurns/${hour}-${person}-0`), take);
+  await no(batch.commit());
+  for (const wrong of [{ request: messageId(new Date(), 2) }, { more: 1 }, { createdAt: Timestamp.fromMillis(0) }]) await no(askEmail(db, 1, forPassword, 0, { emailTurns: wrong }));
+
+  for (const turn of [0, 1, 2]) {
+    await yes(askEmail(db, turn, forPassword, turn));
+    await no(askEmail(db, 10, forPassword, turn));
+  }
+  // Also after the plug-in took what was asked.
+  await withoutRules((all) => put(all, place(0), { takenAt: serverTimestamp() }));
+  await no(askEmail(db, 0, forPassword, 0));
+  // Nobody else notices.
+  await yes(askEmail(db, 11, { ...forPassword, email: 'other@x.nl' }));
+});
+
+test('own emails: who asks hears that there is no turn left, so Firebase can send its own', async () => {
+  await ready();
+  const store = (who: string) => (place: EmailPlace, request: EmailRequest) => {
+    const db = as(who);
+    const batch = writeBatch(db);
+    for (const [name, { id, data }] of Object.entries(emailDocuments(place, request))) batch.set(doc(db, name, id), { ...data, createdAt: serverTimestamp() });
+    return batch.commit();
+  };
+  for (const turn of [0, 1]) {
+    await yes(askEmail(stranger(), turn, forPassword, turn));
+    await withoutRules((db) => remove(db, place(turn)));
+  }
+  assert.equal(await askLoginEmail({ ...forPassword, email: 'A@x.nl' }, store('member')), true);
+  for (const turn of [0, 1, 2]) {
+    await withoutRules((db) => remove(db, place(turn)));
+    await yes(askEmail(stranger(), turn, { ...forPassword, email: 'c@x.nl' }, turn));
+  }
+  assert.equal(await askLoginEmail({ ...forPassword, email: 'C@x.nl' }, store('member')), false);
 });
 
 test('own emails: while they are broken or full, and when they are off, Firebase sends its own', async () => {
   for (const pause of ['brokenUntil', 'fullUntil']) {
     await ready({ [pause]: inAnHour() });
-    await no(put(stranger(), place(2), forPassword));
+    await no(askEmail(stranger(), 2, forPassword));
   }
   await withoutRules((db) => put(db, 'settings/emails', { own: false }));
-  await no(put(stranger(), place(2), forPassword));
+  await no(askEmail(stranger(), 2, forPassword));
   await ready({ brokenUntil: null, fullUntil: Timestamp.fromMillis(Date.now() - 1000) });
-  await yes(put(stranger(), place(2), forPassword));
+  await yes(askEmail(stranger(), 2, forPassword));
 });
 
 test('own emails: someone confirms only their own address, and only owners invite', async () => {
   await ready();
-  const confirm = (uid: string) => ({ kind: 'confirm', uid, language: 'en', page: '', createdAt: serverTimestamp() });
-  await no(put(stranger(), place(3), confirm('member')));
-  await no(put(as('editor'), place(3), confirm('member')));
-  await yes(put(as('member'), place(3), confirm('member')));
+  const confirm = (uid: string) => ({ kind: 'confirm' as const, uid, language: 'en', page: '' });
+  await no(askEmail(stranger(), 3, confirm('member')));
+  await no(askEmail(as('editor'), 3, confirm('member')));
+  await yes(askEmail(as('member'), 3, confirm('member')));
   await yes(see(as('member'), place(3)));
 
   const code = 'c'.repeat(24);
