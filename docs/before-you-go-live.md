@@ -48,7 +48,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 Only for a website with [a form](forms.md).
 
 - [ ] The forms are open. You sent yourself a message, and it arrived.
-- [ ] The privacy notice says what you ask, why, and how long you keep it.
+- [ ] The privacy notice says what you ask, why, and how long you keep it. With [emails for messages](plug-ins.md#send-emails), it also names the email service.
 
 ## Pages for members are closed
 
@@ -64,7 +64,7 @@ Only for a website where [visitors log in](nextjs.md#pages-for-members).
 
 Only for a website with [plug-ins](plug-ins.md).
 
-- [ ] Each one says **Works** in **Settings**.
+- [ ] Each one works in **Settings**. A test email arrived, and not in the spam folder.
 - [ ] No key is in the code, in a `.env` file or in a chat.
 - [ ] The account at the service belongs to your client, and asks for more than a password.
 

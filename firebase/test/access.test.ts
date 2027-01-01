@@ -88,6 +88,20 @@ const DATABASE: Record<string, Row> = {
     update: [['owner'], (db) => put(db, 'settings/rebuild', { askedAt: now() })],
     delete: [[], (db) => remove(db, 'settings/rebuild')],
   },
+  'settings/emails': {
+    get: [['owner'], (db) => see(db, 'settings/emails')],
+    list: [[], list('settings')],
+    create: [['owner'], (db) => put(db, 'settings/emails', { messagesTo: ['owner'] })],
+    update: [['owner'], (db) => put(db, 'settings/emails', { messagesTo: [] })],
+    delete: [[], (db) => remove(db, 'settings/emails')],
+  },
+  'settings/emailTest': {
+    get: [[], (db) => see(db, 'settings/emailTest')],
+    list: [[], list('settings')],
+    create: [['owner'], (db, who) => put(db, 'settings/emailTest', { askedAt: now(), by: who })],
+    update: [['owner'], (db, who) => put(db, 'settings/emailTest', { askedAt: now(), by: who })],
+    delete: [[], (db) => remove(db, 'settings/emailTest')],
+  },
   // Only server functions write these two, and they go around the rules.
   'plugins': {
     get: [['owner'], (db) => see(db, 'plugins/rebuild')],
@@ -170,7 +184,7 @@ const DATABASE: Record<string, Row> = {
 };
 
 /** What has to be gone first, because writing to something that exists is an update. */
-const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms', 'settings/rebuild'];
+const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms', 'settings/rebuild', 'settings/emails', 'settings/emailTest'];
 
 const photo = (audience: string, letter = 'a') => `media/${audience}/${letter.repeat(20)}.jpg`;
 type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>) => Promise<unknown>];
@@ -216,7 +230,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
-    for (const path of ['settings/rebuild', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
+    for (const path of ['settings/rebuild', 'settings/emails', 'settings/emailTest', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {

@@ -301,6 +301,8 @@ a > .told { margin-bottom: 12px; font-weight: 600; outline: 0; }
 
 .works { display: flex; align-items: flex-start; gap: 8px; margin-block: 8px 12px; }
 .works .ic { flex: none; margin-top: 3px; }
+/* A second question in the same part of the settings. */
+.under { margin-top: 16px; }
 .warn { color: var(--bad); }
 
 /* ---------- Messages ---------- */

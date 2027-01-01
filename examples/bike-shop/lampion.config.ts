@@ -183,5 +183,6 @@ export default defineConfig({
   plugins: {
     region: 'europe-west1',
     rebuild: { host: 'netlify' },
+    email: { service: 'lettermint', from: 'website@kadecycles.example' },
   },
 });

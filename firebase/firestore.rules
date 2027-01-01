@@ -181,6 +181,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['askedAt'])
         && request.resource.data.askedAt == request.time;
     }
+    // Who gets an email for each message. The plug-in checks that they are still on the team.
+    match /settings/emails {
+      allow get: if can('settings.manage');
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['messagesTo'])
+        && request.resource.data.messagesTo is list && request.resource.data.messagesTo.size() <= 5;
+    }
+    // An owner asks for a test. It only goes to their own address.
+    match /settings/emailTest {
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['askedAt', 'by'])
+        && request.resource.data.askedAt == request.time
+        && request.resource.data.by == me();
+    }
     // Whether a plug-in works. Only the plug-in itself writes it.
     match /plugins/{plugin} {
       allow get: if can('settings.manage');

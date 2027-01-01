@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
 import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
-import { Rebuild } from './Plugins.tsx';
+import { Emails, Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
 import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
 import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors.ts';
@@ -160,6 +160,7 @@ export function Settings({ project, forms }: { project: Project | undefined; for
             </section>
           )}
           {config.visitors && <WhoCanJoin isDisabled={state === 'busy'} onChange={changeSignUp} />}
+          {project.plan === 'blaze' && <Emails />}
           {project.plan === 'blaze' && <Rebuild />}
           <p className="err" role="alert">
             {state === 'failed' ? t.failed : state === 'noStorage' ? (storage ? t.noStorage : t.noBucket) : ''}

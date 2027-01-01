@@ -2,4 +2,4 @@
 import { lampionPlugins } from '@lampion-cms/plugins';
 import config from '../lampion.config.ts';
 
-export const lampion = lampionPlugins({ config });
+export const lampion = lampionPlugins({ config, admin: 'https://admin.kadecycles.example' });

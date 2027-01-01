@@ -36,17 +36,18 @@ export interface Request {
 
 const TRIES = 3;
 /** Sends something to a service. Tries again when the service is busy, and explains when it fails. */
-export async function post({ fetch, wait }: Pick<Work, 'fetch' | 'wait'>, { address, headers, body }: Request): Promise<void> {
+export async function post({ fetch, wait }: Pick<Work, 'fetch' | 'wait'>, { address, headers, body }: Request): Promise<Response> {
   for (let tries = 1; ; tries++) {
-    const status = await fetch(address, {
+    const answer = await fetch(address, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
       // The key may not travel on to another address.
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
-    }).then((answer) => answer.status, () => 0);
-    if (status >= 200 && status < 300) return;
+    }).catch(() => null);
+    if (answer?.ok) return answer;
+    const status = answer?.status ?? 0;
     const isBusy = status === 0 || status === 409 || status === 429 || status >= 500;
     if (!isBusy) throw new PluginError('refused', `the service answered ${status}.`);
     if (tries === TRIES) throw new PluginError('unavailable', status === 0 ? 'the service gave no answer.' : `the service answered ${status}.`);
