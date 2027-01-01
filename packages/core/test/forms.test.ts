@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
-import { defineConfig, field, formIn, inputsOf, messageId, newMessage, readMessage, type Form } from '../src/index.ts';
+import { defineConfig, field, formIn, groupsOf, inputsOf, messageId, newMessage, readMessage, type Form } from '../src/index.ts';
 import { isEmail, isPhone, EMAIL_PATTERN, PHONE_PATTERN } from '../src/contact.ts';
 import { MAX_STORED } from '../src/forms.ts';
 
@@ -29,6 +29,23 @@ test('form: every language has its own texts, and a region uses those of its lan
   for (const name of ['nope', '__proto__', 'toString']) assert.throws(() => formIn(config, name), /no form/);
   // Nothing of the config that visitors shouldn't see, such as the name in the admin.
   assert.ok(!JSON.stringify(german).includes('Vraag'));
+});
+
+test('form: headings make groups, and an example never takes the place of a label', () => {
+  const more = { ...good, headings: { size: 'Je fiets' }, examples: { name: 'Anna' } };
+  const de = { ...good.translations!.de!, headings: { size: 'Dein Rad' }, examples: { name: 'Jana' } };
+  const config = withForm({ ...more, translations: { de } });
+  const groups = groupsOf(formIn(config, 'ask', 'de'));
+  assert.deepEqual(groups.map(({ heading, inputs }) => [heading, inputs.map(({ name, label, example }) => [name, label, example])]), [
+    [null, [['name', 'Name', 'Jana']]],
+    ['Dein Rad', [['size', 'Größe', null]]],
+  ]);
+  assert.deepEqual(groupsOf(formIn(withForm(good), 'ask')).map(({ heading, inputs }) => [heading, inputs.length]), [[null, 2]]);
+  const ask = (form: unknown) => () => withForm(form);
+  assert.throws(ask(more), /de\.headings\.size is missing/);
+  assert.throws(ask({ ...good, headings: { nope: 'x' } }), /headings\.nope isn't a field/);
+  assert.throws(ask({ ...good, examples: { size: 'x' } }), /examples\.size: a choice field can't show an example/);
+  assert.throws(ask({ ...good, translations: { de } }), /de\.examples\.name isn't in the main language/);
 });
 
 test('form: mistakes in the config are explained', () => {

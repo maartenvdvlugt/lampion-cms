@@ -155,7 +155,7 @@ main > .out, main > .lang, .door .lang { padding: 0; }
 .bar > .state { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .bar .stat.new { margin: 0; }
 .bar p { font-size: 15px; }
-.part { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 24px; padding: 7px 0; }
+.part { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 24px; padding: 7px 0; }
 .part.big, .part.big + .part { margin-top: 20px; padding-top: 24px; border-top: 1px solid var(--hair); }
 .part.big + .part.big { margin-top: 17px; }
 .lab { display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: 0 4px; min-height: var(--tap); }

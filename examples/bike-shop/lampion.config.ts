@@ -161,6 +161,9 @@ export default defineConfig({
         topic: field.choice({ label: 'What is it about?', options: { repair: 'A repair', bike: 'A bike for sale', other: 'Something else' } }),
         message: field.longText({ label: 'Your message', required: true, maxLength: 3000 }),
       },
+      // Above the field with that name. The fields below it belong together.
+      headings: { name: 'About you', topic: 'Your question' },
+      examples: { message: 'The gears of my city bike slip' },
       button: 'Send',
       sent: 'Thank you. We answer within two days.',
       failed: 'Your message wasn’t sent. Try again later, or call us.',
@@ -172,6 +175,8 @@ export default defineConfig({
             topic: { label: 'Waar gaat het over?', options: { repair: 'Een reparatie', bike: 'Een fiets die te koop staat', other: 'Iets anders' } },
             message: { label: 'Je bericht' },
           },
+          headings: { name: 'Over jou', topic: 'Je vraag' },
+          examples: { message: 'De versnelling van mijn stadsfiets slipt' },
           button: 'Versturen',
           sent: 'Bedankt. We antwoorden binnen twee dagen.',
           failed: 'Je bericht is niet verstuurd. Probeer het later nog eens, of bel ons.',

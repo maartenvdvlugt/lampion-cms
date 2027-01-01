@@ -30,9 +30,22 @@ forms: {
 - **Names that browsers know** are filled in for the visitor: `name`, `firstName`, `lastName`, `company`, `street`, `postalCode` and `city`, and every email and phone field.
 - **Length**: a text is at most 200 characters and a long text 4,000, unless you set `maxLength`. A whole form can have 8,000.
 
+### A longer form
+
+Two options make a longer form easier. Both go by the name of a field:
+
+```ts
+// The heading goes above this field. The fields below it belong together.
+headings: { name: 'About you', date: 'Your party' },
+examples: { guests: '40', message: 'We have two vegetarians' },
+```
+
+- **A heading** is read out with its fields by a screen reader, because it is the `<legend>` of a `<fieldset>`.
+- **An example** is inside the empty field, and goes away when someone types. So never put there what people need to know. That goes in the `label`, which always stays, or in `hint`. It works for a text, long text, email address, phone number and number.
+
 ### In more languages
 
-Each language of the website needs its own texts. The build stops and says what is missing. A region such as `nl-BE` uses the texts of `nl`.
+Each language of the website needs its own texts. The build stops and says what is missing, also for `headings` and `examples`. A region such as `nl-BE` uses the texts of `nl`.
 
 ```ts
 translations: {
@@ -63,7 +76,7 @@ import { Form } from '@lampion-cms/next/form';
 <Form {...lampion.form('contact', item.language)} className="form" />
 ```
 
-Without a framework, `inputsOf(formIn(config, 'contact', language))` says what to draw, and `sendMessage` sends it. [The example](../examples/no-framework/form.ts) is one small file.
+Without a framework, `groupsOf(formIn(config, 'contact', language))` says what to draw, and `sendMessage` sends it. [The example](../examples/no-framework/form.ts) is one small file.
 
 Does your website send a `Content-Security-Policy`? Then `https://firestore.googleapis.com` has to be in `connect-src`.
 

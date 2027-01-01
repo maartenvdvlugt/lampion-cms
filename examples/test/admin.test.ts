@@ -437,6 +437,9 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
     const address = page.getByLabel('Address', { exact: true });
     assert.equal(await address.inputValue(), `eclairs-for-the-${name}`);
     await address.fill('winter-check-for-twenty-euros');
+    await page.locator('.goog b', { hasText: `${title} | Kade Cycles` }).waitFor();
+    await page.getByRole('textbox', { name: 'Title in Google' }).fill('Free éclairs');
+    await page.locator('.goog b', { hasText: /^Free éclairs$/ }).waitFor();
     await page.getByRole('textbox', { name: 'Description in Google' }).fill('Something sweet in the shop.');
     await page.getByText('is already used').waitFor();
     await address.fill(`eclairs-${name}`);
@@ -643,6 +646,11 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
 
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
     await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(`${title}: twee broers`);
+    // A name or an address is the same in every language. The phone finds what the computer did.
+    const same = page.getByRole('button', { name: 'Use the same as in English Description in Google' });
+    if (name === 'computer') await same.click();
+    await same.waitFor({ state: 'detached' });
+    assert.match(await page.getByRole('textbox', { name: 'Description in Google' }).inputValue(), /^How two brothers/);
     await page.getByText('Saved', { exact: true }).waitFor();
     await page.goto(`${ADMIN}/#/pages/about/preview/nl`);
     const website = page.frameLocator('iframe');
@@ -796,7 +804,7 @@ test('on the free plan an editor chooses a photo that comes with the website', a
 
   await openPage(page, 'Repairs');
   await page.getByRole('button', { name: 'Remove photo' }).click();
-  await page.getByRole('button', { name: 'Choose a photo' }).click();
+  await page.getByRole('button', { name: 'Choose a photo Photo', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Choose a photo' });
   await dialog.getByText('The front of our shop').waitFor();
   assert.equal(await dialog.getByRole('button', { name: 'Upload' }).count(), 0);

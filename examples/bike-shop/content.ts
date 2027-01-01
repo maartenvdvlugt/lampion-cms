@@ -13,6 +13,7 @@ const from = (opens: string, closes: string) => [{ from: opens, to: closes }];
 
 export const content: Record<string, Changes> = {
   home: {
+    searchTitle: 'Kade Cycles: bike repairs in Oudewaard',
     description: 'Bike repairs on the Molenkade. Most bikes are fixed the same day, and you don’t need an appointment.',
     fields: {
       notice: '',
@@ -146,6 +147,7 @@ export const dutch: Record<string, { slug?: string; values: Record<string, unkno
   home: {
     values: {
       title: 'Home',
+      searchTitle: 'Kade Cycles: fietsreparaties in Oudewaard',
       description: 'Fietsreparaties aan de Molenkade. De meeste fietsen zijn dezelfde dag klaar, en je hebt geen afspraak nodig.',
       'fields.heading': 'Voor tienen gebracht, om vijf uur weer op de fiets',
       'fields.text': 'Lekke band, losse ketting of piepende remmen? De meeste fietsen maken we dezelfde dag.\n\nEen afspraak is niet nodig. Loop gewoon binnen.',

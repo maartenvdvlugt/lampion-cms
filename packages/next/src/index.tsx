@@ -61,7 +61,8 @@ export interface LampionOptions<T extends ContentTypes = ContentTypes> extends O
   refreshAfter?: number;
   /**
    * What visitors see as the title, in search results and in the search of the website. Without it,
-   * a fixed page has its name in the admin, such as "News page".
+   * a fixed page has its name in the admin, such as "News page". The home page has the name of the
+   * website in search results. What someone fills in as "Title in Google" comes first.
    */
   titleOf?: (item: Item<T>) => string | undefined;
 }
@@ -203,13 +204,13 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       const description = item.description || undefined;
       const isHome = languageOfPath(config, item.path ?? '').path === '/';
       return {
-        title: isHome ? site.name : `${title} | ${site.name}`,
+        title: item.searchTitle || (isHome ? site.name : `${title} | ${site.name}`),
         ...(description && { description }),
         alternates: { canonical: url, languages },
         openGraph: {
           type: 'website',
           siteName: site.name,
-          title: isHome ? site.name : title,
+          title: item.searchTitle || (isHome ? site.name : title),
           ...(description && { description }),
           url,
           locale: localeOf(config, item.language).replace('-', '_'),

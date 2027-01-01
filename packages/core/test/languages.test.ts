@@ -100,6 +100,11 @@ test('languages: an item is only in a language when its title is translated', ()
   // Facts come from the main language, and nothing says that they need a translation.
   assert.deepEqual([item.fields.brand, item.fields.phone, item.fields.hours.monday.length, item.fields.localHours.monday.length], ['Kade', '020 123', 1, 1]);
   assert.deepEqual(item.untranslated, ['description', 'fields.photo.alt', 'fields.localPhoto']);
+
+  const found = translate({ ...half, searchTitle: 'Fietsen' }, 'de', { values: { title: 'Kontakt' } });
+  assert.equal(parseItem(config, 'contact', found, 'de').item?.searchTitle, 'Fietsen');
+  assert.ok(parseItem(config, 'contact', found, 'de').item?.untranslated.includes('searchTitle'));
+  assert.equal(parseItem(config, 'contact', translate(found, 'de', { values: { searchTitle: 'Räder' } }), 'de').item?.searchTitle, 'Räder');
 });
 
 test('languages: a region only needs what is different there', () => {

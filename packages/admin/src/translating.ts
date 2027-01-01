@@ -25,7 +25,7 @@ import {
 import type { PageProblem, Part, Values } from './content.ts';
 import type { Texts } from './texts.ts';
 
-type Stored = Partial<Pick<Content, 'title' | 'slug' | 'description' | 'fields' | 'translations'>>;
+type Stored = Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'description' | 'fields' | 'translations'>>;
 
 export const inLanguage = (language: string, path: string): string => `in/${language}/${path}`;
 /** "in/de/fields.text" is "fields.text" in "de". Null for a part in the main language. */
@@ -41,7 +41,7 @@ const WORDS: Field = { kind: 'text', label: '' };
 
 /** The field to fill in. For a photo or file that is only the text that goes with it. */
 export const fieldOf = ({ path, field, only }: Piece): Field =>
-  field === null ? (path === 'title' ? TITLE : DESCRIPTION) : only === null ? field : WORDS;
+  field === null ? (path === 'description' ? DESCRIPTION : TITLE) : only === null ? field : WORDS;
 /** What is stored, as the right kind of value. Without `value`: what "nothing" is for this field. */
 export const asValue = (field: Field, value?: unknown): unknown =>
   parseFields({ value: field }, value === undefined ? {} : { value }).value.value;
@@ -145,7 +145,7 @@ export const canPublish = ({ changes, isIn: isThere, isLive }: LanguageState): b
 /** What a piece is called: "Price list, row 2: Repair". */
 export function labelOfPiece(t: Texts, parts: readonly Part[], values: Values, piece: Pick<Piece, 'path' | 'only'>): string {
   const { path, only } = piece;
-  if (path === 'title' || path === 'description' || path === 'slug') return t.edit[path];
+  if (path === 'title' || path === 'searchTitle' || path === 'description' || path === 'slug') return t.edit[path];
   const [, name, ...rest] = path.split('.');
   const part = parts.find((other) => other.path === `fields.${name}`);
   let field = part?.field;

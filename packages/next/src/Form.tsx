@@ -1,6 +1,6 @@
 'use client';
 /** A form that visitors fill in, such as a contact form. The messages arrive in the admin. */
-import { inputsOf, TRAP, type FormInLanguage, type FormInput } from '@lampion-cms/core';
+import { groupsOf, TRAP, type FormInLanguage, type FormInput } from '@lampion-cms/core';
 import { sendMessage, type MessageTarget } from '@lampion-cms/website';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
@@ -13,7 +13,8 @@ export interface FormProps {
 
 /**
  * The browser checks the fields, and explains a mistake in the visitor's own language. Style it with
- * `className`: each field is a `<p>` with a `<label>`, maybe a `<small>`, and the field itself.
+ * `className`: each field is a `<p>` with a `<label>`, maybe a `<small>`, and the
+ * field itself. A heading in the form is the `<legend>` of a `<fieldset>`.
  */
 export function Form({ form, target, className }: FormProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'sent' | 'failed'>('loading');
@@ -46,11 +47,14 @@ export function Form({ form, target, className }: FormProps) {
   }
   return (
     <form className={className} onSubmit={(event) => void submit(event)} aria-busy={state === 'busy'}>
-      {inputsOf(form).map((input) => (
-        <p key={input.name}>
-          <Field input={input} id={`${id}${input.name}`} />
-        </p>
-      ))}
+      {groupsOf(form).map(({ heading, inputs }) => {
+        const fields = inputs.map((input) => (
+          <p key={input.name}>
+            <Field input={input} id={`${id}${input.name}`} />
+          </p>
+        ));
+        return heading === null ? fields : <fieldset key={heading}><legend>{heading}</legend>{fields}</fieldset>;
+      })}
       <input name={TRAP} type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" hidden />
       <button type="submit" disabled={state === 'loading'} aria-disabled={state === 'busy'}>
         {form.button}
@@ -71,7 +75,7 @@ function trimAll(form: HTMLFormElement): void {
 }
 
 function Field({ input, id }: { input: FormInput; id: string }) {
-  const { name, label, hint, required, type, autocomplete, maxLength, pattern, min, max, options } = input;
+  const { name, label, hint, example, required, type, autocomplete, maxLength, pattern, min, max, options } = input;
   const more = {
     id,
     name,
@@ -79,6 +83,7 @@ function Field({ input, id }: { input: FormInput; id: string }) {
     ...(hint !== null && { 'aria-describedby': `${id}-hint` }),
     ...(autocomplete !== null && { autoComplete: autocomplete }),
     ...(maxLength !== null && { maxLength }),
+    ...(example !== null && { placeholder: example }),
   };
   const words = (
     <>

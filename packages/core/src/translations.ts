@@ -18,7 +18,7 @@ import { isObject } from './problems.ts';
 export interface Translation {
   /** The last part of the address in this language, or null to use the same one. */
   slug: string | null;
-  /** By place: "title", "description", "fields.text" or "fields.prices.<id of the row>.name". */
+  /** By place: "title", "searchTitle", "description", "fields.text" or "fields.prices.<id of the row>.name". */
   values: Record<string, unknown>;
   /** A fingerprint of the original at the time each value was written. Shows what is out of date. */
   madeFrom: Record<string, string>;
@@ -33,7 +33,7 @@ export type Translations = Record<string, Translation>;
 export interface Piece {
   /** Where it belongs. The same as in `Translation.values`. */
   path: string;
-  /** The field it is part of. Null for the title and the description. */
+  /** The field it is part of. Null for the title, the title in Google and the description. */
   field: Field | null;
   /** Set when it isn't the whole field, but the text that goes with a photo or file. */
   only: 'alt' | 'label' | null;
@@ -98,6 +98,7 @@ function overlay(definitions: Fields, raw: unknown, at: string, take: Take): Rec
 
 interface Source {
   title?: unknown;
+  searchTitle?: unknown;
   description?: unknown;
   slug?: unknown;
   fields?: unknown;
@@ -137,6 +138,7 @@ export const slugIn = (config: Config, raw: Source, language: string): unknown =
 
 export interface InLanguage {
   title: unknown;
+  searchTitle: unknown;
   description: unknown;
   fields: unknown;
   /** What is still shown in the main language. */
@@ -147,7 +149,7 @@ export interface InLanguage {
 export function contentIn(config: Config, type: ContentType, raw: Source, language: string): InLanguage {
   const { site } = config;
   if (language === site.language) {
-    return { title: raw.title, description: raw.description, fields: raw.fields, untranslated: [] };
+    return { title: raw.title, searchTitle: raw.searchTitle, description: raw.description, fields: raw.fields, untranslated: [] };
   }
   const chain = chainOf(config, language).map((one) => valuesIn(raw, one));
   const fromMain = sameLanguage(language, site.language);
@@ -165,12 +167,14 @@ export function contentIn(config: Config, type: ContentType, raw: Source, langua
   };
   return {
     title: take(TITLE, raw.title),
+    searchTitle: take(SEARCH_TITLE, raw.searchTitle),
     description: take(DESCRIPTION, raw.description),
     fields: isObject(raw.fields) ? overlay(type.fields, raw.fields, 'fields', take) : raw.fields,
     untranslated,
   };
 }
 const TITLE: Piece = { path: 'title', field: null, only: null };
+const SEARCH_TITLE: Piece = { path: 'searchTitle', field: null, only: null };
 const DESCRIPTION: Piece = { path: 'description', field: null, only: null };
 
 export interface PieceToTranslate extends Piece {
@@ -213,6 +217,7 @@ export function toTranslate(
     return from;
   };
   take(TITLE, original.title);
+  take(SEARCH_TITLE, original.searchTitle);
   take(DESCRIPTION, original.description);
   overlay(type.fields, original.fields, 'fields', take);
   return found;

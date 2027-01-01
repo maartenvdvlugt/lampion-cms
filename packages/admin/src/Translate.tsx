@@ -179,6 +179,11 @@ function Section({ page, state, one, piece }: { page: Page; state: PageState; on
               {t.translate.stillRight}
             </Action>
           )}
+          {['text', 'longText'].includes(field.kind) && ['missing', 'outdated'].includes(piece.state) && !same(value, original) && (
+            <Action kind="text" icon={Copy} about={name} onPress={() => page.change(path, original)}>
+              {t.translate.sameAs(base)}
+            </Action>
+          )}
           {value === undefined && (!isTyped || field.kind === 'richText') && (
             <Action kind="text" icon={Copy} about={name} onPress={() => page.change(path, original)}>
               {field.kind === 'richText' || piece.state === 'missing' ? t.translate.copy : t.translate.different(here)}

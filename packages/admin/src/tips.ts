@@ -56,7 +56,7 @@ export function solvedIn(live: readonly Tip[], draft: readonly Tip[]): number {
 }
 
 type Found = (code: TipCode, words?: string, inside?: Tip['inside']) => void;
-type Stored = Partial<Pick<Content, 'title' | 'slug' | 'description' | 'fields' | 'translations'>>;
+type Stored = Partial<Pick<Content, 'title' | 'searchTitle' | 'slug' | 'description' | 'fields' | 'translations'>>;
 
 /** All tips for a page or item, in the order of the page. Other languages come last. */
 export function tipsIn(config: Config, name: string, stored: Stored): Tip[] {
@@ -76,7 +76,7 @@ export function tipsIn(config: Config, name: string, stored: Stored): Tip[] {
     if (!isIn(config, stored, language)) continue;
     const pieces = toTranslate(config, type, stored, language);
     for (const piece of pieces) {
-      if (piece.value === undefined || piece.path === 'description') continue;
+      if (piece.value === undefined || piece.path === 'searchTitle' || piece.path === 'description') continue;
       const found = at(inLanguage(language, piece.path));
       const value = asValue(fieldOf(piece), piece.value);
       if (piece.only === 'alt') lookAtAlt(String(value), found);

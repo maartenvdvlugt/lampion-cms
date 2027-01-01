@@ -189,7 +189,7 @@ function reader<const T extends ContentTypes>(config: Config<T>, database: Datab
     } while (after && items.length < wanted);
     const sorted =
       order === 'title' ? inTitleOrder(items, language)
-      : order === 'by hand' ? inOrder(config, type, items, await findOrder(database, type))
+      : order === 'by hand' ? inOrder(config, type, inTitleOrder(items, language), await findOrder(database, type))
       : items;
     return sorted.slice(0, limit);
   }
