@@ -129,7 +129,37 @@ service cloud.firestore {
       allow create, update: if can('settings.manage')
         && request.resource.data.keys().hasOnly(['plan', 'uploads'])
         && request.resource.data.plan in ['spark', 'blaze']
-        && request.resource.data.uploads is bool;
+        && request.resource.data.uploads is bool
+        // Firebase has no file storage on the free plan.
+        && (!request.resource.data.uploads || request.resource.data.plan == 'blaze');
+    }
+
+    // ---------- Media ----------
+
+    // What we know about each uploaded photo and file. The file itself is in Storage, guarded by
+    // storage.rules. Keep the kinds equal to packages/core/src/media.ts.
+    match /media/{id} {
+      allow read: if isTeam();
+      allow create: if can('content.edit')
+        && id.matches('^[A-Za-z0-9_-]{20,64}$')
+        && request.resource.data.keys().hasOnly(['audience', 'kind', 'name', 'alt', 'decorative', 'width', 'height',
+          'size', 'createdAt', 'createdBy'])
+        && isAudience(request.resource.data.audience)
+        && request.resource.data.kind in ['jpg', 'png', 'webp', 'avif', 'gif', 'pdf']
+        && hasWords(request.resource.data)
+        && isSize(request.resource.data.width, 20000)
+        && isSize(request.resource.data.height, 20000)
+        && request.resource.data.size is int && request.resource.data.size <= 5 * 1024 * 1024
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == me();
+      // Another photo is a new file, so only the words can change.
+      allow update: if can('content.edit') && onlyChanges(['name', 'alt', 'decorative']) && hasWords(request.resource.data);
+      allow delete: if can('content.purge');
+
+      function hasWords(data) {
+        return isText(data.name, 200) && isText(data.alt, 1000) && data.decorative is bool;
+      }
+      function isSize(value, max) { return value == null || (value is int && value > 0 && value <= max); }
     }
 
     // Without this document nobody can send a message.

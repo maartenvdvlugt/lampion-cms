@@ -405,7 +405,15 @@ for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
     await checkAccessibility(page);
     await page.getByRole('button', { name: 'Put back' }).click();
     await page.getByRole('heading', { name: `${title} is back in the list` }).waitFor();
-    await page.locator('a.row', { hasText: title }).waitFor();
+    await openPage(page, title);
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByText('Bin (1)').click();
+    await page.getByRole('button', { name: `Delete ${title} for good` }).click();
+    await question.waitFor();
+    await checkAccessibility(page);
+    await question.getByRole('button', { name: 'Delete for good' }).click();
+    await page.getByText(`${title} is gone for good`).waitFor();
+    await page.getByText('Bin (1)').waitFor({ state: 'detached' });
     await page.context().close();
   });
 }
@@ -679,6 +687,142 @@ test('an owner invites someone, who joins on a phone. Later the owner changes an
   await page.goto(link);
   await heading(page, 'This invitation doesn’t work');
   await Promise.all([page, owner].map((one) => one.context().close()));
+});
+
+/** A photo the way a camera makes it: large, and with hidden information about where it was taken. */
+async function cameraPhoto(page: Page): Promise<Buffer> {
+  const drawn = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 4000, height: 3000 });
+    const paper = canvas.getContext('2d')!;
+    paper.fillStyle = 'teal';
+    paper.fillRect(0, 0, 4000, 3000);
+    return canvas.toDataURL('image/jpeg').split(',')[1]!;
+  });
+  const photo = Buffer.from(drawn, 'base64');
+  const hidden = Buffer.from(`Exif\0\0${SECRET}`);
+  const size = hidden.length + 2;
+  return Buffer.concat([photo.subarray(0, 2), Buffer.from([0xff, 0xe1, size >> 8, size & 255]), hidden, photo.subarray(2)]);
+}
+const SECRET = 'taken at Keizersgracht 1';
+
+async function choose(page: Page, button: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  const asked = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button, exact: true }).click();
+  await (await asked).setFiles(file);
+}
+
+test('on the free plan an editor chooses a photo that comes with the website', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.daan.email);
+  await page.getByRole('link', { name: 'Media' }).click();
+  await heading(page, 'Media');
+  await page.getByText('Uploading is off. An owner can switch it on.').waitFor();
+  await checkAccessibility(page);
+  await page.goto(`${ADMIN}/#/settings`);
+  await heading(page, 'Pages');
+
+  await openPage(page, 'Repairs');
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await page.getByRole('button', { name: 'Choose a photo' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a photo' });
+  await dialog.getByText('The front of our shop').waitFor();
+  assert.equal(await dialog.getByRole('button', { name: 'Upload' }).count(), 0);
+  await checkAccessibility(page);
+  await dialog.getByRole('button', { name: /The front of our shop/ }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(await page.getByLabel('What is in the photo?', { exact: true }).inputValue(), 'The front of our shop with a bike outside');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(page);
+  await page.context().close();
+});
+
+test('an owner switches uploading on, adds a photo and a PDF on a phone, and deletes the photo again', async () => {
+  const owner = await open();
+  await logIn(owner, PEOPLE.noor.email);
+  await owner.getByRole('link', { name: 'Settings' }).click();
+  await heading(owner, 'Settings');
+  await checkAccessibility(owner);
+  await owner.getByRole('radio', { name: /Blaze/ }).check({ force: true });
+  await owner.getByText('What does it cost?').click();
+  await owner.getByText('Get an email when costs go up').click();
+  await owner.getByText('This only warns you.').waitFor();
+  await owner.getByText('Upload photos and files').click();
+  await owner.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(owner);
+
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.noor.email);
+  await heading(page, 'Pages');
+  const photo = { name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) };
+  await openPage(page, 'Repairs');
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  await choose(page, 'Take photo', photo);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Add photo' }).click();
+  await dialog.getByText('Say what is in the photo, or choose “Only decoration”.').waitFor();
+  await checkAccessibility(page);
+  await dialog.getByLabel('What is in the photo?', { exact: true }).fill('Our new workshop');
+  await dialog.getByRole('button', { name: 'Add photo' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'Repairs is published' }).waitFor();
+
+  // Visitors see the photo, smaller and without what the phone hid in it.
+  const visitor = await open();
+  await visitor.goto(`${WEBSITE}/repairs`);
+  const shown = visitor.getByRole('img', { name: 'Our new workshop' });
+  await shown.waitFor();
+  assert.deepEqual(
+    await shown.evaluate(async (image: HTMLImageElement) => (await image.decode(), [image.naturalWidth, image.naturalHeight])),
+    [2400, 1800],
+  );
+  const stored = Buffer.from(await (await fetch((await shown.getAttribute('src'))!)).arrayBuffer());
+  assert.ok(photo.buffer.includes(SECRET));
+  assert.ok(!stored.includes(SECRET));
+
+  // Media: a file that isn't a photo is refused, and a PDF gets a name.
+  await page.getByRole('link', { name: 'Media' }).click();
+  await heading(page, 'Media');
+  await choose(page, 'Upload', { name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg') });
+  await page.getByText('This can’t be used.').waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await choose(page, 'Upload', { name: 'prices.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await page.getByLabel('Name', { exact: true }).fill('Price list');
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Add file' }).click();
+  await page.getByText('File added').waitFor();
+  await page.getByRole('button', { name: /Price list/ }).waitFor();
+  await checkAccessibility(page);
+
+  // A photo that is used can't be deleted.
+  const details = page.getByRole('dialog', { name: 'Photo' });
+  const tile = page.getByRole('button', { name: 'Our new workshop' });
+  await tile.click();
+  await details.getByText('Used on: Repairs.').waitFor();
+  assert.equal(await details.getByRole('button', { name: 'Delete' }).count(), 0);
+  await checkAccessibility(page);
+  await details.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('link', { name: 'Pages', exact: true }).click();
+  await openPage(page, 'Repairs');
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'Repairs is published' }).waitFor();
+  await page.getByRole('link', { name: 'Media' }).click();
+  await tile.click();
+  await details.getByText('Not used on any page.').waitFor();
+  await details.getByRole('button', { name: 'Delete' }).click();
+  const question = page.getByRole('alertdialog');
+  await checkAccessibility(page);
+  await question.getByRole('button', { name: 'Delete for good' }).click();
+  await page.getByText('Deleted for good').waitFor();
+  await tile.waitFor({ state: 'detached' });
+  await Promise.all([page, owner, visitor].map((one) => one.context().close()));
 });
 
 test('logging out closes the admin', async () => {

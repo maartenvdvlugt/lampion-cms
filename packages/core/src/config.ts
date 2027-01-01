@@ -5,6 +5,8 @@
 import { CURRENCY, type Fields } from './fields.ts';
 import { DESCRIBES, type Describes } from './describes.ts';
 import { checkForms, type Forms } from './forms.ts';
+import { safeImageAddress } from './links.ts';
+import type { WebsitePhoto } from './media.ts';
 import { LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
@@ -79,6 +81,11 @@ export interface Config<T extends ContentTypes = ContentTypes> {
     /** Such as "Europe/Amsterdam". */
     timeZone?: string;
   };
+  /**
+   * Photos that come with your website. Editors can choose them, also on Firebase's free plan,
+   * where uploading isn't possible: `[{ address: '/photos/shop.jpg', alt: 'Our shop' }]`.
+   */
+  photos?: readonly WebsitePhoto[];
   types: T;
   /** What visitors can send you, such as a contact form. Messages arrive in the admin. */
   forms?: Forms;
@@ -97,6 +104,10 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
   if (!URL.canParse(config.site.url) || !/^https?:$/.test(new URL(config.site.url).protocol)) {
     mistakes.push(`site.url is "${config.site.url}", but must be a full address such as "https://example.com".`);
   }
+  (config.photos ?? []).forEach(({ address, alt }, i) => {
+    if (safeImageAddress(address) === null) mistakes.push(`photos.${i}.address is "${address}", but must look like "/photos/shop.jpg".`);
+    if (alt.trim() === '') mistakes.push(`photos.${i}.alt is empty. Say what is in the photo, for people who can't see it.`);
+  });
   const sound = { ...config, site: checkLanguages(config.site, mistakes) };
   const languages = languagesOf(sound);
   for (const [name, type] of Object.entries(config.types)) {

@@ -26,6 +26,7 @@ export const COLLECTIONS = {
   versions: 'versions',
   orders: 'orders',
   messages: 'messages',
+  media: 'media',
 } as const;
 
 /** What a draft and its published copy have in common. */

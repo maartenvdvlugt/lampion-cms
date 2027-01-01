@@ -7,6 +7,7 @@ import { explain, isFixed, same } from './content.ts';
 import { Bar, Clash, idOf } from './Edit.tsx';
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf, SlugInput } from './Fields.tsx';
+import { AudienceProvider } from './Photos.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { languageName } from './texts.ts';
@@ -40,7 +41,7 @@ export function InLanguages({ page, current }: { page: Page; current?: string })
 }
 
 export const Translate = ({ page, language }: { page: Page; language: string }) => (
-  <WhenLoaded page={page}>{() => <Form page={page} language={language} />}</WhenLoaded>
+  <WhenLoaded page={page}>{() => <AudienceProvider value={page.audience}><Form page={page} language={language} /></AudienceProvider>}</WhenLoaded>
 );
 
 function Form({ page, language }: { page: Page; language: string }) {

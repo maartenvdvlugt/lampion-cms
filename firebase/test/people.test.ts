@@ -12,10 +12,10 @@ const CODE2 = 'z'.repeat(20);
 
 test('a login alone opens nothing', async () => {
   for (const db of [stranger(), as('nobody'), as('pending'), as('member')]) {
-    for (const path of ['team/owner', `invites/${INVITE}`, 'roles/writer', 'settings/project', 'visitors/gold', 'drafts/home', 'versions/first-home', 'anything/else']) {
+    for (const path of ['team/owner', `invites/${INVITE}`, 'roles/writer', 'settings/project', 'visitors/gold', 'drafts/home', 'versions/first-home', 'media/x', 'anything/else']) {
       await no(see(db, path));
     }
-    for (const name of ['team', 'invites', 'roles', 'settings', 'visitors', 'drafts', 'published', 'versions', 'orders', 'messages', 'anything']) {
+    for (const name of ['team', 'invites', 'roles', 'settings', 'visitors', 'drafts', 'published', 'versions', 'orders', 'messages', 'media', 'anything']) {
       await no(getDocs(collection(db, name)));
     }
     await no(put(db, 'drafts/x', draftBy('nobody', 'news')));
@@ -171,7 +171,9 @@ test('settings: owners only, and only known values', async () => {
   await no(put(db, 'settings/visitors', { signup: 'everyone' }));
   await no(put(db, 'settings/visitors', { signup: 'open', extra: 1 }));
   await yes(put(db, 'settings/project', { plan: 'blaze', uploads: true }));
-  await no(put(db, 'settings/project', { plan: 'gold', uploads: true }));
+  await yes(put(db, 'settings/project', { plan: 'spark', uploads: false }));
+  await no(put(db, 'settings/project', { plan: 'spark', uploads: true }));
+  await no(put(db, 'settings/project', { plan: 'gold', uploads: false }));
   await no(put(db, 'settings/project', { plan: 'blaze', uploads: 'yes' }));
   await no(put(db, 'settings/project', { plan: 'blaze', uploads: true, extra: 1 }));
   await no(put(db, 'settings/other', { a: 1 }));

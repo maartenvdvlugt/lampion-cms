@@ -148,6 +148,17 @@ A file to download has a `label` instead of `alt`. Uploads can be photos and PDF
 
 Uploads need Firebase's pay-as-you-go plan. Addresses work on the free plan: a file of the website itself, or an `https` address.
 
+Editors can choose from the photos that you name in your config. That also works on the free plan:
+
+```ts
+export default defineConfig({
+  photos: [{ address: '/photos/shop.jpg', alt: 'The front of our shop' }],
+  // site, types
+});
+```
+
+The address of an uploaded photo is `uploadAddress(storageBucket, image.path)`. That works for public photos only.
+
 ## How it is stored
 
 Every item has the same small wrapper around your fields:
@@ -171,6 +182,9 @@ Every item has the same small wrapper around your fields:
 | `drafts` | What editors work on | Who made and changed it, and when it went in the bin | The team |
 | `published` | What is on the website | Publishing dates, and `slugs`: every slug it has or had, so old links keep working | Its audience |
 | `versions` | The history: everything that was ever on the website | Which item it belongs to, and who published it when | The team |
+| `media` | The uploaded photos and files: name, description, size | Who uploaded it, and when | The team |
+
+A page keeps its own description of a photo, so changing it in Media doesn't change your pages.
 
 Drafts and published copies have the same id. A fixed page uses the name of its type as its id. Published content never says who wrote it.
 
@@ -182,6 +196,6 @@ All versions are kept. That costs one extra write for each publish, and reading 
 
 ### Limits to know
 
-Before an owner deletes an item for good, the admin has to delete its versions. The rules can't check that.
+When an owner deletes an item for good, the admin first deletes its versions. The rules can't check that.
 
 Two items in a list can get the same slug, because the database can't prevent that. The admin checks it before publishing.
