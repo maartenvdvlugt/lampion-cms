@@ -11,6 +11,7 @@ import { useMe, useSetup } from './setup.ts';
 import { deleteForGood } from './store.ts';
 import { dayOf } from './texts.ts';
 import { ToTranslate } from './Translate.tsx';
+import { ForMembers } from './Visitors.tsx';
 import { Action, Ask, Go, Loading, Title, useName } from './ui.tsx';
 
 /** What just happened to an item, until the editor goes somewhere else. */
@@ -180,7 +181,7 @@ function Item({ list, row, name }: { list: ItemList; row: Row; name: string }) {
           <h2>{name}</h2>
           {about && <p>{about}</p>}
         </div>
-        <Status live={row.live} toPublish={toPublish}><ToTranslate languages={languages} /></Status>
+        <Status live={row.live} toPublish={toPublish}><ForMembers audience={row.draft.audience} /><ToTranslate languages={languages} /></Status>
         {row.live && (
           <span className="when">
             <span className="hide">{t.pages.lastPublished}: </span>

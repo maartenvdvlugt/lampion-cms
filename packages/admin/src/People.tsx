@@ -1,4 +1,4 @@
-/** Who can use the admin. Only owners see this. */
+/** Who can use the admin, and who can see what is for members. Only owners see this. */
 import { CircleCheck, Copy, Mail, Share2, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components';
@@ -7,11 +7,13 @@ import { useSetup } from './setup.ts';
 import { changeMember, inTeamOrder, invite, watchTeam, withdraw, type Invite, type Member, type Role } from './team.ts';
 import { dayOf } from './texts.ts';
 import { Action, Ask, Explain, Loading, Title } from './ui.tsx';
+import { Visitors } from './Visitors.tsx';
+import type { Visitor } from './visitors.ts';
 
 const nameOf = ({ name, email }: Member) => name || email;
 
-export function People({ uid }: { uid: string }) {
-  const { db, t } = useSetup();
+export function People({ uid, waiting }: { uid: string; waiting: readonly Visitor[] }) {
+  const { config, db, t } = useSetup();
   const [team, setTeam] = useState<Member[]>();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [inviting, setInviting] = useState(false);
@@ -137,6 +139,7 @@ export function People({ uid }: { uid: string }) {
           </ul>
         </>
       )}
+      {config.visitors && <Visitors waiting={waiting} />}
       <Ask
         title={!asking ? '' : asking.role === null ? t.people.removeAsk(nameOf(asking.member)) : t.people.changeAsk(nameOf(asking.member), asking.role)}
         yes={asking?.role === null ? t.people.remove : asking?.role === 'owner' ? t.people.makeOwner : t.people.makeEditor}

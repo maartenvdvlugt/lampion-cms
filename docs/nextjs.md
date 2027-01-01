@@ -93,7 +93,7 @@ Nothing extra. `/de/kontakt` shows the German page, and `lampion.language(params
 
 ## After publishing
 
-Next.js remembers every page, so the website is fast and reads Firebase very little. After publishing, the admin tells the website which type of content changed. Next.js then makes a page again when someone visits it, and that one visitor still gets the old page. So the admin visits the item and your fixed pages itself, and a moment later everyone sees the change there. On other pages, such as another news post, the first visitor can still see the old one. Two things are needed: `refresh: true` in the [admin](../examples/bike-shop/admin/main.ts), and your website in `connect-src` of [its headers](hosting-the-admin.md#headers).
+Next.js remembers every page, so the website is fast and reads Firebase very little. After publishing, the admin tells the website which type of content changed. Next.js then makes a page again when someone visits it, and that one visitor still gets the old page. So the admin visits the item, your fixed pages, the sitemap and the search list itself, and a moment later everyone sees the change there. On other pages, such as another news post, the first visitor can still see the old one. Two things are needed: `refresh: true` in the [admin](../examples/bike-shop/admin/main.ts), and your website in `connect-src` of [its headers](hosting-the-admin.md#headers).
 
 If that message gets lost, the website looks for new content by itself every hour. Change that with `refreshAfter`, in seconds.
 
@@ -139,7 +139,14 @@ export const showForMember: ShowForMember = async (token, path) => {
 
 Put a link to `/account` in your header or footer. The form has no look of its own: everything is inside `.lampion-account`. To change its words, give `accountTexts: { en: { signUp: 'Join the club' } }` to `createLampion`. English and Dutch are there. For another language, give all of them.
 
-In the Firebase console, under **Authentication**, **Settings**, **Authorized domains**, add the domain of your website. Then the link in Firebase's emails brings visitors back to it. Until an owner opens it in the admin, nobody can sign up.
+In the Firebase console, under **Authentication**, **Settings**, **Authorized domains**, add the domain of your website. Then the link in Firebase's emails brings visitors back to it. Then an owner opens the admin, goes to **Settings** and chooses who can become a member. Until then, nobody can sign up.
+
+### In the admin
+
+- **Who gets in.** By default an owner approves everyone. New requests are under **People**, with a red number in the menu. There an owner also switches off someone's access. That works the next time a page loads, and a page that is already open stays readable until then.
+- **Removing someone** from the list ends their access and the block on their address, so they can sign up again. Their login stays at Firebase. Delete that in the Firebase console, under **Authentication**.
+- **One page or item for members.** Under **Who sees this?** an editor chooses **Only members**. It counts after publishing. A news post for members isn't in the list for everyone, so show it with `member.many`. Is the whole type for members? Use `audience: 'members'` in the config.
+- **An old version can't open a page.** Putting back an old version of a page for members keeps it for members.
 
 ### What is remembered, and what isn't
 
@@ -149,7 +156,7 @@ Your website is made before anyone logs in, and every visitor gets the same HTML
 - **They aren't in** the sitemap, structured data, titles, descriptions or what social media show.
 - **Each view reads Firebase**, while a public page is remembered. On the free plan, 50,000 reads a day are free.
 - **Switching off someone's access works for the next page they open.** What is already on their screen stays there.
-- **Did a public page become members-only?** Publishing tells your website, and the page is gone at once. If that message gets lost, it stays for up to `refreshAfter`: an hour. Search engines and other websites can keep their own copy for longer.
+- **Did a public page become members-only?** After publishing, the page is gone within a few seconds. A list on another page, such as "more news" below a post, can show its title until someone visits that page. If the message to your website gets lost, it stays for up to `refreshAfter`: an hour. Search engines and other websites can keep their own copy for longer.
 
 ### Photos and files on these pages
 

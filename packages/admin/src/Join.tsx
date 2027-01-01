@@ -11,7 +11,7 @@ import { useSetup } from './setup.ts';
 import { join, readInvite, type Invite } from './team.ts';
 import { Action, Brand, Loading, useTitle } from './ui.tsx';
 
-const MIN_PASSWORD = 8;
+const MIN_PASSWORD = 12; // The same as in docs/set-up.md.
 const codeOf = (error: unknown) => (error instanceof FirebaseError ? error.code : '');
 
 /** The link in the email comes back to the invitation. Also when it is opened on another phone or computer. */

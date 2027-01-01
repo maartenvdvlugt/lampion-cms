@@ -1,12 +1,13 @@
 /** The moment between editing and the website: what is different, and is it right? */
 import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
-import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Checkbox } from 'react-aria-components';
 import { TipsToCheck } from './Accessibility.tsx';
 import { difference, explain, inWords, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
 import type { Page } from './editing.ts';
 import { iconOf } from './Fields.tsx';
+import { OpenFiles } from './Audience.tsx';
 import { PhotoView } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
@@ -27,7 +28,7 @@ export const Check = (props: CheckProps) => (
 /** What can be published on its own: the page in one language. */
 interface Group {
   language: string;
-  /** False when it has to come along: a new page starts in the main language. */
+  /** False when it has to come along, such as for a new page: that starts in the main language. */
   isFree: boolean;
   changes: { part: Part; label: string; before: unknown; after: unknown }[];
   toFix: { href: string; text: string }[];
@@ -37,7 +38,7 @@ interface Group {
 function Changes({ page, onPublished }: CheckProps) {
   const { config, t } = useSetup();
   const state = usePage(page);
-  const { changes, problems, conflicts, live, values, languages } = state;
+  const { changes, problems, conflicts, live, values, languages, hasOpenFiles } = state;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
   const [left, setLeft] = useState<readonly string[]>([]);
@@ -47,7 +48,8 @@ function Changes({ page, onPublished }: CheckProps) {
   const groups: Group[] = [
     {
       language: main,
-      isFree: live !== null,
+      // A translation can't go online for other people than the page itself.
+      isFree: live !== null && !changes.some(({ path }) => path === 'audience'),
       changes: changes.map((part) => ({ part, label: labelOf(t, part), before: live?.[part.path], after: values[part.path] })),
       toFix: problems.map((problem) => ({ href: to.edit(page, partOf(page.parts, problem)?.path), text: explain(t, page.parts, problem) })),
       toDo: 0,
@@ -173,6 +175,7 @@ function Changes({ page, onPublished }: CheckProps) {
           </ul>
         </section>
       )}
+      {hasOpenFiles && <OpenFiles />}
       {chosen.map((group) => (
         <div key={group.language} className="group">
           {!isOne && <h2>{nameOf(group.language)}</h2>}
@@ -215,7 +218,7 @@ interface ChangeProps {
 }
 function Change({ page, part, label, before, after, isNew, isUnder }: ChangeProps) {
   const { t } = useSetup();
-  const Icon = iconOf(part.field);
+  const Icon = part.path === 'audience' ? Eye : iconOf(part.field);
   const Heading = isUnder ? 'h3' : 'h2';
   const [old, next] = compare(t, part, before, after, isNew);
   return (

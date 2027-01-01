@@ -62,7 +62,7 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. An old version never brings its old audience back.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. Putting back an old version never makes anything public.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
@@ -72,6 +72,8 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/website.test.ts`: files for members
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
+- `firebase/test/visitors.test.ts`: an old text that was for members never becomes public by itself
+- `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
 - `examples/test-next/next.test.ts`: what is for members is nowhere for someone without a login
 - `examples/test-next/next.test.ts`: a member logs in, sees what is for members, and logs out
 - `examples/test-next/next.test.ts`: access ends at once, and a login for the admin never stays on the website
@@ -80,7 +82,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 
 On purpose: the whole team can read all drafts.
 
-What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up".
+What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. A public page that becomes members-only is still there for a few seconds, and someone may have kept a copy. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up".
 
 Also, to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
 

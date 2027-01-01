@@ -491,3 +491,41 @@ test('access ends at once, and a login for the admin never stays on the website'
   assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('firebase:authUser'))), false);
   await page.context().close();
 });
+
+test('a page that becomes members-only is gone after publishing, and its photo is for members too', async () => {
+  const path = '/news/first-sunday-ride-of-the-year';
+  assert.match(await htmlOf(path), /We leave from the shop at ten/);
+  await change('settings/project', { plan: { stringValue: 'blaze' }, uploads: { booleanValue: true } });
+  const page = await openAdmin();
+  await page.getByRole('link', { name: 'News', exact: true }).first().click();
+  await page.locator('a.row', { hasText: 'First Sunday ride' }).click();
+  await page.getByRole('radiogroup', { name: 'Who sees this?' }).getByText('Only members').click();
+  await page.getByRole('button', { name: 'Choose another' }).click();
+  const dialog = page.getByRole('dialog');
+  const asked = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Upload' }).click();
+  await (await asked).setFiles({ name: 'map.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await dialog.getByLabel('What is in the photo?', { exact: true }).fill('The secret route');
+  await dialog.getByRole('button', { name: 'Add photo' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await publish(page);
+
+  await soon(async () => {
+    const gone = await get(path);
+    assert.equal(gone.status, 404);
+    // The address is in the answer, because that is what was asked for.
+    for (const text of [await gone.text(), await htmlOf('/news'), await htmlOf('/sitemap.xml'), await htmlOf('/lampion/search/en')]) {
+      assert.doesNotMatch(text.replaceAll(path, ''), /Sunday ride|secret route|shop at ten|media\/members/i);
+    }
+    assert.doesNotMatch(await htmlOf('/sitemap.xml'), /sunday/i);
+  });
+  await page.context().close();
+
+  const visitor = await open(`${WEBSITE}/account?to=${path}`);
+  await logInOnWebsite(visitor, VISITORS.mila.email);
+  const photo = visitor.getByRole('img', { name: 'The secret route' });
+  await visitor.waitForFunction(() => [...document.images].some((one) => one.alt === 'The secret route' && one.naturalWidth > 0));
+  assert.match((await photo.getAttribute('src'))!, /^blob:/);
+  await checkAccessibility(visitor, 'a photo for members');
+  await visitor.context().close();
+});
