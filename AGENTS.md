@@ -41,6 +41,7 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 2. **Every change to a rules file needs a test that fails without it.** Test what must be refused, not only what must work. Never loosen a rule to make a feature or test pass.
 3. **The rules and the code describe the same data.** Change these together:
    - the wrapper around items: `packages/core/src/items.ts` and `validContent` in `firestore.rules`
+   - languages: `packages/core/src/languages.ts` and `language()` in `firestore.rules`
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
    - paths and kinds of files: `packages/core/src/media.ts` and `storage.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
@@ -48,6 +49,10 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **Storage rules can do two database lookups per check.** A custom role already uses both.
 8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+
+## Languages
+
+One item is one document for all languages. `packages/core/src/translations.ts` decides what differs per language, and `docs/languages.md` explains it. A new kind of field needs a choice there, in `differs` and `FACTS`. Dates, numbers and prices go through `formatsOf`, never through a fixed language.
 
 ## Before you add a dependency or a component
 

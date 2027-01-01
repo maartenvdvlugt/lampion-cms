@@ -19,7 +19,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
-import { changedDraft, newDraft, publication, type Changes, type Draft, type Published, type Version } from '../../packages/core/src/index.ts';
+import { changedDraft, newDraft, publication, type Changes, type Draft, type Published, type Version, type What } from '../../packages/core/src/index.ts';
 
 // Refusals are expected here. Without this, each one prints a warning.
 setLogLevel('silent');
@@ -89,12 +89,12 @@ export const publish = async (
   db: Firestore,
   uid: string,
   id: string,
-  wrong: { published?: object; version?: object; draft?: Draft } = {},
+  wrong: { published?: object; version?: object; draft?: Draft; what?: What } = {},
 ) => {
   const draft = wrong.draft ?? (await read<Draft>(`drafts/${id}`));
   const current = (await read<Published | undefined>(`published/${id}`)) ?? null;
   const ids = { item: id, version: newVersionId() };
-  const { published, version } = publication<unknown>(draft, current, ids, { uid, now: now() });
+  const { published, version } = publication<unknown>(draft, current, ids, { uid, now: now() }, wrong.what);
   const batch = writeBatch(db);
   if (wrong.draft) batch.set(doc(db, 'drafts', id), wrong.draft);
   batch.set(doc(db, 'published', id), { ...published, ...wrong.published });

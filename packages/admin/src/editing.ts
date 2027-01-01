@@ -150,8 +150,8 @@ export class Page {
 
   /** What the website shows in a preview: the draft, also what isn't saved yet. */
   preview(): { id: string; data: PreviewContent } {
-    const { type, section, audience, slug, title, description, fields } = this.#content();
-    return { id: this.name, data: { type, section, audience, slug, title, description, fields } };
+    const { type, section, audience, slug, title, description, fields, translations } = this.#content();
+    return { id: this.name, data: { type, section, audience, slug, title, description, fields, translations } };
   }
 
   // ---------- History ----------

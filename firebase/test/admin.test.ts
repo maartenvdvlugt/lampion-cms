@@ -115,7 +115,7 @@ test('back on the website after it was taken off: old addresses still work', asy
   const draft = await read<Draft>('drafts/trip');
   await put(db, 'drafts/trip', { ...draftBy('editor', 'news', { title: 'New name' }), createdAt: draft.createdAt, revision: 2 });
   await publishDraft(db, 'trip', 'editor', { revision: 2, isOnWebsite: false });
-  assert.deepEqual((await read<Published>('published/trip')).formerSlugs, ['old-name']);
+  assert.deepEqual((await read<Published>('published/trip')).slugs, ['new-name', 'old-name']);
 });
 
 test('someone without access can not save, and keeps their text', async (t) => {

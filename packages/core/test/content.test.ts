@@ -8,6 +8,7 @@ import {
   field,
   changedDraft,
   inOrder,
+  isSlug,
   isUpToDate,
   newDraft,
   parseBlocks,
@@ -140,6 +141,7 @@ const everyKind = {
   image: field.image({ label: 'x' }),
   file: field.file({ label: 'x' }),
   number: field.number({ label: 'x', min: 1, max: 9 }),
+  price: field.price({ label: 'x', max: 99 }),
   yesNo: field.yesNo({ label: 'x' }),
   date: field.date({ label: 'x' }),
   choice: field.choice({ label: 'x', options: { a: 'A', b: 'B' } }),
@@ -152,7 +154,7 @@ const noHours: OpeningHours = {
 };
 const empty = {
   text: '', email: '', phone: '', longText: '', richText: [], image: null, file: null, number: null,
-  yesNo: false, date: null, choice: null, link: null, hours: noHours, list: [],
+  price: null, yesNo: false, date: null, choice: null, link: null, hours: noHours, list: [],
 };
 
 test('fields: whatever is stored, the website gets values of the right kind', () => {
@@ -184,6 +186,7 @@ test('fields: mistakes an editor can make are reported, and their text is kept',
     email: 'noor at example.com',
     phone: 'call us',
     number: 12,
+    price: { amount: 100, currency: 'EUR' },
     date: '2027-02-30',
     choice: 'c',
     link: { label: 'Map', href: 'javascript:1' },
@@ -194,6 +197,7 @@ test('fields: mistakes an editor can make are reported, and their text is kept',
     'fields.email: bad-email',
     'fields.phone: bad-phone',
     'fields.number: out-of-range',
+    'fields.price: out-of-range',
     'fields.date: bad-date',
     'fields.choice: not-an-option',
     'fields.link.href: bad-link',
@@ -202,6 +206,16 @@ test('fields: mistakes an editor can make are reported, and their text is kept',
   ]);
   assert.equal(value.text, 'too long');
   assert.equal(value.email, 'noor at example.com');
+});
+
+test('fields: a price needs an amount and a currency', () => {
+  const price = (raw: unknown) => parseFields({ price: everyKind.price }, { price: raw });
+  assert.deepEqual(price({ amount: 12.5, currency: 'EUR', extra: 1 }), { value: { price: { amount: 12.5, currency: 'EUR' } }, problems: [] });
+  for (const raw of [12, '12', { amount: '12', currency: 'EUR' }, { amount: NaN, currency: 'EUR' }, { amount: 1 }, { amount: 1, currency: '€' }]) {
+    const { value, problems } = price(raw);
+    assert.deepEqual([value.price, codes(problems)], [null, ['fields.price: wrong-kind']]);
+  }
+  assert.deepEqual(codes(price({ amount: -1, currency: 'EUR' }).problems), ['fields.price: out-of-range']);
 });
 
 test('fields: opening hours can go past midnight', () => {
@@ -256,7 +270,14 @@ test('config: mistakes are explained together', () => {
 test('slugs: readable addresses from any title', () => {
   assert.equal(slugFrom('Où est le café?'), 'ou-est-le-cafe');
   assert.equal(slugFrom('  Noor’s bike & Straße  '), 'noors-bike-strasse');
-  assert.equal(slugFrom('自転車'), '');
+  assert.equal(slugFrom('Öffnungszeiten über Ostern', 'de-AT'), 'oeffnungszeiten-ueber-ostern');
+  // Accents only go away on Latin letters. Elsewhere they are part of the word.
+  assert.equal(slugFrom('自転車の修理!'), '自転車の修理');
+  assert.equal(slugFrom('Новый велосипед'), 'новый-велосипед');
+  assert.equal(slugFrom('साइकिल की मरम्मत'), 'साइकिल-की-मरम्मत');
+  for (const title of ['Où est', 'Новый велосипед', 'साइकिल की मरम्मत', 'دراجة جديدة', 'ガイド']) assert.ok(isSlug(slugFrom(title)), title);
+  assert.equal(slugFrom('!?'), '');
+  for (const bad of ['a/b', 'a b', 'A', 'a--b', '..', 'a.b', 'a\u202eb', '']) assert.equal(isSlug(bad), false, bad);
   assert.ok(slugFrom('a '.repeat(200)).length <= 100);
   assert.ok(!slugFrom('a '.repeat(200)).endsWith('-'));
 });
@@ -275,14 +296,14 @@ test('publishing: old addresses keep working, also after putting an old version 
   const first = publication(draft, null, ids, { uid: 'noor', now: 10 });
   const renamed = changedDraft(bikeShop, draft, { slug: 'second' }, by);
   const second = publication(renamed, first.published, ids, { uid: 'noor', now: 20 });
-  assert.deepEqual([second.published.slug, second.published.formerSlugs], ['second', ['first']]);
+  assert.deepEqual([second.published.slug, second.published.slugs], ['second', ['second', 'first']]);
   assert.deepEqual([second.published.firstPublishedAt, second.published.publishedAt], [10, 20]);
 
   const restored = restoredDraft(bikeShop, renamed, first.version, by);
   assert.deepEqual([restored.slug, restored.revision, restored.createdAt], ['first', 3, 1]);
   // Also when it was off the website in between, and only the history remains.
   const back = publication(restored, second.version, ids, by).published;
-  assert.deepEqual([back.slug, back.formerSlugs], ['first', ['second']]);
+  assert.deepEqual([back.slug, back.slugs], ['first', ['first', 'second']]);
 
   assert.equal(isUpToDate(draft, first.published), true);
   assert.equal(isUpToDate(renamed, first.published), false);

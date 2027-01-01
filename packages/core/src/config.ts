@@ -2,7 +2,8 @@
  * `lampion.config.ts` is the one file in which a developer describes the content.
  * The admin builds its screens from it, and the website reads content with it.
  */
-import type { Fields } from './fields.ts';
+import { CURRENCY, type Fields } from './fields.ts';
+import { LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
 export type KnownAudience = 'public' | 'members';
@@ -19,6 +20,8 @@ export interface ContentType<F extends Fields = Fields> {
    * Leave it out for content without a page of its own, such as reviews.
    */
   path?: string;
+  /** The address in other languages: `{ de: '/kontakt' }`. Without the "/de" in front of it. */
+  paths?: Readonly<Record<string, string>>;
   /**
    * The part of the website this belongs to. Later roles can be limited to a section.
    * Without it, fixed pages are in "pages" and a list is in a section with its own name.
@@ -41,21 +44,37 @@ export type Order = 'title' | 'by hand' | { field: string; first: 'highest' | 'l
 
 export type ContentTypes = Readonly<Record<string, ContentType>>;
 
+/** Without a setting, the one of the whole website counts. */
+export interface OtherLanguage {
+  /** Only needed when the language doesn't say it: "nl-BE" is Belgium. */
+  country?: string;
+  currency?: string;
+  timeZone?: string;
+}
+
 export interface Config<T extends ContentTypes = ContentTypes> {
   site: {
     name: string;
     /** The address of the website, such as "https://kadecycles.example". */
     url: string;
-    /** The language of the content, such as "en" or "nl". */
+    /** The main language, such as "nl" or "nl-NL". With a region, dates and numbers follow it. */
     language: string;
+    /** For a website in more languages, or for more countries. Such as `{ de: {}, 'nl-BE': {} }`. */
+    otherLanguages?: Readonly<Record<string, OtherLanguage>>;
+    /** Such as "NL". Without it, the one in the main language counts, such as "nl-NL". */
+    country?: string;
+    /** Such as "EUR". Needed for price fields. */
+    currency?: string;
+    /** Such as "Europe/Amsterdam". */
+    timeZone?: string;
   };
   types: T;
 }
 
 /** Type names and sections are stored with the content and used in the security rules. */
 export const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
-const PATH = /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/;
-const PATH_WITH_SLUG = /^(?:\/[a-z0-9-]+)*\/:slug$/;
+const PATH = /^\/(?:[\p{Ll}\p{Lo}\p{M}\p{N}-]+(?:\/[\p{Ll}\p{Lo}\p{M}\p{N}-]+)*)?$/u;
+const PATH_WITH_SLUG = /^(?:\/[\p{Ll}\p{Lo}\p{M}\p{N}-]+)*\/:slug$/u;
 
 /** Checks the config and gives it back. A mistake stops the build with an explanation. */
 export function defineConfig<const T extends ContentTypes>(config: Config<T>): Config<T> {
@@ -65,6 +84,8 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
   if (!URL.canParse(config.site.url) || !/^https?:$/.test(new URL(config.site.url).protocol)) {
     mistakes.push(`site.url is "${config.site.url}", but must be a full address such as "https://example.com".`);
   }
+  const sound = { ...config, site: checkLanguages(config.site, mistakes) };
+  const languages = languagesOf(sound);
   for (const [name, type] of Object.entries(config.types)) {
     const at = `types.${name}`;
     if (!NAME.test(name)) {
@@ -73,16 +94,36 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     if (type.section !== undefined && !NAME.test(type.section)) {
       mistakes.push(`${at}.section is "${type.section}": use letters and numbers only, such as "news".`);
     }
-    if (type.path !== undefined) {
-      if (type.amount === 'one' && !PATH.test(type.path)) {
-        mistakes.push(`${at}.path is "${type.path}", but must look like "/contact".`);
+    const all = [[`${at}.path`, type.path], ...Object.entries(type.paths ?? {}).map(([one, path]) => [`${at}.paths.${one}`, path])] as const;
+    for (const [where, path] of all) {
+      if (path === undefined) continue;
+      if (type.amount === 'one' && !PATH.test(path)) {
+        mistakes.push(`${where} is "${path}", but must look like "/contact".`);
       }
-      if (type.amount === 'many' && !PATH_WITH_SLUG.test(type.path)) {
-        mistakes.push(`${at}.path is "${type.path}", but must end in ":slug", such as "/news/:slug".`);
+      if (type.amount === 'many' && !PATH_WITH_SLUG.test(path)) {
+        mistakes.push(`${where} is "${path}", but must end in ":slug", such as "/news/:slug".`);
       }
-      const other = paths.get(type.path);
-      if (other !== undefined) mistakes.push(`${at}.path is the same as the path of "${other}".`);
-      paths.set(type.path, name);
+    }
+    for (const one of Object.keys(type.paths ?? {})) {
+      if (type.path === undefined) mistakes.push(`${at}.paths needs a path for the main language too.`);
+      if (!Object.hasOwn(config.site.otherLanguages ?? {}, one)) mistakes.push(`${at}.paths has "${one}", but that isn't in site.otherLanguages.`);
+    }
+    for (const language of type.path === undefined ? [] : languages) {
+      // With the real slugs filled in, two lists can only clash when their paths are the same.
+      const path = pathIn(sound, type, language, ':slug')!;
+      const other = paths.get(path);
+      if (other === name) continue;
+      if (other !== undefined) mistakes.push(`${at}.path is the same as the path of "${other}"${language === languages[0] ? '' : ` in "${language}"`}.`);
+      else paths.set(path, name);
+    }
+    for (const language of languages.slice(1)) {
+      const prefix = prefixOf(sound, language);
+      if (type.path === prefix || type.path?.startsWith(`${prefix}/`)) {
+        mistakes.push(`${at}.path starts with "${prefix}", but that is where the website in "${language}" is.`);
+      }
+    }
+    if (config.site.currency === undefined && hasPrice(type.fields)) {
+      mistakes.push(`${at} has a price, so site.currency is needed, such as "EUR".`);
     }
     if (type.order !== undefined && type.amount === 'one') {
       mistakes.push(`${at}.order only works for a type with amount "many".`);
@@ -99,6 +140,55 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     throw new Error(`lampion.config.ts has ${mistakes.length === 1 ? 'a mistake' : 'mistakes'}:\n- ${mistakes.join('\n- ')}`);
   }
   return config;
+}
+
+const hasPrice = (fields: Fields): boolean =>
+  Object.values(fields).some((field) => field.kind === 'price' || (field.kind === 'list' && hasPrice(field.fields)));
+
+/** Gives back the site with only the languages that can be used, so one mistake doesn't lead to more. */
+function checkLanguages(site: Config['site'], mistakes: string[]): Config['site'] {
+  const good = languagesOf({ site, types: {} }).filter((language, i, all) => {
+    const at = i === 0 ? 'site.language' : 'site.otherLanguages';
+    let proper: string | undefined;
+    try {
+      proper = Intl.getCanonicalLocales(language)[0];
+    } catch {
+      // Not a language at all. Handled below.
+    }
+    if (proper !== language || !LANGUAGE.test(language)) {
+      mistakes.push(`${at} has "${language}", but must be a language such as "nl" or "nl-BE"${proper && LANGUAGE.test(proper) ? `. Did you mean "${proper}"?` : '.'}`);
+      return false;
+    }
+    if (i > 0 && language === all[0]) mistakes.push(`${at} has "${language}", but that is the main language already.`);
+    return i === 0 || language !== all[0];
+  });
+  for (const [at, { country, currency, timeZone }] of [
+    ['site', site] as const,
+    ...Object.entries(site.otherLanguages ?? {}).map(([name, other]) => [`site.otherLanguages.${name}`, other] as const),
+  ]) {
+    if (country !== undefined && !/^[A-Z]{2}$/.test(country)) {
+      mistakes.push(`${at}.country is "${country}", but must be two capitals, such as "NL".`);
+    }
+    if (currency !== undefined && !CURRENCY.test(currency)) {
+      mistakes.push(`${at}.currency is "${currency}", but must be three capitals, such as "EUR".`);
+    }
+    if (timeZone !== undefined && !isTimeZone(timeZone)) {
+      mistakes.push(`${at}.timeZone is "${timeZone}", but must be a place such as "Europe/Amsterdam".`);
+    }
+  }
+  return {
+    ...site,
+    language: good.includes(site.language) ? site.language : 'en',
+    otherLanguages: Object.fromEntries(good.filter((one) => one !== site.language).map((one) => [one, {}])),
+  };
+}
+
+function isTimeZone(timeZone: string): boolean {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone }) instanceof Intl.DateTimeFormat;
+  } catch {
+    return false;
+  }
 }
 
 function checkFieldNames(fields: Fields, at: string, mistakes: string[]): void {
