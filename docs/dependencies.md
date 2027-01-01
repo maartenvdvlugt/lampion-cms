@@ -65,5 +65,5 @@ Left out: a test runner (Node.js has one), a router and a form package (small jo
 ## How we keep them safe
 
 - Exact versions, so an update is always a visible change.
-- `.npmrc` skips versions of less than 7 days old, and stops packages from running code during installation.
+- `.npmrc` skips versions of less than 7 days old, and stops packages from running code during installation. A security fix in this repository doesn't wait, but then we first read what changed in the package.
 - Dependabot proposes updates, and tests have to pass.
