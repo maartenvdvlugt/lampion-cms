@@ -1,11 +1,12 @@
 /** What an owner decides for the whole website. */
 import { Bell, CircleCheck, Coins, CreditCard } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
 import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
 import { useSetup } from './setup.ts';
 import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
+import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors.ts';
 
 const LINKS = {
   prices: 'https://firebase.google.com/pricing',
@@ -16,6 +17,10 @@ const LINKS = {
 export function Settings({ project, forms }: { project: Project | undefined; forms: FormSettings | undefined }) {
   const { config, db, storage, t: { settings: t } } = useSetup();
   const [state, setState] = useState<'busy' | 'saved' | 'failed' | 'noStorage'>();
+  const changeSignUp = (next: SignUp) => {
+    setState('busy');
+    saveSignUp(db, next).then(() => setState('saved'), () => setState('failed'));
+  };
   const change = async (next: Project) => {
     setState('busy');
     try {
@@ -153,12 +158,39 @@ export function Settings({ project, forms }: { project: Project | undefined; for
               </More>
             </section>
           )}
+          {config.visitors && <WhoCanJoin isDisabled={state === 'busy'} onChange={changeSignUp} />}
           <p className="err" role="alert">
             {state === 'failed' ? t.failed : state === 'noStorage' ? (storage ? t.noStorage : t.noBucket) : ''}
           </p>
         </div>
       )}
     </>
+  );
+}
+
+function WhoCanJoin({ isDisabled, onChange }: { isDisabled: boolean; onChange: (signUp: SignUp) => void }) {
+  const { db, t: { settings: t } } = useSetup();
+  const [signUp, setSignUp] = useState<SignUp>();
+  useEffect(() => watchSignUp(db, setSignUp), [db]);
+  if (!signUp) return null;
+  return (
+    <section>
+      <RadioGroup value={signUp} isDisabled={isDisabled} onChange={(next) => onChange(next as SignUp)}>
+        <div className="lab">
+          <Label>{t.signUp}</Label>
+          <Explain about={t.signUp}>{t.signUpWhy}</Explain>
+        </div>
+        {SIGN_UPS.map((one) => (
+          <Radio key={one} value={one} className="pick">
+            <span className="round" aria-hidden="true" />
+            <span>
+              <b>{t.signUps[one].name}</b>
+              <span className="soft">{t.signUps[one].about}</span>
+            </span>
+          </Radio>
+        ))}
+      </RadioGroup>
+    </section>
   );
 }
 

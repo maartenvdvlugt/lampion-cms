@@ -207,7 +207,8 @@ export async function readVersion(db: Firestore, page: string, id: string): Prom
 
 /**
  * An old version becomes the draft. The website stays the same until someone publishes it.
- * Who may see it also stays the same. Otherwise an old text could make a page for members public.
+ * Who may see it can only become stricter. Otherwise an old text could make a page for members
+ * public, or a text from when it was for members could end up on a public page.
  */
 export const restoreVersion = (
   db: Firestore,
@@ -222,7 +223,7 @@ export const restoreVersion = (
     const place = doc(db, COLLECTIONS.drafts, page);
     const stored = (await transaction.get(place)).data() as Draft | undefined;
     if (!stored || stored.revision !== revision) throw new NotWhatWasChecked();
-    const draft = restoredDraft(config, stored, { ...version, audience: stored.audience }, { uid, now: serverTimestamp() as unknown });
+    const draft = restoredDraft(config, stored, { ...version, audience: version.audience === 'public' ? stored.audience : version.audience }, { uid, now: serverTimestamp() as unknown });
     transaction.set(place, draft);
     return draft;
   }));

@@ -1,4 +1,4 @@
-import { EyeOff, History, List, Search, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { Eye, EyeOff, History, List, Search, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tips, tipsId, useCalmTips } from './Accessibility.tsx';
 import { compare } from './Check.tsx';
@@ -6,6 +6,7 @@ import { explain, hintOf, isFixed, isForGoogle, labelOf, listOn, partOf, pathOf,
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf, SlugInput } from './Fields.tsx';
 import { Status } from './Pages.tsx';
+import { Audiences, OpenFiles } from './Audience.tsx';
 import { AudienceProvider } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
@@ -208,10 +209,10 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   const hint = hintOf(t, part);
   const id = idOf(path);
   const changed = state.live !== null && state.changes.some((other) => other.path === path);
-  const Icon = iconOf(field);
+  const Icon = path === 'audience' ? Eye : iconOf(field);
+  const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : path === 'audience' ? (Audiences as typeof FieldInput) : FieldInput;
+  const isLine = path !== 'audience' && ['text', 'longText', 'email', 'phone', 'number', 'price', 'date', 'dateTime', 'choice'].includes(field.kind);
   const calm = useCalmTips(state.tips.filter((tip) => tip.path === path));
-  const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : FieldInput;
-  const isLine = ['text', 'longText', 'email', 'phone', 'number', 'price', 'date', 'dateTime', 'choice'].includes(field.kind);
   const label: ReactNode = (
     <>
       <Icon className="ic" aria-hidden />
@@ -258,6 +259,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
           value={state.values[path]}
           onChange={(value) => page.change(path, value)}
         />
+        {path === 'audience' && state.hasOpenFiles && <OpenFiles />}
         <div id={`${id}-problem`} className="err" role="status">
           {problems.map((problem) => (
             <p key={problem}>{problem}</p>

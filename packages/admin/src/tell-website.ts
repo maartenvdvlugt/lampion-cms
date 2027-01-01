@@ -26,13 +26,17 @@ export const tellWebsiteAt = (website: string, config: Config): TellWebsite => a
   }
 };
 
-/** Where a change can show: the item itself, and every fixed page, because those have the lists. */
+/**
+ * Where a change can show: the item itself, every fixed page, because those have the lists, and what
+ * search engines and visitors search in. Something that is now only for members has to leave those too.
+ */
 export function pathsToVisit(config: Config, type: string, slugs: readonly string[]): string[] {
   const paths = languagesOf(config).flatMap((language) => [
     ...(config.types[type]?.amount === 'many' ? slugsIn(language, slugs).map((slug) => pathIn(config, config.types[type]!, language, slug)) : []),
     ...Object.values(config.types).map((one) => (one.amount === 'one' ? pathIn(config, one, language, null) : null)),
   ]);
-  return [...new Set(paths.filter((path) => path !== null))];
+  const lists = ['/sitemap.xml', ...languagesOf(config).map((language) => `/lampion/search/${language}`)];
+  return [...new Set([...paths.filter((path) => path !== null), ...lists])];
 }
 
 /** A slug without a language in front also counts for a language that has no slug of its own. */
