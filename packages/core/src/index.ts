@@ -1,5 +1,5 @@
 export { parseBlocks, type Block, type TextPart, type TextPiece } from './blocks.ts';
-export { defineConfig, type Config, type ContentType, type ContentTypes, type KnownAudience, type Order, type OtherLanguage } from './config.ts';
+export { defineConfig, sectionOf, type Config, type ContentType, type ContentTypes, type KnownAudience, type Order, type OtherLanguage } from './config.ts';
 export {
   DAYS,
   field,
@@ -18,6 +18,7 @@ export {
   COLLECTIONS,
   inOrder,
   isSlug,
+  MAX_SLUG,
   isUpToDate,
   newDraft,
   parseItem,

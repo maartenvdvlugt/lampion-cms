@@ -1,30 +1,49 @@
 /** Which screen is open. After the # in the address, so any host can serve the admin. */
 import { useSyncExternalStore } from 'react';
+import { isFixed, type Place } from './content.ts';
 
 export type Route =
   | { screen: 'pages' | 'menu' }
+  | { screen: 'list'; list: string }
   /** `at` is the part to go to, such as "fields.hours". */
-  | { screen: 'edit'; page: string; at?: string }
-  | { screen: 'check' | 'preview' | 'history'; page: string }
-  | { screen: 'version'; page: string; version: string };
+  | { screen: 'edit'; place: Place; at?: string }
+  | { screen: 'check' | 'preview' | 'history'; place: Place }
+  | { screen: 'version'; place: Place; version: string };
 
+const at = (place: Place) => (isFixed(place) ? `#/pages/${place.id}` : `#/lists/${place.type}/${place.id}`);
 export const to = {
   pages: '#/',
   menu: '#/menu',
-  edit: (page: string, at?: string) => `#/pages/${page}${at ? `/at/${at}` : ''}`,
-  check: (page: string) => `#/pages/${page}/check`,
-  preview: (page: string) => `#/pages/${page}/preview`,
-  history: (page: string) => `#/pages/${page}/history`,
-  version: (page: string, version: string) => `#/pages/${page}/version/${version}`,
+  list: (type: string) => `#/lists/${type}`,
+  /** Where you find this page or item. */
+  overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
+  edit: (place: Place, part?: string) => `${at(place)}${part ? `/at/${part}` : ''}`,
+  check: (place: Place) => `${at(place)}/check`,
+  preview: (place: Place) => `${at(place)}/preview`,
+  history: (place: Place) => `${at(place)}/history`,
+  version: (place: Place, version: string) => `${at(place)}/version/${version}`,
 };
 
-export function readRoute(hash: string, pages: string[]): Route {
-  const [first, page, next, at] = hash.replace(/^#\/?/, '').split('/');
+/** The same ids as in firestore.rules. */
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function readRoute(hash: string, pages: string[], lists: string[]): Route {
+  const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
   if (first === 'menu') return { screen: 'menu' };
-  if (first !== 'pages' || page === undefined || !pages.includes(page)) return { screen: 'pages' };
-  if (next === 'check' || next === 'preview' || next === 'history') return { screen: next, page };
-  if (next === 'version' && at) return { screen: 'version', page, version: at };
-  return next === 'at' && at ? { screen: 'edit', page, at } : { screen: 'edit', page };
+  if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
+    return inside({ id: rest[0], type: rest[0] }, rest.slice(1));
+  }
+  if (first === 'lists' && rest[0] !== undefined && lists.includes(rest[0])) {
+    const [type, id] = rest;
+    return id !== undefined && ID.test(id) && id !== type ? inside({ id, type }, rest.slice(2)) : { screen: 'list', list: type };
+  }
+  return { screen: 'pages' };
+}
+
+function inside(place: Place, [next, value]: string[]): Route {
+  if (next === 'check' || next === 'preview' || next === 'history') return { screen: next, place };
+  if (next === 'version' && value) return { screen: 'version', place, version: value };
+  return next === 'at' && value ? { screen: 'edit', place, at: value } : { screen: 'edit', place };
 }
 
 const subscribe = (listener: () => void) => {

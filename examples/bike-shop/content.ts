@@ -85,4 +85,48 @@ export const content: Record<string, Changes> = {
     description: 'News from the Kade Cycles workshop.',
     fields: { heading: 'From the workshop' },
   },
+  bikesPage: {
+    description: 'Second-hand bikes from Kade Cycles, checked in our own workshop.',
+    fields: { heading: 'Bikes for sale', text: 'Every bike is checked and comes with six months of warranty.' },
+  },
 };
+
+const text = (...paragraphs: string[]) => [
+  { id: 'text', type: 'text', parts: paragraphs.map((words) => ({ type: 'paragraph', text: [{ text: words }] })) },
+];
+
+/** What is in the lists, by type. Without `draft: true`, it is on the website. */
+export const items: Record<string, (Changes & { id: string; draft?: true })[]> = {
+  news: [
+    {
+      id: 'winter-check',
+      title: 'Winter check for twenty euros',
+      description: 'In January we check your brakes, lights and chain for twenty euros.',
+      fields: {
+        date: '2026-12-20',
+        topic: 'workshop',
+        text: text('Salt and rain are hard on a bike. In January we check your brakes, lights and chain for €20.', 'You can wait for it. It takes about half an hour.'),
+        photo: photo('bench', 'A bike on the workbench with tools behind it'),
+      },
+    },
+    {
+      id: 'sunday-ride',
+      title: 'First Sunday ride of the year',
+      description: 'Ride along the canal with us on 10 January. Everyone can join.',
+      fields: {
+        date: '2026-12-28',
+        topic: 'rides',
+        text: text('On 10 January we ride 30 kilometres along the canal. We leave from the shop at ten.'),
+        photo: photo('canal', 'A red bike beside the canal at sunset'),
+      },
+    },
+    { id: 'new-colleague', title: 'A new face in the workshop', draft: true, fields: { text: text('From February, Sam helps us on Saturdays.') } },
+  ],
+  bikes: [
+    { id: 'city-bike', title: 'City bike, blue', fields: { price: { amount: 245, currency: 'EUR' }, text: text('Seven gears, new tyres.'), photo: photo('bench', 'A blue city bike on the workbench') } },
+    { id: 'tourer', title: 'Touring bike, red', fields: { price: { amount: 480, currency: 'EUR' }, text: text('Made for long trips, with front and back racks.'), photo: photo('canal', 'A red touring bike beside the canal') } },
+    { id: 'kids-bike', title: 'Kids’ bike, 20 inch', fields: { price: { amount: 95, currency: 'EUR' }, text: text('For about six to nine years old.') } },
+  ],
+};
+/** Orders made by hand. */
+export const orders: Record<string, string[]> = { bikes: ['tourer', 'city-bike', 'kids-bike'] };

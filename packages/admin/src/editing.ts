@@ -2,10 +2,10 @@
  * One page while someone works on it. It lives longer than a screen, so typing isn't
  * lost when they go to another page before it is saved.
  */
-import { COLLECTIONS, newDraft, type Config, type Draft, type PreviewContent, type Problem, type Published, type Version } from '@lampion-cms/core';
+import { COLLECTIONS, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
-import { changedParts, partsOf, problemsIn, same, valuesOf, withEdits, type Part, type Values } from './content.ts';
-import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, undoPublishing, type Entry } from './store.ts';
+import { changedParts, partsOf, problemsIn, same, valuesOf, withEdits, type PageProblem, type Part, type Place, type Values } from './content.ts';
+import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, type Entry } from './store.ts';
 
 export type Saving =
   | 'saved'
@@ -28,7 +28,10 @@ export interface PageState {
   /** The version in the history that is on the website now. */
   version: string | null;
   changes: Part[];
-  problems: Problem[];
+  problems: PageProblem[];
+  /** True for a new item without a letter in it. Nothing is stored yet. */
+  isNew: boolean;
+  inBin: boolean;
   /** The parts that someone else changed too, with their version. */
   conflicts: { path: string; theirs: unknown }[];
 }
@@ -37,11 +40,15 @@ const PAUSE = 800;
 const RETRY = 5000;
 
 export class Page {
-  readonly name: string;
+  readonly id: string;
+  /** The name in lampion.config.ts. */
+  readonly type: string;
   readonly parts: Part[];
   readonly #db: Firestore;
   readonly #config: Config;
   readonly #uid: string;
+  /** True when something else on the website has this address. */
+  readonly #isTaken: (slug: string) => boolean;
 
   // `undefined` means: not loaded yet.
   #draft: Draft | null | undefined;
@@ -55,9 +62,11 @@ export class Page {
   #listeners = new Set<() => void>();
   #state: PageState;
 
-  constructor(db: Firestore, config: Config, name: string, uid: string) {
-    this.name = name;
-    this.parts = partsOf(config, name);
+  constructor(db: Firestore, config: Config, place: Place, uid: string, isTaken: (slug: string) => boolean = () => false) {
+    this.id = place.id;
+    this.type = place.type;
+    this.parts = partsOf(config, place.type);
+    this.#isTaken = isTaken;
     this.#db = db;
     this.#config = config;
     this.#uid = uid;
@@ -79,7 +88,9 @@ export class Page {
   watch(): () => void {
     const follow = <T>(collection: string, use: (data: T | null) => void) =>
       onSnapshot(
-        doc(this.#db, collection, this.name) as DocumentReference<T>,
+        doc(this.#db, collection, this.id) as DocumentReference<T>,
+        // Without this, "nothing there" from the browser's own copy would not be confirmed later.
+        { includeMetadataChanges: true },
         (found) => {
           // Without a connection Firebase answers "nothing there", which isn't true.
           if (!found.exists() && found.metadata.fromCache) return;
@@ -103,8 +114,27 @@ export class Page {
 
   change(path: string, value: unknown): void {
     if (!(path in this.#edits)) this.#from[path] = this.#saved()[path];
+    const before = this.#state.values;
     this.#edits[path] = value;
+    if (path === 'title') this.#followTitle(before, String(value));
     if (this.#saving !== 'conflict') this.#saveIn(PAUSE);
+    this.#changed();
+  }
+
+  /** The address follows the title, until the item is on the website or someone chose another address. */
+  #followTitle(before: Values, title: string): void {
+    if (this.#state.live !== null || !this.parts.some(({ path }) => path === 'slug')) return;
+    const { language } = this.#config.site;
+    const made = slugFrom(String(before.title), language);
+    if (before.slug !== '' && String(before.slug).replace(/-\d+$/, '') !== made && before.slug !== made) return;
+    const next = slugFrom(title, language);
+    let slug = next;
+    for (let copy = 2; slug !== '' && this.#isTaken(slug); copy++) slug = `${next.slice(0, MAX_SLUG - 4)}-${copy}`;
+    if (slug !== before.slug) this.change('slug', slug);
+  }
+
+  /** Something outside this page changed, such as which addresses are taken. */
+  refresh(): void {
     this.#changed();
   }
 
@@ -142,7 +172,7 @@ export class Page {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
-    return publishDraft(this.#db, this.name, this.#uid, {
+    return publishDraft(this.#db, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     });
@@ -151,32 +181,44 @@ export class Page {
   /** What the website shows in a preview: the draft, also what isn't saved yet. */
   preview(): { id: string; data: PreviewContent } {
     const { type, section, audience, slug, title, description, fields, translations } = this.#content();
-    return { id: this.name, data: { type, section, audience, slug, title, description, fields, translations } };
+    return { id: this.id, data: { type, section, audience, slug, title, description, fields, translations } };
+  }
+
+  // ---------- Only for an item of a list ----------
+
+  takeOff(): Promise<void> {
+    return takeOff(this.#db, this.id);
+  }
+  async setInBin(inBin: boolean): Promise<void> {
+    await this.flush();
+    if (this.hasUnsaved) throw new Error('Not saved.');
+    this.#draft = await setInBin(this.#db, this.#config, this.id, this.#uid, inBin);
+    this.#changed();
   }
 
   // ---------- History ----------
 
   history(count: number): Promise<Entry[]> {
-    return readHistory(this.#db, this.name, count);
+    return readHistory(this.#db, this.id, count);
   }
   version(id: string): Promise<Version | null> {
-    return readVersion(this.#db, this.name, id);
+    return readVersion(this.#db, this.id, id);
   }
   /** An old version replaces the draft, also changes that aren't published. */
   async restore(version: Version): Promise<void> {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
-    this.#draft = await restoreVersion(this.#db, this.#config, this.name, this.#uid, version, this.#draft?.revision ?? null);
+    this.#draft = await restoreVersion(this.#db, this.#config, this.id, this.#uid, version, this.#draft?.revision ?? null);
     this.#changed();
   }
   undoPublishing(version: string): Promise<void> {
-    return undoPublishing(this.#db, this.#config, this.name, this.#uid, version);
+    return undoPublishing(this.#db, this.#config, this.id, this.#uid, version);
   }
 
   // ---------- Inside ----------
 
   #saved(): Values {
-    return valuesOf(this.#config, this.name, this.#draft ?? null);
+    return valuesOf(this.#config, this.type, this.#draft ?? null);
   }
 
   #forget(path: string): void {
@@ -205,7 +247,7 @@ export class Page {
     this.#changed();
     try {
       if (globalThis.navigator?.onLine === false) throw new Error('No connection.');
-      const draft = await saveEdits(this.#db, this.#config, this.name, this.#uid, sent, this.#from);
+      const draft = await saveEdits(this.#db, this.#config, this, this.#uid, sent, this.#from);
       if (!this.#draft || draft.revision >= this.#draft.revision) this.#draft = draft;
       for (const path of Object.keys(sent)) {
         // Typed more while it was saving? Then that still has to be saved.
@@ -237,14 +279,14 @@ export class Page {
   #content(): Draft {
     const draft = this.#draft ?? null;
     const merged = withEdits(draft, this.#edits);
-    return draft ? { ...draft, ...merged } : newDraft(this.#config, this.name, { uid: '', now: null }, merged);
+    return draft ? { ...draft, ...merged } : newDraft(this.#config, this.type, { uid: '', now: null }, merged);
   }
 
   #read(): PageState {
     const published = this.#published ?? null;
     const content = this.#content();
-    const values = valuesOf(this.#config, this.name, content);
-    const live = published && valuesOf(this.#config, this.name, published);
+    const values = valuesOf(this.#config, this.type, content);
+    const live = published && valuesOf(this.#config, this.type, published);
     const saved = this.#conflicts.length > 0 ? this.#saved() : {};
     return {
       loaded: this.#draft !== undefined && this.#published !== undefined,
@@ -253,8 +295,13 @@ export class Page {
       live,
       publishedAt: (published?.publishedAt as { toDate(): Date } | undefined)?.toDate() ?? null,
       version: published?.version ?? null,
-      changes: changedParts(this.parts, live ?? valuesOf(this.#config, this.name, null), values),
-      problems: problemsIn(this.#config, this.name, content),
+      changes: changedParts(this.parts, live ?? valuesOf(this.#config, this.type, null), values),
+      problems: [
+        ...problemsIn(this.#config, this.id, content),
+        ...(content.slug !== null && this.#isTaken(content.slug) ? [{ path: 'slug', code: 'slug-taken' as const }] : []),
+      ],
+      isNew: !this.#draft && !this.hasUnsaved,
+      inBin: (this.#draft?.deletedAt ?? null) !== null,
       conflicts: this.#conflicts.map((path) => ({ path, theirs: saved[path] })),
     };
   }

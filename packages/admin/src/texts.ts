@@ -15,6 +15,7 @@ const plural = (locale: string) => {
     `${number.format(count)} ${forms[rules.select(count)] ?? forms.other}`;
 };
 const many = plural('en-GB');
+const number = new Intl.NumberFormat('en-GB');
 
 const en = {
   /** For dates, times, numbers and sorting. */
@@ -67,10 +68,38 @@ const en = {
   pages: {
     list: 'Your pages',
     all: 'All pages',
+    back: 'Back to the list',
     page: 'Page',
     status: 'Status',
     lastPublished: 'Last published',
     notPublished: 'changes not published',
+  },
+  /** Lists, such as news or products. `one` is what the developer calls one item, such as "post". */
+  lists: {
+    add: (one: string | undefined) => (one ? `New ${one}` : 'New'),
+    untitled: (one: string | undefined) => (one ? `New ${one}` : 'Without a title'),
+    empty: 'Nothing here yet.',
+    up: (what: string) => `Move ${what} up`,
+    down: (what: string) => `Move ${what} down`,
+    moved: (what: string, place: number, of: number) => `${what} is now number ${place} of ${of}`,
+    newOrder: 'New order not published',
+    undoOrder: 'Undo',
+    publishOrder: 'Publish order',
+    orderFailed: 'The order isn’t published. Someone else may have changed it just now. Look at it again.',
+    itemsAreIn: 'What is in the list:',
+    takeOff: 'Take off website',
+    takeOffAsk: (what: string) => `Take ${what} off your website?`,
+    takeOffWhat: 'Visitors can’t see it any more. You can publish it again later.',
+    isOff: (what: string) => `${what} is off your website`,
+    delete: 'Delete',
+    deleteAsk: (what: string) => `Delete ${what}?`,
+    deleteWhat: 'It goes off your website and into the bin. You can put it back later.',
+    isDeleted: (what: string) => `${what} is in the bin`,
+    putBack: 'Put back',
+    isBack: (what: string) => `${what} is back in the list`,
+    bin: (count: number) => `Bin (${number.format(count)})`,
+    inBin: 'This is in the bin.',
+    failed: 'That didn’t work. Check your connection and try again.',
   },
   status: {
     off: 'Not on your website',
@@ -87,6 +116,9 @@ const en = {
 
   edit: {
     inGoogle: 'In Google',
+    title: 'Title',
+    slug: 'Address',
+    slugHint: 'The last part of the address. When you change it, old links keep working.',
     description: 'Description in Google',
     descriptionHint: 'One or two sentences that tell people what they’ll find here.',
     changed: 'Changed',
@@ -108,13 +140,19 @@ const en = {
   },
 
   field: {
-    notYet: 'You can’t change this here yet.',
     noPhoto: 'No photo yet. Adding photos comes later.',
     photo: 'What is in the photo?',
     photoHint: 'For visitors who can’t see it, and for Google.',
     photoUnknown: 'Photo without a description',
     open: 'Open',
     closed: 'Closed',
+    yes: 'Yes',
+    no: 'No',
+    choose: 'Choose',
+    today: 'Today',
+    noFile: 'No file yet. Adding files comes later.',
+    fileLabel: 'Words of the link',
+    linkLabel: 'Words of the link',
     until: 'to',
     nextDay: 'next day',
     opensAt: (day: string) => `${day}, opens at`,
@@ -179,7 +217,6 @@ const en = {
     notInList: 'Not in the list',
     removed: 'removed',
     added: (what: string) => `New: ${what}`,
-    changed: 'Changed',
     onlyLook: 'Only the look of the text changed',
   },
 
@@ -193,9 +230,13 @@ const en = {
       'bad-phone': (what) => `${what} can only have numbers and + ( ) - . /`,
       'bad-link': (what) => `${what} has a link that doesn’t work.`,
       'bad-image': (what) => `${what} has a photo that can’t be used.`,
+      'out-of-range': (what) => `${what} is too high or too low.`,
+      'bad-date': (what) => `${what} isn’t a day that exists.`,
+      'bad-slug': (what) => `${what} is empty.`,
+      'slug-taken': (what) => `${what} is already used. Choose another one.`,
       'closes-before-opening': (what) => `${what} closes before it opens.`,
       'file-not-visible': (what) => `${what} has a file that visitors can’t see.`,
-    } as Partial<Record<ProblemCode, (what: string) => string>>,
+    } as Partial<Record<ProblemCode | 'slug-taken', (what: string) => string>>,
     other: (what: string) => `${what} can’t be used. Ask the person who made your website.`,
     page: 'This page',
     inRow: (list: string, row: number, problem: string) => `${list}, row ${row}: ${problem}`,

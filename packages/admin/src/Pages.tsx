@@ -1,10 +1,11 @@
 import { CircleAlert, CircleCheck, CircleDot, ExternalLink, EyeOff, History, Send } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { Page, PageState } from './editing.ts';
+import { pathOf } from './content.ts';
+import type { Page } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
-import { Action, Go, Title, usePage } from './ui.tsx';
+import { Action, Go, Title, useName, usePage } from './ui.tsx';
 
 export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
   const { t } = useSetup();
@@ -22,7 +23,7 @@ export function Pages({ pages, published }: { pages: Page[]; published: { page: 
         </div>
         <ul className="pages" aria-label={t.pages.list}>
           {pages.map((page) => (
-            <Row key={page.name} page={page} />
+            <Row key={page.id} page={page} />
           ))}
         </ul>
       </div>
@@ -33,10 +34,10 @@ export function Pages({ pages, published }: { pages: Page[]; published: { page: 
 function Row({ page }: { page: Page }) {
   const { config, t } = useSetup();
   const state = usePage(page);
-  const type = config.types[page.name];
+  const type = config.types[page.type];
   return (
     <li>
-      <a className="row" href={to.edit(page.name)}>
+      <a className="row" href={to.edit(page)}>
         <div>
           <h2>{type?.label}</h2>
           {type?.about && <p>{type.about}</p>}
@@ -50,7 +51,7 @@ function Row({ page }: { page: Page }) {
         )}
       </a>
       {state.loaded && state.changes.length > 0 && (
-        <Go href={to.check(page.name)} icon={Send} about={type?.label ?? ''}>
+        <Go href={to.check(page)} icon={Send} about={type?.label ?? ''}>
           {t.check.checkAndPublish}
         </Go>
       )}
@@ -58,7 +59,7 @@ function Row({ page }: { page: Page }) {
   );
 }
 
-export function Status({ live, changes }: Pick<PageState, 'live' | 'changes'>) {
+export function Status({ live, changes }: { live: unknown; changes: readonly unknown[] }) {
   const { t } = useSetup();
   const [Icon, text] = !live
     ? [EyeOff, t.status.off]
@@ -73,11 +74,12 @@ export function Status({ live, changes }: Pick<PageState, 'live' | 'changes'>) {
   );
 }
 
-function Published({ page, version }: { page: Page; version: string }) {
+/** What just went on the website. At the top of the list that it is in. */
+export function Published({ page, version }: { page: Page; version: string }) {
   const { config, website, t } = useSetup();
-  const type = config.types[page.name];
-  const label = type?.label ?? page.name;
+  const label = useName(page);
   const state = usePage(page);
+  const path = pathOf(config, page.type, state.live?.slug);
   const message = useRef<HTMLHeadingElement>(null);
   const [hasOlder, setHasOlder] = useState(false);
   const [undo, setUndo] = useState<'no' | 'busy' | 'done' | 'failed'>('no');
@@ -104,8 +106,8 @@ function Published({ page, version }: { page: Page; version: string }) {
             ? t.published.isBack(label)
             : t.published.done(label)}
       </h2>
-      {type?.path && undo !== 'failed' && (
-        <Go href={new URL(type.path, website).href} icon={ExternalLink} outside>
+      {path !== null && undo !== 'failed' && (
+        <Go href={new URL(path, website).href} icon={ExternalLink} outside>
           {t.published.see}
         </Go>
       )}
@@ -115,7 +117,7 @@ function Published({ page, version }: { page: Page; version: string }) {
         </Action>
       )}
       {(undo === 'done' || undo === 'failed') && (
-        <Go href={to.history(page.name)} icon={History}>
+        <Go href={to.history(page)} icon={History}>
           {t.history.title}
         </Go>
       )}

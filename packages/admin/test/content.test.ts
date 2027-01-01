@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { newDraft, type Block } from '@lampion-cms/core';
+import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
-import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
+import { changedParts, difference, explain, inWords, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, clock, weekday } from '../src/texts.ts';
-import { readRoute } from '../src/route.ts';
+import { readRoute, to } from '../src/route.ts';
 
 const problemsOf = (page: string, fields: Record<string, unknown>) => {
   const draft = newDraft(bikeShop, page, { uid: 'a', now: 0 }, { fields });
@@ -13,7 +13,7 @@ const problemsOf = (page: string, fields: Record<string, unknown>) => {
 };
 
 test('pages: only fixed pages, in the order of the config', () => {
-  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'about', 'newsPage']);
+  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'about', 'newsPage', 'bikesPage']);
 });
 
 test('changes: the order in which the database gives names back is not a change', () => {
@@ -60,12 +60,20 @@ test('difference: marks whole words and loses nothing', () => {
 });
 
 test('addresses: an unknown page opens the list', () => {
-  const read = (hash: string) => readRoute(hash, ['home']);
+  const read = (hash: string) => readRoute(hash, ['home'], ['news']);
+  const home = { id: 'home', type: 'home' };
+  const post = { id: 'a-1', type: 'news' };
   assert.deepEqual(read(''), { screen: 'pages' });
   assert.deepEqual(read('#/pages/gone'), { screen: 'pages' });
-  assert.deepEqual(read('#/pages/home'), { screen: 'edit', page: 'home' });
-  assert.deepEqual(read('#/pages/home/at/fields.hours'), { screen: 'edit', page: 'home', at: 'fields.hours' });
-  assert.deepEqual(read('#/pages/home/check'), { screen: 'check', page: 'home' });
+  assert.deepEqual(read('#/lists/gone/a-1'), { screen: 'pages' });
+  assert.deepEqual(read('#/lists/news/a.b/check'), { screen: 'list', list: 'news' });
+  assert.deepEqual(read(to.list('news')), { screen: 'list', list: 'news' });
+  for (const place of [home, post]) {
+    assert.deepEqual(read(to.edit(place)), { screen: 'edit', place });
+    assert.deepEqual(read(to.edit(place, 'fields.hours')), { screen: 'edit', place, at: 'fields.hours' });
+    assert.deepEqual(read(to.check(place)), { screen: 'check', place });
+    assert.deepEqual(read(to.version(place, 'v1')), { screen: 'version', place, version: 'v1' });
+  }
 });
 
 test('texts: dates, times and plurals follow the language', () => {
@@ -101,4 +109,25 @@ test('long texts: problems say which part, and comparing uses plain words', () =
   ]);
   const blocks = valuesOf(bikeShop, 'about', { description: '', fields: { text } })['fields.text'] as Block[];
   assert.equal(wordsOf(blocks), 'See prices (/repairs)\n\n“Great” Anna');
+});
+
+test('items: every problem is named at once, also without an address', () => {
+  assert.deepEqual(problemsOf('news', {}), ['Title is empty.', 'Date is empty.', 'Text is empty.']);
+  assert.deepEqual(problemsIn(bikeShop, 'a', { ...newDraft(bikeShop, 'bikes', { uid: 'a', now: 0 }, { title: '!' }), fields: { price: { amount: 1, currency: 'EUR' } } }), [
+    { path: 'slug', code: 'bad-slug' },
+  ]);
+  assert.equal(pathOf(bikeShop, 'news', 'spring'), '/news/spring');
+  assert.equal(pathOf(bikeShop, 'news', ''), null);
+  assert.equal(listOn(bikeShop, 'newsPage'), 'news');
+  assert.equal(listOn(bikeShop, 'home'), undefined);
+});
+
+test('facts: written the way the language does it', () => {
+  const german = { ...TEXTS.en, locale: 'de-DE' };
+  const { fields } = bikeShop.types.news;
+  assert.equal(inWords(TEXTS.en, fields.date, '2027-03-01'), '1 March 2027');
+  assert.equal(inWords(TEXTS.en, fields.topic, 'rides'), 'Rides');
+  assert.equal(inWords(german, field.number({ label: 'x' }), 1250.5), '1.250,5');
+  assert.equal(inWords(TEXTS.en, field.price({ label: 'x' }), { amount: 1250, currency: 'EUR' }), '€1,250.00');
+  assert.equal(inWords(TEXTS.en, fields.date, null), '');
 });

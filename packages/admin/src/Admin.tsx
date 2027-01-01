@@ -1,38 +1,41 @@
 /** The frame around every screen: side menu on a computer, bottom menu on a phone. */
 import { signOut } from 'firebase/auth';
-import { ExternalLink, FileText, LifeBuoy, LogOut, Menu } from 'lucide-react';
+import { ExternalLink, FileText, LayoutList, LifeBuoy, LogOut, Menu, Newspaper } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Check } from './Check.tsx';
-import { pagesOf } from './content.ts';
+import { isFixed } from './content.ts';
+import { Desk } from './desk.ts';
 import { Edit } from './Edit.tsx';
-import { Page } from './editing.ts';
+import type { Page } from './editing.ts';
 import { History } from './History.tsx';
+import { ListScreen, type News } from './Lists.tsx';
 import { Pages } from './Pages.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
 import { readRoute, to, useHash } from './route.ts';
 import { useSetup } from './setup.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
+type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' };
+
 export function Admin({ uid }: { uid: string }) {
   const { auth, config, db, t } = useSetup();
-  const pages = useMemo(
-    () => pagesOf(config).map((name) => new Page(db, config, name, uid)),
-    [config, db, uid],
-  );
+  const desk = useMemo(() => new Desk(db, config, uid), [config, db, uid]);
+  const { pages, lists } = desk;
   const hash = useHash();
-  const route = readRoute(hash, pages.map(({ name }) => name));
-  const open = 'page' in route ? pages.find(({ name }) => name === route.page) : undefined;
-  /** The page that was just published, until the editor goes somewhere else. */
-  const [published, setPublished] = useState<{ page: Page; version: string }>();
+  const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type));
+  const open = 'place' in route ? desk.page(route.place) : undefined;
+  const list = desk.list('place' in route ? route.place.type : route.screen === 'list' ? route.list : '');
+  /** What just happened to a page or item, until the editor goes somewhere else. */
+  const [news, setNews] = useState<News>();
 
   useEffect(() => {
-    const stops = pages.map((page) => page.watch());
-    const save = () => pages.forEach((page) => void page.flush());
+    desk.watch(...pages);
+    const save = () => void desk.save();
     const saveWhenHidden = () => {
       if (document.visibilityState === 'hidden') save();
     };
     const warn = (event: BeforeUnloadEvent) => {
-      if (!pages.some((page) => page.hasUnsaved)) return;
+      if (!desk.hasUnsaved) return;
       save();
       event.preventDefault();
     };
@@ -40,43 +43,64 @@ export function Admin({ uid }: { uid: string }) {
     addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', saveWhenHidden);
     return () => {
-      for (const stop of stops) stop();
+      desk.stop();
       removeEventListener('online', save);
       removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', saveWhenHidden);
     };
-  }, [pages]);
+  }, [desk]);
+  useEffect(() => desk.watch(list, open), [desk, list, open]);
 
   const logOut = async () => {
-    await Promise.all(pages.map((page) => page.flush()));
-    const unsaved = pages.some((page) => page.hasUnsaved);
-    if (unsaved && !confirm(t.menu.logOutUnsaved)) return;
+    await desk.save();
+    if (desk.hasUnsaved && !confirm(t.menu.logOutUnsaved)) return;
     await signOut(auth);
     location.hash = to.pages;
   };
 
   useEffect(() => {
-    if (route.screen !== 'pages') setPublished(undefined);
+    if (route.screen !== 'pages' && route.screen !== 'list') setNews(undefined);
     if (!('at' in route)) scrollTo(0, 0);
   }, [hash]);
+  const tell = (page: Page, what: NewsOf) => {
+    setNews({ page, ...what });
+    location.hash = to.overview(page);
+  };
+  const listLinks = (
+    <>
+      {lists.map(({ type }) => (
+        <a key={type} className="list" href={to.list(type)} aria-current={list?.type === type ? 'page' : undefined}>
+          {config.types[type]?.order !== undefined && typeof config.types[type].order === 'object' ? (
+            <Newspaper className="ic" aria-hidden />
+          ) : (
+            <LayoutList className="ic" aria-hidden />
+          )}
+          {config.types[type]?.label}
+        </a>
+      ))}
+    </>
+  );
 
   let screen: ReactNode;
   if (open && route.screen === 'edit') {
-    screen = <Edit key={open.name} page={open} at={route.at} />;
+    screen = <Edit key={open.id} page={open} at={route.at} onDone={(what) => tell(open, { what })} />;
   } else if (open && route.screen === 'check') {
-    const done = (version: string) => {
-      setPublished({ page: open, version });
-      location.hash = to.pages;
-    };
-    screen = <Check key={open.name} page={open} onPublished={done} />;
+    screen = <Check key={open.id} page={open} onPublished={(version) => tell(open, { what: 'published', version })} />;
   } else if (open && route.screen === 'history') {
-    screen = <History key={open.name} page={open} />;
+    screen = <History key={open.id} page={open} />;
+  } else if (list && route.screen === 'list') {
+    screen = <ListScreen key={list.type} list={list} news={news?.page.type === list.type ? news : undefined} onNews={setNews} />;
   } else if (route.screen === 'menu') {
     screen = (
       <>
         <div className="head">
           <Title>{t.menu.title}</Title>
         </div>
+        {lists.length > 0 && (
+          <nav className="menu" aria-label={t.menu.content}>
+            {listLinks}
+          </nav>
+        )}
         <Help />
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
           {t.menu.logOut}
@@ -84,11 +108,11 @@ export function Admin({ uid }: { uid: string }) {
       </>
     );
   } else {
-    screen = <Pages pages={pages} published={published} />;
+    screen = <Pages pages={pages} published={news?.what === 'published' && isFixed(news.page) ? news : undefined} />;
   }
 
   // These fill the whole window, like the website does.
-  if (open && route.screen === 'preview') return <Preview key={open.name} page={open} />;
+  if (open && route.screen === 'preview') return <Preview key={open.id} page={open} />;
   if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} id={route.version} />;
 
   return (
@@ -108,11 +132,12 @@ export function Admin({ uid }: { uid: string }) {
           </a>
           <ul>
             {pages.map((page) => (
-              <li key={page.name}>
+              <li key={page.id}>
                 <PageLink page={page} current={page === open} />
               </li>
             ))}
           </ul>
+          {listLinks}
         </nav>
         <div className="side low">
           <Help />
@@ -132,7 +157,7 @@ export function Admin({ uid }: { uid: string }) {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        {pages.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+        {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
       </main>
     </div>
   );
@@ -148,8 +173,8 @@ function PageLink({ page, current }: { page: Page; current: boolean }) {
   const { config, t } = useSetup();
   const { loaded, live, changes } = usePage(page);
   return (
-    <a href={to.edit(page.name)} aria-current={current ? 'page' : undefined}>
-      {config.types[page.name]?.label}
+    <a href={to.edit(page)} aria-current={current ? 'page' : undefined}>
+      {config.types[page.type]?.label}
       {loaded && live && changes.length > 0 && (
         <span className="dot">
           <span className="hide">, {t.pages.notPublished}</span>

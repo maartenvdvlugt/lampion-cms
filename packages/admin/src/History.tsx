@@ -3,14 +3,13 @@ import { COLLECTIONS } from '@lampion-cms/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { CircleAlert, CircleCheck, Eye, History as HistoryIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { changedParts, labelOf, valuesOf } from './content.ts';
 import type { Page } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import type { Entry } from './store.ts';
 import { momentOf } from './texts.ts';
-import { Action, Go, Loading, Title, usePage, WhenLoaded } from './ui.tsx';
+import { Action, Ask, Go, Loading, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
 const STEP = 20;
 
@@ -21,7 +20,7 @@ export const History = ({ page }: { page: Page }) => (
 function List({ page }: { page: Page }) {
   const { config, t } = useSetup();
   const state = usePage(page);
-  const label = config.types[page.name]?.label ?? page.name;
+  const label = useName(page);
   const [shown, setShown] = useState(STEP);
   const [entries, setEntries] = useState<Entry[]>();
   const [asking, setAsking] = useState<Entry>();
@@ -45,20 +44,20 @@ function List({ page }: { page: Page }) {
     setProblem('');
     try {
       await page.restore(entry.version);
-      location.hash = to.check(page.name);
+      location.hash = to.check(page);
     } catch {
       setProblem(t.history.notBack);
     }
   };
   const differences = (entry: Entry, older: Entry | undefined) => {
     if (!older) return t.history.first;
-    const changed = changedParts(page.parts, valuesOf(config, page.name, older.version), valuesOf(config, page.name, entry.version));
+    const changed = changedParts(page.parts, valuesOf(config, page.type, older.version), valuesOf(config, page.type, entry.version));
     return changed.map((part) => labelOf(t, part)).join(', ') || t.history.same;
   };
 
   return (
     <>
-      <a className="text" href={to.edit(page.name)}>
+      <a className="text" href={to.edit(page)}>
         ‹ {label}
       </a>
       <div className="head">
@@ -93,8 +92,8 @@ function List({ page }: { page: Page }) {
                     {who && ` · ${who}`}
                   </p>
                 </div>
-                {config.types[page.name]?.path && (
-                  <Go href={to.version(page.name, entry.id)} icon={Eye} about={t.history.viewWhich(when)}>
+                {config.types[page.type]?.path && (
+                  <Go href={to.version(page, entry.id)} icon={Eye} about={t.history.viewWhich(when)}>
                     {t.preview.view}
                   </Go>
                 )}
@@ -117,20 +116,15 @@ function List({ page }: { page: Page }) {
           <Action onPress={() => setShown(shown + STEP)}>{t.history.older}</Action>
         </div>
       )}
-      <ModalOverlay className="over" isOpen={asking !== undefined} onOpenChange={() => setAsking(undefined)} isDismissable>
-        <Modal className="modal">
-          <Dialog role="alertdialog">
-            <Heading slot="title">{t.history.replace}</Heading>
-            <p>{t.history.replaceWhat(state.changes.length)}</p>
-            <div className="acts">
-              <Action kind="go" onPress={() => asking && void use(asking)}>
-                {t.history.replaceYes}
-              </Action>
-              <Action onPress={() => setAsking(undefined)}>{t.cancel}</Action>
-            </div>
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
+      <Ask
+        title={t.history.replace}
+        yes={t.history.replaceYes}
+        isOpen={asking !== undefined}
+        onYes={() => asking && void use(asking)}
+        onClose={() => setAsking(undefined)}
+      >
+        {t.history.replaceWhat(state.changes.length)}
+      </Ask>
     </>
   );
 }

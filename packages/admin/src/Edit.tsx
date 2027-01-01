@@ -1,25 +1,33 @@
-import { History, Search, Send, TriangleAlert, Undo2 } from 'lucide-react';
+import { EyeOff, History, List, Search, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { compare } from './Check.tsx';
-import { explain, hintOf, labelOf, partOf, type Part } from './content.ts';
+import { explain, hintOf, isFixed, isForGoogle, labelOf, listOn, partOf, pathOf, type Part } from './content.ts';
 import type { Page, PageState } from './editing.ts';
-import { FieldInput, iconOf } from './Fields.tsx';
+import { FieldInput, iconOf, SlugInput } from './Fields.tsx';
 import { Status } from './Pages.tsx';
 import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
-import { Action, Explain, Go, Title, usePage, WhenLoaded } from './ui.tsx';
+import { Action, Ask, Explain, Go, Title, useName, usePage, WhenLoaded } from './ui.tsx';
 
-export const Edit = ({ page, at }: { page: Page; at: string | undefined }) => (
-  <WhenLoaded page={page}>{() => <Form page={page} at={at} />}</WhenLoaded>
+interface EditProps {
+  page: Page;
+  at: string | undefined;
+  /** Something happened to an item that the list should tell about. */
+  onDone: (what: 'off' | 'deleted' | 'back') => void;
+}
+export const Edit = (props: EditProps) => (
+  <WhenLoaded page={props.page}>{() => <Form {...props} />}</WhenLoaded>
 );
 
 /** The id of a part on the screen. */
 const idOf = (path: string) => `part-${path.replace('.', '-')}`;
 
-function Form({ page, at }: { page: Page; at: string | undefined }) {
+function Form({ page, at, onDone }: EditProps) {
   const { config, t } = useSetup();
   const state = usePage(page);
+  const name = useName(page);
+  const list = isFixed(page) ? listOn(config, page.type) : undefined;
   // A mistake shows after someone leaves a part, and not while they are still typing.
   const [visited, setVisited] = useState<readonly string[]>([]);
 
@@ -45,48 +53,109 @@ function Form({ page, at }: { page: Page; at: string | undefined }) {
       }
     />
   );
-  const description = page.parts.find(({ path }) => path === 'description');
+  const forGoogle = page.parts.filter(isForGoogle);
 
   return (
     <>
       <Bar page={page} state={state} />
-      <a className="text phone" href={to.pages}>
-        ‹ {t.pages.all}
+      <a className={`text ${isFixed(page) ? 'phone' : ''}`} href={to.overview(page)}>
+        ‹ {isFixed(page) ? t.pages.all : config.types[page.type]?.label}
       </a>
       <div className="head">
-        <Title>{config.types[page.name]?.label ?? page.name}</Title>
+        <Title>{name}</Title>
         <div className="phone links">
           <Links page={page} state={state} kind="text" />
         </div>
       </div>
       <div className="parts">
-        {page.parts.filter((part) => part !== description).map(show)}
-        {description && (
-          <details className="google" open={at === 'description' || undefined}>
+        {page.parts.filter((part) => !isForGoogle(part)).map(show)}
+        {list && (
+          <p className="soft">
+            {t.lists.itemsAreIn}{' '}
+            <Go kind="text" icon={List} href={to.list(list)}>
+              {config.types[list]?.label ?? list}
+            </Go>
+          </p>
+        )}
+        {forGoogle.length > 0 && (
+          <details className="google" open={forGoogle.some(({ path }) => path === at) || undefined}>
             <summary>
               <Search className="ic" aria-hidden />
               {t.edit.inGoogle}
             </summary>
-            <InGoogle page={page} text={String(state.values.description)} />
-            {show(description)}
+            <InGoogle page={page} name={name} state={state} />
+            {forGoogle.map(show)}
           </details>
         )}
+        {!isFixed(page) && !state.isNew && <Ends page={page} name={name} state={state} onDone={onDone} />}
       </div>
     </>
   );
 }
 
 /** About what Google shows. Google can choose other words. */
-function InGoogle({ page, text }: { page: Page; text: string }) {
+function InGoogle({ page, name, state }: { page: Page; name: string; state: PageState }) {
   const { config } = useSetup();
-  const type = config.types[page.name];
   return (
     <div className="goog" aria-hidden="true">
-      {new URL(type?.path ?? '/', config.site.url).href}
+      {decodeURI(new URL(pathOf(config, page.type, state.values.slug) ?? '/', config.site.url).href)}
       <b>
-        {type?.label} | {config.site.name}
+        {name} | {config.site.name}
       </b>
-      {text}
+      {String(state.values.description)}
+    </div>
+  );
+}
+
+/** What you can do with a whole item. Fixed pages belong to the developer. */
+function Ends({ page, name, state, onDone }: { page: Page; name: string; state: PageState; onDone: EditProps['onDone'] }) {
+  const { t } = useSetup();
+  const [asking, setAsking] = useState<'off' | 'deleted'>();
+  const [failed, setFailed] = useState(false);
+  const act = async (what: 'off' | 'deleted' | 'back') => {
+    setAsking(undefined);
+    setFailed(false);
+    try {
+      await (what === 'off' ? page.takeOff() : page.setInBin(what === 'deleted'));
+      onDone(what);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <div className="ends">
+      {state.inBin ? (
+        <>
+          <p>{t.lists.inBin}</p>
+          <Action icon={Undo2} onPress={() => void act('back')}>
+            {t.lists.putBack}
+          </Action>
+        </>
+      ) : (
+        <>
+          {state.live && (
+            <Action icon={EyeOff} onPress={() => setAsking('off')}>
+              {t.lists.takeOff}
+            </Action>
+          )}
+          {/* Visitors notice nothing when it isn't on the website, and it can be put back. */}
+          <Action icon={Trash2} onPress={() => (state.live ? setAsking('deleted') : void act('deleted'))}>
+            {t.lists.delete}
+          </Action>
+        </>
+      )}
+      <p className="err" role="alert">
+        {failed && t.lists.failed}
+      </p>
+      <Ask
+        title={asking === 'off' ? t.lists.takeOffAsk(name) : t.lists.deleteAsk(name)}
+        yes={asking === 'off' ? t.lists.takeOff : t.lists.delete}
+        isOpen={asking !== undefined}
+        onYes={() => asking && void act(asking)}
+        onClose={() => setAsking(undefined)}
+      >
+        {asking === 'off' ? t.lists.takeOffWhat : t.lists.deleteWhat}
+      </Ask>
     </div>
   );
 }
@@ -96,7 +165,7 @@ function Links({ page, state, kind }: { page: Page; state: PageState; kind: 'tex
   return (
     <>
       {state.publishedAt && (
-        <Go href={to.history(page.name)} icon={History} kind={kind}>
+        <Go href={to.history(page)} icon={History} kind={kind}>
           {t.history.title}
         </Go>
       )}
@@ -122,7 +191,8 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
   const conflict = state.conflicts.find((other) => other.path === path);
   const [theirs, mine] = conflict ? compare(t, part, conflict.theirs, state.values[path], false) : [];
   const Icon = iconOf(field);
-  const isLine = field.kind === 'text' || field.kind === 'longText';
+  const Input = path === 'slug' ? (SlugInput as typeof FieldInput) : FieldInput;
+  const isLine = ['text', 'longText', 'number', 'price', 'date', 'choice'].includes(field.kind);
   const label: ReactNode = (
     <>
       <Icon className="ic" aria-hidden />
@@ -177,7 +247,7 @@ function Section({ page, part, state, problems, onLeave }: SectionProps) {
             </div>
           </div>
         )}
-        <FieldInput
+        <Input
           id={`${id}-in`}
           labelledBy={`${id}-label`}
           describedBy={`${id}-problem`}
@@ -216,7 +286,7 @@ function Bar({ page, state }: { page: Page; state: PageState }) {
         <Links page={page} state={state} kind="plain" />
       </div>
       {state.changes.length > 0 && (
-        <Go kind="go" icon={Send} href={to.check(page.name)}>
+        <Go kind="go" icon={Send} href={to.check(page)}>
           {t.check.checkAndPublish}
         </Go>
       )}

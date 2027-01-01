@@ -4,12 +4,13 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { askForPreview, DAYS, parseItem, type Block, type TextPiece } from '@lampion-cms/core';
+import { askForPreview, DAYS, formatsOf, inOrder, parseItem, slugKeys, type Block, type Item, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
-import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore/lite';
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from '../local.ts';
 
+const here = decodeURI(location.pathname).replace(/(.)\/$/, '$1');
 const db = getFirestore(initializeApp(DEMO));
 connectFirestoreEmulator(db, LOCAL.host, LOCAL.firestorePort);
 
@@ -17,6 +18,41 @@ connectFirestoreEmulator(db, LOCAL.host, LOCAL.firestorePort);
 const preview = await askForPreview(`http://localhost:${LOCAL.adminPort}`);
 const read = async (id: string) =>
   parseItem(config, id, preview?.id === id ? preview.data : (await getDoc(doc(db, 'published', id))).data()).item;
+
+type Shown = Item<(typeof config)['types']>;
+type List = 'news' | 'bikes';
+const formats = formatsOf(config, config.site.language);
+
+/** Everything visitors may see of a list, in the right order. */
+async function readList(type: List): Promise<Shown[]> {
+  const published = query(
+    collection(db, 'published'),
+    where('audience', '==', 'public'),
+    where('type', '==', type),
+    orderBy('sort', type === 'news' ? 'desc' : 'asc'),
+  );
+  const items = (await getDocs(published)).docs.flatMap((found) => parseItem(config, found.id, found.data()).item ?? []);
+  return type === 'bikes' ? inOrder(config, type, items, (await getDoc(doc(db, 'orders', type))).data()) : items;
+}
+
+/** One item at an address such as "/news/spring". */
+async function readAt(type: List, slug: string): Promise<Shown | null> {
+  // A preview of a new item isn't in the database for visitors yet.
+  const shown = preview && parseItem(config, preview.id, preview.data).item;
+  if (shown?.path === here) return shown;
+  const found = await getDocs(query(
+    collection(db, 'published'),
+    where('audience', '==', 'public'),
+    where('type', '==', type),
+    where('slugs', 'array-contains-any', slugKeys(config, config.site.language, slug)),
+    limit(5),
+  ));
+  const items = found.docs.flatMap((one) => parseItem(config, one.id, one.data()).item ?? []);
+  const exact = items.find(({ path }) => path === here);
+  // An old address goes to the new one.
+  if (!exact && items[0]?.path) location.replace(items[0].path);
+  return exact ?? null;
+}
 
 function add<Name extends keyof HTMLElementTagNameMap>(
   parent: Element,
@@ -33,9 +69,8 @@ function add<Name extends keyof HTMLElementTagNameMap>(
 const main = document.querySelector('main')!;
 const nav = document.querySelector('nav')!;
 const notice = document.querySelector<HTMLElement>('#notice')!;
-const pages = { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', newsPage: 'News' } as const;
+const pages = { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News' } as const;
 
-const here = location.pathname.replace(/(.)\/$/, '$1');
 for (const [name, label] of Object.entries(pages)) {
   const { path } = config.types[name as keyof typeof pages];
   const link = add(nav, 'a', label, { href: path });
@@ -49,20 +84,41 @@ if (home?.type === 'home' && home.fields.notice) {
 }
 
 const name = Object.keys(pages).find((page) => config.types[page as keyof typeof pages].path === here);
-const page = name === 'home' ? home : name ? await read(name) : null;
+const [, type, slug] = /^\/(news|bikes)\/([^/]+)$/.exec(here) ?? [];
+const page = name === 'home' ? home : name ? await read(name) : slug ? await readAt(type as List, slug) : null;
 if (page === null) {
   add(main, 'h1', 'This page isn’t on the website');
 } else {
   document.title = page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`;
   add(document.head, 'meta', '', { name: 'description', content: page.description });
   show(page);
+  if (page.type === 'newsPage') showList(await readList('news'));
+  if (page.type === 'bikesPage') showList(await readList('bikes'));
+}
+
+/** A date, a price or nothing. */
+function factOf(item: Shown): string {
+  if (item.type === 'news' && item.fields.date) return formats.date(item.fields.date);
+  if (item.type === 'bikes' && item.fields.price) return formats.price(item.fields.price);
+  return '';
+}
+
+function showList(items: Shown[]): void {
+  const list = add(main, 'ul', '', { className: 'items' });
+  for (const item of items) {
+    const row = add(list, 'li');
+    add(add(row, 'h2'), 'a', item.title, { href: item.path ?? '' });
+    add(row, 'p', factOf(item));
+  }
+  if (items.length === 0) add(main, 'p', 'Nothing here right now.');
 }
 
 function show(item: NonNullable<typeof page>): void {
   const hero = add(main, 'section', '', { className: 'hero' });
   const words = add(hero, 'div');
   add(words, 'h1', 'heading' in item.fields ? item.fields.heading : item.title);
-  if (item.type === 'home' || item.type === 'repairs') add(words, 'p', item.fields.text);
+  if (factOf(item)) add(words, 'p', factOf(item));
+  if (item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage') add(words, 'p', item.fields.text);
   if (item.type === 'contact') {
     add(words, 'p', item.fields.address);
     const { phone, email } = item.fields;
@@ -74,7 +130,7 @@ function show(item: NonNullable<typeof page>): void {
     const { address, alt, decorative } = item.fields.photo;
     add(hero, 'img', '', { src: address, alt: decorative ? '' : alt });
   }
-  if (item.type === 'about') showBlocks(add(main, 'article'), item.fields.text);
+  if (item.type === 'about' || item.type === 'news' || item.type === 'bikes') showBlocks(add(main, 'article'), item.fields.text);
   if (item.type === 'repairs') {
     add(main, 'h2', 'What it costs');
     const list = add(main, 'dl');
