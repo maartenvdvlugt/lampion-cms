@@ -78,6 +78,11 @@ for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] 
     const phone = `555 01${name.length}9`;
     await page.getByLabel('Phone number', { exact: true }).fill(phone);
     await page.getByLabel('Saturday, closes at').selectOption('09:00');
+    // Open past midnight is fine.
+    await page.getByLabel('Friday, closes at').selectOption('01:00');
+    await page.getByText('next day').waitFor();
+    assert.equal(await page.getByLabel('Friday, closes at').getAttribute('aria-invalid'), 'false');
+    assert.equal(await page.getByLabel('Saturday, closes at').getAttribute('aria-invalid'), 'true');
     await page.getByText('2 changes not published').first().waitFor();
     await page.getByText('Saved', { exact: true }).waitFor();
     await checkAccessibility(page);

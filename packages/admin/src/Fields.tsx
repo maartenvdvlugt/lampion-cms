@@ -1,5 +1,5 @@
 /** The input for each kind of field. */
-import { DAYS, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
+import { DAYS, parseFields, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
 import { AlignLeft, Clock, FileQuestion, Image as Photo, List, Mail, Phone, Plus, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
@@ -108,9 +108,12 @@ export function PhotoView({ image }: { image: Image }) {
 const nameOf = (day: Day) => `${day[0]?.toUpperCase()}${day.slice(1)}`;
 const QUARTERS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
 
-function Hours({ labelledBy, describedBy, value, onChange }: Of<'openingHours', OpeningHours>) {
+function Hours({ labelledBy, describedBy, field, value, onChange }: Of<'openingHours', OpeningHours>) {
   // Closing a day by mistake and opening it again brings its times back.
   const before = useRef<Partial<OpeningHours>>({});
+  // The content model decides what is wrong, so there is no second rule here.
+  const { problems } = parseFields({ hours: field }, { hours: value }, '');
+  const isWrong = (day: Day, i: number) => problems.some(({ path }) => path.endsWith(`.${day}.${i}`));
   const set = (day: Day, times: OpeningHours[Day]) => onChange({ ...value, [day]: times });
   const toggle = (day: Day, open: boolean) => {
     if (!open) before.current[day] = value[day];
@@ -138,7 +141,7 @@ function Hours({ labelledBy, describedBy, value, onChange }: Of<'openingHours', 
                     {side === 'to' && <span>to</span>}
                     <select
                       aria-label={`${nameOf(day)}, ${side === 'from' ? 'opens' : 'closes'} at`}
-                      aria-invalid={time.from >= time.to}
+                      aria-invalid={isWrong(day, i)}
                       value={time[side]}
                       onChange={(event) =>
                         set(day, value[day].map((old, n) => (n === i ? { ...old, [side]: event.target.value } : old)))
@@ -150,6 +153,7 @@ function Hours({ labelledBy, describedBy, value, onChange }: Of<'openingHours', 
                     </select>
                   </span>
                 ))}
+                {time.to < time.from && !isWrong(day, i) && <span className="soft">next day</span>}
               </span>
             ))}
           </div>
