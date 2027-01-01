@@ -3,6 +3,7 @@ import {
   changedDraft,
   COLLECTIONS,
   isSame,
+  languagesOf,
   newDraft,
   publication,
   restoredDraft,
@@ -122,10 +123,28 @@ export async function publishDraft(
     for (const language of [...(what.main ? [config.site.language] : []), ...what.translations]) {
       // Someone can also take a page out of a language. Then there is nothing to check.
       if (problemsIn(config, page, copies.published, language).some(({ code }) => code !== 'not-in-language')) throw new NotWhatWasChecked();
+      const slug = language === config.site.language ? copies.published.slug : copies.published.translations[language]?.slug;
+      if (slug && (await isTaken(db, config, draft, page, slug))) throw new NotWhatWasChecked();
     }
     putOnWebsite(db, transaction, copies);
   }));
   return place.id;
+}
+
+/** Whether another item on the website has this address, now or in the past, in any language. Like `isTaken` of a list. */
+async function isTaken(db: Firestore, config: Config, { type }: Draft, item: string, slug: string): Promise<boolean> {
+  const addresses = [slug, ...languagesOf(config).slice(1).map((language) => `${language}/${slug}`)];
+  // Firebase looks for at most 30 at a time.
+  for (let from = 0; from < addresses.length; from += 30) {
+    const same = query(
+      collection(db, COLLECTIONS.published),
+      where('type', '==', type),
+      where('slugs', 'array-contains-any', addresses.slice(from, from + 30)),
+      limit(2),
+    );
+    if ((await getDocs(same)).docs.some(({ id }) => id !== item)) return true;
+  }
+  return false;
 }
 
 function putOnWebsite(db: Firestore, transaction: Transaction, { published, version }: ReturnType<typeof publication<unknown>>): void {
@@ -233,8 +252,10 @@ const time = (timestamp: unknown): number => (timestamp as { toMillis(): number 
 /**
  * False when it was off the website in between: then visitors didn't see the version before this
  * one. Also false when a language is new, because putting the old version back would leave it there.
+ * And false when that would make something for members public again: only a person decides that.
  */
-export const wasReplaced = (before: Version, live: Pick<Published, 'firstPublishedAt' | 'translations'>): boolean =>
+export const wasReplaced = (before: Version, live: Pick<Published, 'firstPublishedAt' | 'translations' | 'audience'>): boolean =>
+  (before.audience !== 'public' || live.audience === 'public') &&
   time(before.publishedAt) >= time(live.firstPublishedAt) &&
   Object.keys(live.translations).every((language) => Object.hasOwn(before.translations, language));
 

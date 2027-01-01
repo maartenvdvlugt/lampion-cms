@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { whyClosed } from '../src/closed.ts';
-import { fitted, visibleIn } from '../src/media.ts';
+import { BadFile, fitted, makeReady, visibleIn } from '../src/media.ts';
 import { formLabel, keepsShorter, languageOf, replyLink } from '../src/messages.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
@@ -228,4 +228,10 @@ test('who sees it: only asked when visitors can log in', () => {
   assert.equal('audience' in valuesOf(without, 'about', null), false);
   assert.equal(valuesOf(bikeShop, 'about', null).audience, 'public');
   assert.equal(valuesOf(bikeShop, 'clubPage', null).audience, 'members');
+});
+
+test('a file that only has the name of a PDF is refused', async () => {
+  const file = (text: string) => new File([text], 'prices.pdf', { type: 'application/pdf' });
+  assert.equal((await makeReady(file('%PDF-1.7'))).kind, 'pdf');
+  await assert.rejects(makeReady(file('<script>alert(1)</script>')), BadFile);
 });

@@ -286,6 +286,32 @@ test('two items never get the same address', async (t) => {
   assert.ok(page.state.problems.some(({ code }) => code === 'slug-taken'));
 });
 
+test('an address that is used already is not published, also when the screen missed it', async (t) => {
+  const text = [{ id: 'a', type: 'quote', text: 'Hi', source: '' }];
+  // No list is open here, so the screen doesn't know which addresses are used.
+  const publishAt = async (id: string, slug: string, dutch?: string) => {
+    const page = new Page(as('editor'), bikeShop, { id, type: 'news' }, 'editor');
+    t.after(page.watch());
+    await until(page, () => page.state.loaded);
+    page.change('title', id);
+    page.change('slug', slug);
+    page.change('fields.date', '2027-03-20');
+    page.change('fields.text', text);
+    if (dutch) {
+      page.change('in/nl/title', id);
+      page.change('in/nl/slug', dutch);
+    }
+    return page.publish({ main: true, translations: dutch ? ['nl'] : [] });
+  };
+  await assert.rejects(publishAt('second', 'post'), NotWhatWasChecked);
+  assert.equal(await read('published/second'), undefined);
+  await publishAt('third', 'third', 'derde');
+  await assert.rejects(publishAt('fourth', 'derde'), NotWhatWasChecked);
+  await assert.rejects(publishAt('fifth', 'fifth', 'derde'), NotWhatWasChecked);
+  // Its own address is no problem.
+  await publishAt('third', 'third', 'derde');
+});
+
 test('off the website, into the bin and back', async (t) => {
   const { item, list, titles } = await openList(t, 'editor', 'news');
   const page = await item('post');

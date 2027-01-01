@@ -89,3 +89,4 @@ Also write down what you looked at and found in order, and what you couldn't che
 | --- | --- | --- | --- |
 | 2027-01-01 | `dbe3402` | Scan by Aikido, all code | 6 findings in areas B, C, D, E, F and G, fixed in #12 |
 | 2027-01-01 | `d747647` | The threat model of Aikido against the code. Not a full review | Every kind of person is now tried on every path |
+| 2027-01-01 | `238b366` | Areas A, B, C and E again: access, publishing and uploads | Three checks added to the admin. No change in the rules |

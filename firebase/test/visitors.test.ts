@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { deleteDoc, doc, setDoc, type Firestore } from 'firebase/firestore';
 import type { Draft, Published } from '../../packages/core/src/index.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
+import { NotWhatWasChecked } from '../../packages/admin/src/store.ts';
 import { decide, forget, saveSignUp, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from '../../packages/admin/src/visitors.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { as, edited, no, put, read, see, setUp, withoutRules, yes } from './helpers.ts';
@@ -107,6 +108,24 @@ test('an old text that was for members never becomes public by itself', async (t
   await page.restore(old!.version);
   const draft = await read<Draft>('drafts/home');
   assert.deepEqual([draft.fields.heading, draft.audience], ['Between us', 'members']);
+});
+
+test('a page that became members-only does not become public again with one click', async (t) => {
+  const page = await openPage(t, 'home');
+  page.change('fields.heading', 'For all');
+  await page.publish();
+  page.change('audience', 'members');
+  const closed = await page.publish();
+  await until(page, () => page.state.version === closed);
+  assert.equal(await page.canUndoPublishing(), false);
+  await assert.rejects(page.undoPublishing(closed), NotWhatWasChecked);
+  assert.equal((await read<Published>('published/home')).audience, 'members');
+
+  // The other way around is possible: then the page is for members again.
+  page.change('audience', 'public');
+  const open = await page.publish();
+  await page.undoPublishing(open);
+  assert.equal((await read<Published>('published/home')).audience, 'members');
 });
 
 test('files that stay open when a page becomes members-only, and files that visitors would miss', async (t) => {

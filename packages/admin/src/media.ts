@@ -136,6 +136,8 @@ const kindOf = (type: string): Kind | undefined =>
 export async function makeReady(file: File): Promise<Ready> {
   if (file.type === TYPES.pdf) {
     if (file.size > MAX_SIZE) throw new BadFile('size');
+    // The browser only looks at the name. A PDF says what it is in its first bytes.
+    if (!(await file.slice(0, 1024).text()).includes('%PDF-')) throw new BadFile('kind');
     return { blob: file, kind: 'pdf', width: null, height: null };
   }
   const image = document.createElement('img');
