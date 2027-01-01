@@ -1,0 +1,180 @@
+# The threat model
+
+What someone could try against a Lampion website, what stops them, and which test proves it. Read it before you change something, so that a mistake is found while you build and not by a stranger.
+
+**Every change keeps this page true.** A new collection, path, kind of field or way for a stranger to send something gets its place here, in the same pull request. `npm run test:core` fails when a path in the rules is missing in [what is stored](#what-is-stored), or when a test that is named here doesn't exist.
+
+Why is this public? The code and the rules are public too, so an attacker can find all of this out. Writing it down helps the people who build and check Lampion.
+
+> [!IMPORTANT]
+> So a weakness is never described here before it is fixed. Found something that isn't stopped yet? [Report it privately](../SECURITY.md), and add it here afterwards.
+
+## Where trust stops
+
+| Border | Who is on the other side | What guards it |
+| --- | --- | --- |
+| Firebase | Anyone, with or without a login, also without our website or admin | [The security rules](security-rules.md). Nothing else. There is no server |
+| The content | Whoever could write it, also around the admin | `parseItem` in `packages/core`. The rules only check the wrapper |
+| The admin | Other websites, and scripts on your own website | [Its own address and its headers](hosting-the-admin.md) |
+| The preview | Any website that puts yours in a frame, or the other way round | `packages/core/src/preview.ts` checks the sender in both directions |
+| The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
+| The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
+| Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
+
+## What is stored
+
+| Path | Who can read it | Who can change it |
+| --- | --- | --- |
+| `team` | Owners, and you your own record | Owners. You only your own name and language. Joining needs an invitation |
+| `invites` | Owners, and the person it is for, with the code | Owners. Using one removes it |
+| `roles` | The team | Nobody yet |
+| `settings/visitors` | Everyone | Owners |
+| `settings/project` | The team | Owners |
+| `settings/forms` | Everyone | Owners |
+| `messages` | Owners and editors. Not the sender | Everyone can add one, while forms are open. Owners and editors mark them as read and delete them |
+| `visitors` | Owners, and you your own record | Owners. You only your own name, and you can remove yourself unless you are blocked |
+| `blocked` | Owners. It holds email addresses of visitors without access | Owners |
+| `drafts` | The team | Who may edit that section. Owners delete for good |
+| `published` | Who has the audience, and the team | Who may publish that section, and only the saved draft |
+| `versions` | The team | Nobody. Publishing adds one. Owners delete for good |
+| `orders` | Everyone. It only holds ids | Who may publish that section |
+| `media` | The team. It is what we know about each file, such as its description | Who may edit adds, and changes only the words. Owners delete |
+| `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who may edit adds. Nobody replaces. Owners delete |
+
+`access.test.ts` tries every one of these as every kind of person, from a stranger to an owner.
+
+## What someone could try
+
+### 1. Get on the team, or become owner
+
+With an ordinary login, a stolen invitation, or from editor to owner.
+
+What stops it: a login opens nothing. An invitation is for one confirmed email address, works once and for at most 7 days. Nobody changes their own role. Managing people isn't a right that a role can have.
+
+- `firebase/test/people.test.ts`: nobody joins the team without an invitation
+- `firebase/test/people.test.ts`: an invitation only works as it was written
+- `firebase/test/people.test.ts`: an invitation works once, whatever the capitals in the address
+- `firebase/test/people.test.ts`: nobody raises their own role
+- `firebase/test/people.test.ts`: only owners manage the team, whatever rights a custom role has
+- `firebase/test/team.test.ts`: someone who is removed can not come back with a link that is still open
+
+### 2. Read what isn't meant for you
+
+Members' pages and photos, unfinished work, old versions or the list of visitors.
+
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. An old version never brings its old audience back.
+
+- `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
+- `firebase/test/content.test.ts`: visitors never see drafts or the history
+- `firebase/test/media.test.ts`: photos follow the audience of the page
+- `firebase/test/website.test.ts`: pages for members stay out, whatever the address
+- `firebase/test/website.test.ts`: members read what is for members, and nobody else does
+- `firebase/test/website.test.ts`: files for members
+- `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
+- `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
+- `examples/test-next/next.test.ts`: what is for members is nowhere for someone without a login
+- `examples/test-next/next.test.ts`: a member logs in, sees what is for members, and logs out
+- `examples/test-next/next.test.ts`: access ends at once, and a login for the admin never stays on the website
+- `examples/test-next/next.test.ts`: visitors search with the keyboard, in their own language, and never find what is not public
+- `firebase/test/admin.test.ts`: an old version of a page does not change who may see it
+
+On purpose: the whole team can read all drafts.
+
+What stays: a script on your website can read what the visitor who is logged in can read. That is why the website refuses logins of the team. Someone with a second email address can sign up again, so with open sign-up "for members" only means "after signing up".
+
+Also, to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
+
+### 3. Change the website without the right, or without a trace
+
+Publish outside your section, publish something nobody saved, or rewrite the history.
+
+What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft again while it publishes, and not only on the screen.
+
+- `firebase/test/content.test.ts`: only the saved draft can go on the website
+- `firebase/test/content.test.ts`: the history is complete, honest and can not be changed
+- `firebase/test/content.test.ts`: later: an editor of one section can not take over a page of another
+- `firebase/test/admin.test.ts`: a draft with mistakes is not published, also when the screen missed it
+- `firebase/test/admin.test.ts`: something that was off the website does not come back with an older text
+
+What stays: an editor whose login is stolen can publish what that editor can publish. The history shows what changed, and one click puts the old version back.
+
+### 4. Run a script, or break a page, with strange content
+
+Through a field, a link, a photo or a file. In the browser of a visitor or an editor.
+
+What stops it: content is never HTML. `parseItem` only lets known kinds of values, links and addresses through, and limits how long they can be. Uploads are photos and PDF, and the kind fits the name. In the admin, the headers also refuse scripts from anywhere else.
+
+- `packages/core/test/content.test.ts`: links: only ordinary links are allowed
+- `packages/core/test/content.test.ts`: rich text: bad content is dropped and the rest stays
+- `packages/core/test/content.test.ts`: fields: no stored value can stop or freeze a website
+- `packages/core/test/ready-made.test.ts`: structured data: nothing for members, nothing without a description of the type, and no way out of the script
+- `packages/core/test/threat-model.test.ts`: content never becomes HTML
+- `firebase/test/media.test.ts`: only photos and PDF, of a normal size, with an unguessable name
+
+What stays: a website that doesn't use `parseItem`. With `packages/website` or `packages/next` you can't forget it, because they only give checked content. Without them, [the instructions for AI tools](ai-instructions-for-websites.md) say it, and nothing enforces it.
+
+### 5. Trick an editor, or listen in, from another website
+
+Put the admin invisibly inside a page, send a false preview, or catch a draft on its way to the preview.
+
+What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame.
+
+- `examples/test/admin.test.ts`: another website can not show the admin inside itself
+- `examples/test/admin.test.ts`: preview, history and putting an old version back
+- `examples/test-next/next.test.ts`: only the admin can show the website inside itself, and only the admin can ask for a refresh
+
+What stays: a website without Next.js has to send `frame-ancestors` itself.
+
+### 6. Find out who has a login
+
+What stops it: logging in gives the same answer for a wrong password, an unknown address and a login that is switched off. Firebase does the same when [email enumeration protection](hosting-the-admin.md#settings-in-firebase) is on.
+
+- `examples/test/admin.test.ts`: a stranger stays outside
+- `examples/test-next/next.test.ts`: a forgotten password: the same answer whether someone has an account or not
+
+What stays: Firebase tells anyone who makes a login that an address is already in use. No message of ours can hide that.
+
+### 7. Cause costs, or use up the free limit
+
+By reading public content again and again.
+
+Nothing stops this completely. On the free plan nobody gets a bill, and Next.js keeps showing the pages it remembers. On the paid plan there is no maximum. [What a website can cost](costs.md) says how to limit it, and why we don't use App Check or switch off billing automatically.
+
+- `examples/test-next/next.test.ts`: the website stays online when Firestore refuses, also right after a refresh
+
+### 8. Come in through the Firebase project or a package
+
+Someone with access to the Firebase project goes around every rule. So does a service account key. A package that turns bad runs in the admin, with the login of an editor.
+
+What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
+
+- `packages/core/test/content.test.ts`: structure: core has no dependencies and only imports its own files
+
+### 9. Flood or misuse a form
+
+Forms are the only place where a stranger can write. Someone could fill the database, read what others sent, or put a script in a message.
+
+What stops it: sending is closed until an owner opens it. At most 30 messages an hour fit, for the whole website, and each has a maximum size. The sender can't read, change or delete a message. The admin reads one with `readMessage`, and shows it as plain text.
+
+- `firebase/test/messages.test.ts`: a stranger can send a message, and never read, change or delete one
+- `firebase/test/messages.test.ts`: a message has a fixed shape and size
+- `firebase/test/messages.test.ts`: a flood stops at the maximum, also when it comes in one go
+- `firebase/test/messages.test.ts`: nobody can send while forms are off, or were never switched on
+
+What stays: whoever fills the 30 places of an hour keeps real visitors out until the next one. The rules can't tell people apart. And old messages are only deleted when an owner or editor opens the admin. See [Forms](forms.md#spam-and-floods).
+
+## One layer, and how we keep it right
+
+Lampion has no server, so there is no second check behind the rules. That makes it cheap and simple, and it makes a mistake in the rules serious. So:
+
+- Every path is tried by every kind of person, and a path that isn't in that test fails it.
+- The roles in the rules and in the code are compared by a test, so they can't drift apart.
+- A change in the rules needs a test that fails without it.
+- What the test database can't prove is in [how the rules are tested](security-rules.md#how-they-are-tested), and has to be tried in a real project before the first release.
+
+## Keep it up to date
+
+1. **With every change**, answer the three questions in [the pull request template](../.github/pull_request_template.md).
+2. **Regularly, and before every release**, do [the security review](security-review.md).
+
+The first version of this page started from a threat model that Aikido made. We checked it against the code, and changed what wasn't right.

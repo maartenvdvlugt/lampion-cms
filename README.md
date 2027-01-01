@@ -58,20 +58,7 @@ npm install
 npm start
 ```
 
-The first time, this downloads Firebase's test version. Wait until you see "Lampion is running". Then:
-
-1. Open the admin at <http://localhost:5174>. Log in as `noor@example.com` with the password `lampion-demo`.
-2. Open **Repairs** and change a price. It saves by itself.
-3. Choose **Preview** to see the page with your change. Visitors don't see it yet.
-4. Choose **Check and publish**, and then **Publish**.
-5. Choose **See it** to open the example website with your new price. Or choose **Put the old version back**. **History** has every version.
-6. Open **News** and choose **New post**. Or open **Bikes for sale**, move a bike with the arrows, and choose **Publish order**.
-7. Open **People** and invite someone. Nothing is really sent: the test version keeps the email to confirm the address, and prints its link in your terminal.
-8. Open **Settings**, choose **Blaze** and switch on uploading. Then add a photo in **Media**. Here it is free: nothing is sent to Google.
-
-The website is plain HTML. To see the same one [made with Next.js](docs/nextjs.md), use `npm run start:next` instead. That one also has pages for members. Open **Club** and log in as `mila@example.com`, with the same password as the owner. Sem (`sem@example.com`) is still waiting.
-
-To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
+Wait until you see "Lampion is running", and open the admin at <http://localhost:5174>. Log in as `noor@example.com` with the password `lampion-demo`. [A short tour](docs/try-it.md) shows what you can do there.
 
 ## Work on Lampion
 
@@ -82,11 +69,15 @@ npx playwright install chromium
 npm test
 ```
 
-The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules`, `npm run test:admin`, `npm run test:next` or `npm run test:starter`.
+The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:docs`, `npm run test:rules`, `npm run test:admin`, `npm run test:next` or `npm run test:starter`.
+
+To read the docs as a website, with search: `npm run docs`.
 
 | Read this | To learn |
 | --- | --- |
+| [Start here](docs/README.md) | What to read first, when you build a website |
 | [Set up a website with Lampion](docs/set-up.md) | From a new Firebase project to a website you can hand over |
+| [Before you go live](docs/before-you-go-live.md) | Access, costs, and what is easy to forget |
 | [How Lampion is built](docs/architecture.md) | Which part goes where, and why |
 | [The content model](docs/content-model.md) | Types, fields, and how content is stored |
 | [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |

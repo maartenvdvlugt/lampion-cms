@@ -1,6 +1,6 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, people, translate). Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, long texts, preview, check and publish, history, lists, media, messages, people, settings, translate). Don't describe planned parts as if they work.
 
 ## Commands
 
@@ -10,6 +10,8 @@ npm run typecheck     # TypeScript, no output files
 npm start             # example website and admin, with Firebase's test version
 npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
+npm run docs          # docs.lampion.dev on your own computer
+npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
 npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
 npm run test:next     # the Next.js website in a real browser, needs the same
@@ -24,7 +26,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `messages.ts` what visitors sent, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content and sending forms with `fetch`, for any website. Only uses `core` |
 | `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
@@ -37,6 +39,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
 | `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |
+| `docs-site` | Makes docs.lampion.dev from `docs`. `pages.ts` is the menu |
 
 ## How content moves
 
@@ -46,12 +49,15 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 
 ## Rules that always hold
 
+Before you build, read [the threat model](docs/threat-model.md) and ask: which border does this touch, what could someone try with it, and which test proves that it is stopped? Answer these in the pull request, and update the page in the same change. To look for mistakes in what exists, follow [the security review](docs/security-review.md).
+
 1. **The security rules are the only real protection.** There is no server. Hiding a button in the admin protects nothing.
 2. **Every change to a rules file needs a test that fails without it.** Test what must be refused, not only what must work. Never loosen a rule to make a feature or test pass.
 3. **The rules and the code describe the same data.** Change these together:
    - the wrapper around items: `packages/core/src/items.ts` and `validContent` in `firestore.rules`
    - languages: `packages/core/src/languages.ts` and `language()` in `firestore.rules`
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
+   - everything that is stored: the rules, the tables in `firebase/test/access.test.ts` and `docs/threat-model.md`, and `COLLECTIONS` in `items.ts`
    - messages from visitors: `packages/core/src/forms.ts` and `/messages` in `firestore.rules`
    - paths and kinds of files: `packages/core/src/media.ts`, `storage.rules` and `/media` in `firestore.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
@@ -60,11 +66,21 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **What is for members never goes where others can get it**: not in HTML, a cache, the sitemap, structured data, search or the preview. The website reads it only with `forMember`, and never keeps the answer.
 8. **Storage rules can do two database lookups per check.** A custom role already uses both.
-9. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+9. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
+10. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
 
 ## Languages
 
 One item is one document for all languages. `packages/core/src/translations.ts` decides what differs per language, and `docs/languages.md` explains it. A new kind of field needs a choice there, in `differs` and `FACTS`. Dates, numbers and prices go through `formatsOf`, never through a fixed language.
+
+## The docs
+
+The files in `docs` are also the website docs.lampion.dev. So a change in how something works changes its page in the same pull request.
+
+- A new page needs a line in `docs-site/pages.ts`. Don't rename a page: its name is its address.
+- Put a warning where the reader needs it. Something to check for every website also goes in `docs/before-you-go-live.md`.
+- Write plain Markdown, without HTML or pictures. Use `> [!WARNING]` and the like for what really matters, and sparingly.
+- Link to other pages and headings the way GitHub does. `npm run test:docs` fails on a link that goes nowhere.
 
 ## Before you add a dependency or a component
 

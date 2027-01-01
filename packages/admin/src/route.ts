@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
-  | { screen: 'pages' | 'media' | 'menu' | 'people' | 'settings' }
+  | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'people' | 'settings' }
   | { screen: 'list'; list: string }
   /** `at` is the part to go to, such as "fields.hours". */
   | { screen: 'edit'; place: Place; at?: string }
@@ -17,6 +17,7 @@ export const to = {
   pages: '#/',
   menu: '#/menu',
   media: '#/media',
+  messages: '#/messages',
   people: '#/people',
   settings: '#/settings',
   list: (type: string) => `#/lists/${type}`,
@@ -33,9 +34,10 @@ export const to = {
 /** The same ids as in firestore.rules. */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false): Route {
+export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false, mayReadMessages = false): Route {
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
   if (first === 'menu' || first === 'media') return { screen: first };
+  if (first === 'messages' && mayReadMessages) return { screen: first };
   if ((first === 'people' || first === 'settings') && isOwner) return { screen: first };
   if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
     return inside({ id: rest[0], type: rest[0] }, rest.slice(1));

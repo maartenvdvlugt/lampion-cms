@@ -246,8 +246,9 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
       const headers = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
       const type = (await request.text()).trim();
       if (!Object.hasOwn(config.types, type)) return new Response(null, { status: 400, headers });
-      // The next visitor waits for the new page, and never gets the old one.
-      revalidateTag(tagOf(type), { expire: 0 });
+      // Only marks what Next.js remembers as old. It stays until there is a new answer, so the website
+      // stays online when Firestore doesn't answer. With `expire: 0` every page would fail then.
+      revalidateTag(tagOf(type), 'max');
       return new Response(null, { status: 204, headers });
     },
 

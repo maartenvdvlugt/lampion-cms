@@ -93,11 +93,13 @@ Nothing extra. `/de/kontakt` shows the German page, and `lampion.language(params
 
 ## After publishing
 
-Next.js remembers every page, so the website is fast and reads Firebase very little. After publishing, the admin tells the website which type of content changed, and the next visitor gets the new page. Two things are needed: `refresh: true` in the [admin](../examples/bike-shop/admin/main.ts), and your website in `connect-src` of [its headers](hosting-the-admin.md#headers).
+Next.js remembers every page, so the website is fast and reads Firebase very little. After publishing, the admin tells the website which type of content changed. Next.js then makes a page again when someone visits it, and that one visitor still gets the old page. So the admin visits the item and your fixed pages itself, and a moment later everyone sees the change there. On other pages, such as another news post, the first visitor can still see the old one. Two things are needed: `refresh: true` in the [admin](../examples/bike-shop/admin/main.ts), and your website in `connect-src` of [its headers](hosting-the-admin.md#headers).
 
 If that message gets lost, the website looks for new content by itself every hour. Change that with `refreshAfter`, in seconds.
 
 The address for this has no password, on purpose: a password in the admin would be readable by anyone. It only accepts the admin, but someone can pretend to be it. All they reach is that the website reads its public content again.
+
+Firebase's free plan has a maximum for each day. When it is used up, the pages that Next.js remembers stay online, and a change shows when Firebase answers again. An address that Next.js hasn't made a page for yet gives an error until then. So keep `generateStaticParams`: it makes every page beforehand.
 
 ## Pages for members
 

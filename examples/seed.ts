@@ -34,6 +34,18 @@ export async function seed(): Promise<void> {
   batch.set(doc(db, COLLECTIONS.settings, 'visitors'), { signup: 'approval' });
   batch.set(doc(db, COLLECTIONS.settings, 'project'), { plan: 'spark', uploads: false });
   batch.set(doc(db, COLLECTIONS.settings, 'forms'), { open: true, keepDays: 90 });
+  batch.set(doc(db, COLLECTIONS.messages, 'example'), {
+    form: 'contact',
+    language: 'en',
+    fields: JSON.stringify({
+      name: 'Ilse de Wit',
+      email: 'ilse@example.com',
+      topic: 'bike',
+      message: 'Is the red city bike still for sale? I’d like to try it on Friday.',
+    }),
+    createdAt: serverTimestamp(),
+    read: false,
+  });
   const by = { uid: 'noor', now: serverTimestamp() as unknown };
   const add = (type: string, id: string, changes: Changes, isPublished: boolean) => {
     const first = newDraft(config, type, by, changes);
