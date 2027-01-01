@@ -1,6 +1,6 @@
 # Set up a website with Lampion
 
-From nothing to a website that your client can change. You need about an hour, and some experience with a terminal and GitHub.
+From nothing to a website that your client can change. You need about an hour, and some experience with a terminal and GitHub. An [AI assistant](ai-assistants.md#start) can guide you through it.
 
 > [!WARNING]
 > Lampion is in early development. Use this to try it, and not for a real client yet.
@@ -153,7 +153,7 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 - **What can be changed:** `lampion.config.ts`. See [the content model](content-model.md). Run `npm run deploy:admin` after a change, so that the admin knows it too.
 - **Pages for members:** visitors can sign up and log in. See [Pages for members](nextjs.md#pages-for-members).
 - **Extras that need a key:** see [Plug-ins](plug-ins.md).
-- **AI tools:** the new website has an `AGENTS.md` that explains Lampion to them.
+- **With an AI assistant:** the new website has an `AGENTS.md` that explains Lampion to it. See [Build with an AI assistant](ai-assistants.md) for prompts to copy.
 
 ## 10. Hand it over
 

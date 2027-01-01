@@ -26,6 +26,7 @@ export const groups: readonly Group[] = [
       { name: HOME, label: 'Welcome', about: 'What Lampion is, and what to read first.' },
       { name: 'try-it', label: 'Try it on your computer', about: 'Start the example website and its admin, without a Firebase account.' },
       { name: 'set-up', label: 'Set up a website', about: 'Every step from a new Firebase project to a website that your client can change.' },
+      { name: 'ai-assistants', label: 'Build with an AI assistant', about: 'Prompts to copy for Claude Code, Codex, Copilot, Antigravity and others, and how to convert an existing website.' },
     ],
   },
   {
