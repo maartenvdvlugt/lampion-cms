@@ -12,6 +12,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import { deleteObject, list, ref, uploadBytes, type FirebaseStorage } from 'firebase/storage';
@@ -172,7 +173,7 @@ export async function makeReady(file: File): Promise<Ready> {
 
 // ---------- Writing ----------
 
-/** Stores the file, and then what we know about it. */
+/** Asks for it, stores the file, and then what we know about it. */
 export async function upload(
   storage: FirebaseStorage,
   db: Firestore,
@@ -192,13 +193,19 @@ export async function upload(
     height,
     size: blob.size,
   };
+  // storage.rules only lets a file through that was asked for here.
+  const asked = doc(db, COLLECTIONS.uploads, one.id);
+  await setDoc(asked, { audience, kind, createdAt: serverTimestamp(), createdBy: uid });
   await uploadBytes(ref(storage, pathOfUpload(one)), blob, {
     contentType: TYPES[kind],
     // A file never changes, so a browser can keep it.
     cacheControl: audience === 'public' ? 'public, max-age=31536000, immutable' : 'private, max-age=3600',
   });
   const { id, ...known } = one;
-  await setDoc(doc(db, COLLECTIONS.media, id), { ...known, createdAt: serverTimestamp(), createdBy: uid });
+  const batch = writeBatch(db);
+  batch.set(doc(db, COLLECTIONS.media, id), { ...known, createdAt: serverTimestamp(), createdBy: uid });
+  batch.delete(asked);
+  await batch.commit();
   return one;
 }
 

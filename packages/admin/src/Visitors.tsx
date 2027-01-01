@@ -51,7 +51,22 @@ export function Visitors({ waiting }: { waiting: readonly Visitor[] }) {
       <span className="tools">{tools}</span>
     </li>
   );
-  const mayFind = find !== '' || count > SOME || others?.hasMore;
+  const request = (visitor: Visitor) =>
+    row(
+      visitor,
+      <span>
+        <span className="tag">{t.visitors.status.waiting}</span>
+      </span>,
+      <>
+        <Action icon={Check} about={nameOf(visitor)} onPress={() => allow(visitor)}>
+          {t.visitors.approve}
+        </Action>
+        <Action kind="text" about={nameOf(visitor)} onPress={() => setAsking({ visitor, what: 'off' })}>
+          {t.visitors.refuse}
+        </Action>
+      </>,
+    );
+  const mayFind = waiting.length >= MAX_WAITING || find !== '' || count > SOME || others?.hasMore;
   const isEmpty = waiting.length === 0 && others?.visitors.length === 0 && !mayFind;
 
   return (
@@ -73,24 +88,9 @@ export function Visitors({ waiting }: { waiting: readonly Visitor[] }) {
           )}
         </p>
       )}
-      {waiting.length > 0 && (
+      {find === '' && waiting.length > 0 && (
         <ul className="sheet who" aria-label={t.visitors.waiting}>
-          {waiting.toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), t.locale)).map((visitor) =>
-            row(
-              visitor,
-              <span>
-                <span className="tag">{t.visitors.status.waiting}</span>
-              </span>,
-              <>
-                <Action icon={Check} about={nameOf(visitor)} onPress={() => allow(visitor)}>
-                  {t.visitors.approve}
-                </Action>
-                <Action kind="text" about={nameOf(visitor)} onPress={() => setAsking({ visitor, what: 'off' })}>
-                  {t.visitors.refuse}
-                </Action>
-              </>,
-            ),
-          )}
+          {waiting.toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), t.locale)).map(request)}
         </ul>
       )}
       {mayFind && (
@@ -105,7 +105,8 @@ export function Visitors({ waiting }: { waiting: readonly Visitor[] }) {
       {others && others.visitors.length > 0 && (
         <ul className="sheet who" aria-label={t.visitors.list}>
           {others.visitors.map((visitor) =>
-            visitor.status === 'member'
+            visitor.status === 'waiting' ? request(visitor)
+            : visitor.status === 'member'
               ? row(
                   visitor,
                   <span className="stat">

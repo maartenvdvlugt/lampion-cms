@@ -73,7 +73,7 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
 5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **What is for members never goes where others can get it**: not in HTML, a cache, the sitemap, structured data, search or the preview. The website reads it only with `forMember`, and never keeps the answer.
-8. **Storage rules can do two database lookups per check.** A custom role already uses both.
+8. **Storage rules can do two database lookups per check.** A custom role already uses both. So what else has to be checked before storing a file goes in `/uploads` in `firestore.rules`.
 9. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
 10. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is, and so is the key of a plug-in: that only goes in Google's Secret Manager.
 11. **A plug-in goes around the rules.** It only starts from a change in the database, never from an address on the internet. It checks itself what the rules can't, sends only to a fixed address, has a limit, and logs no key, address or content.

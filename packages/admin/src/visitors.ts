@@ -4,10 +4,12 @@ import {
   collection,
   doc,
   endAt,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   startAt,
@@ -17,6 +19,7 @@ import {
   type Firestore,
   type Query,
 } from 'firebase/firestore';
+import { withRetry } from './store.ts';
 
 /** Who can become a member by themselves. */
 export const SIGN_UPS = ['approval', 'open', 'closed'] as const;
@@ -56,7 +59,10 @@ export const MAX_WAITING = 100;
 export const watchWaiting = (db: Firestore, use: (visitors: Visitor[]) => void): (() => void) =>
   follow(query(collection(db, COLLECTIONS.visitors), where('audiences', '==', {}), where('blocked', '==', false), limit(MAX_WAITING)), use);
 
-/** The ones an owner decided about, by email address. `find` is how that address starts. */
+/**
+ * The ones an owner decided about, by email address. `find` is how that address starts. Then it is
+ * everyone, because someone can make so many requests that a real one doesn't fit in `watchWaiting`.
+ */
 export const watchVisitors = (
   db: Firestore,
   find: string,
@@ -67,19 +73,38 @@ export const watchVisitors = (
   // The last character there is, so everything that starts with these letters comes before it.
   const range = start === '' ? [] : [startAt(start), endAt(`${start}\uf8ff`)];
   return follow(query(collection(db, COLLECTIONS.visitors), orderBy('email'), ...range, limit(count + 1)), (all) =>
-    use(all.slice(0, count).filter(({ status }) => status !== 'waiting'), all.length > count),
+    use(all.slice(0, count).filter(({ status }) => start !== '' || status !== 'waiting'), all.length > count),
   );
 };
 
 /** Lets someone see what is for members, or stops that. Refusing is the same as switching off. */
-export async function decide(db: Firestore, { uid, email, status }: Visitor, isMember: boolean): Promise<void> {
+export async function decide(db: Firestore, visitor: Visitor, isMember: boolean): Promise<void> {
+  if (!isMember) return refuse(db, visitor);
   const batch = writeBatch(db);
-  batch.update(doc(db, COLLECTIONS.visitors, uid), { blocked: !isMember, audiences: isMember ? { members: true } : {} });
-  // Otherwise they could delete their login, and sign up again as someone new.
-  const block = doc(db, COLLECTIONS.blocked, email);
-  if (!isMember) batch.set(block, { blockedAt: serverTimestamp() });
-  else if (status === 'off') batch.delete(block);
+  batch.update(doc(db, COLLECTIONS.visitors, visitor.uid), { blocked: false, audiences: { members: true } });
+  if (visitor.status === 'off') batch.delete(doc(db, COLLECTIONS.blocked, visitor.email));
   await batch.commit();
+}
+
+/**
+ * Blocks the address too. Otherwise they could delete their login, and sign up again as someone new.
+ * They can do that at this very moment, so it also works when their record is gone, or is a new one.
+ */
+async function refuse(db: Firestore, { uid, email, name }: Visitor): Promise<void> {
+  const block = doc(db, COLLECTIONS.blocked, email);
+  const visitors = collection(db, COLLECTIONS.visitors);
+  // Twice, because someone can sign up between the search and the block. After the block nobody can.
+  for (let round = 0; round < 2; round++) {
+    const found = (await getDocs(query(visitors, where('email', '==', email)))).docs.map(({ ref }) => ref);
+    await withRetry(() => runTransaction(db, async (transaction) => {
+      const isBlocked = (await transaction.get(block)).exists();
+      const there = (await Promise.all(found.map((place) => transaction.get(place)))).filter((one) => one.exists());
+      if (!isBlocked) transaction.set(block, { blockedAt: serverTimestamp() });
+      for (const one of there) if (one.data()!.blocked !== true) transaction.update(one.ref, { blocked: true, audiences: {} });
+      // So the owner still sees who is blocked, and can change it later.
+      if (there.length === 0) transaction.set(doc(visitors, uid), { email, name, audiences: {}, blocked: true, createdAt: serverTimestamp() });
+    }));
+  }
 }
 
 /** Forgets someone without access. After this they can sign up again. */

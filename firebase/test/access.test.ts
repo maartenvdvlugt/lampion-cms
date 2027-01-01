@@ -11,7 +11,7 @@ import { beforeEach, test } from 'node:test';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
 import { COLLECTIONS, messageId, ROLES } from '../../packages/core/src/index.ts';
 import {
-  as, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, put, remove, see, setUp, storageAs,
+  as, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, purge, put, remove, see, setUp, storageAs,
   storageWithoutRules, stranger, withoutRules,
 } from './helpers.ts';
 
@@ -148,6 +148,13 @@ const DATABASE: Record<string, Row> = {
     update: [['owner', 'editor', 'writer'], (db) => updateDoc(doc(db, `media/${FILE}`), { alt: 'A red bike' })],
     delete: [['owner'], (db) => remove(db, `media/${FILE}`)],
   },
+  'uploads': {
+    get: [[], (db) => see(db, `uploads/${FILE}`)],
+    list: [[], list('uploads')],
+    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `uploads/${'n'.repeat(20)}`, { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: who })],
+    update: [[], (db) => updateDoc(doc(db, `uploads/${FILE}`), { createdAt: now() })],
+    delete: [['editor'], (db) => remove(db, `uploads/${FILE}`)],
+  },
   'visitors': {
     get: [['owner', 'member'], (db) => see(db, 'visitors/member')],
     list: [['owner'], list('visitors')],
@@ -170,7 +177,21 @@ const DATABASE: Record<string, Row> = {
     list: [TEAM, list('drafts')],
     create: [[...NEWS, 'writer'], (db, who) => put(db, 'drafts/new-1', draftBy(who, 'news', { title: 'New' }))],
     update: [[...NEWS, 'writer'], async (db, who) => put(db, 'drafts/post', await edited('post', who, { title: 'Changed' }))],
-    delete: [['owner'], (db) => remove(db, 'drafts/inBin')],
+    delete: [['owner'], (db, who) => purge(db, who, 'inBin-1')],
+  },
+  'purged': {
+    get: [TEAM, (db) => see(db, 'purged/old-1')],
+    list: [['owner'], list('purged')],
+    create: [['owner'], (db, who) => purge(db, who, 'inBin-1')],
+    update: [['owner'], (db) => updateDoc(doc(db, 'purged/old-1'), { done: true })],
+    delete: [[], (db) => remove(db, 'purged/old-1')],
+  },
+  'turns': {
+    get: [NEWS, (db) => see(db, 'turns/news')],
+    list: [[], list('turns')],
+    create: [['owner', 'editor'], (db) => put(db, 'turns/home', { at: now() })],
+    update: [NEWS, (db) => put(db, 'turns/news', { at: now() })],
+    delete: [[], (db) => remove(db, 'turns/news')],
   },
   'published': {
     get: [[...TEAM, 'member', 'gold', 'expired'], (db) => see(db, 'published/ride')],
@@ -188,7 +209,7 @@ const DATABASE: Record<string, Row> = {
       return put(db, `versions/${'v'.repeat(20)}`, { ...first.data(), publishedAt: now(), publishedBy: who });
     }],
     update: [[], (db) => updateDoc(doc(db, 'versions/first-home'), { title: 'Never said' })],
-    delete: [['owner'], (db) => remove(db, 'versions/first-home')],
+    delete: [['owner'], (db) => remove(db, 'versions/left')],
   },
   'orders': {
     get: [EVERYONE, (db) => see(db, 'orders/bikes')],
@@ -203,13 +224,15 @@ const DATABASE: Record<string, Row> = {
 const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms', 'settings/rebuild', 'settings/emails', 'settings/emailTest'];
 
 const photo = (audience: string, letter = 'a') => `media/${audience}/${letter.repeat(20)}.jpg`;
-type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>) => Promise<unknown>];
+type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>, who: string) => Promise<unknown>];
+/** Everyone asked for a file of their own, except who is on the team and may not ask. */
+const letterOf = (who: string) => String.fromCharCode(98 + EVERYONE.indexOf(who));
 const jpeg = { contentType: 'image/jpeg' };
 const STORAGE: Record<string, Record<keyof Row, OnFiles>> = {
   'media/{audience}': {
     get: [[...TEAM, 'member', 'gold', 'expired'], (files) => files.ref(photo('members')).getMetadata()],
     list: [TEAM, (files) => files.ref('media/public').listAll()],
-    create: [['owner', 'editor', 'writer'], async (files) => files.ref(photo('public', 'n')).put(new Uint8Array(9), jpeg)],
+    create: [['owner', 'editor', 'writer'], async (files, who) => files.ref(photo('public', letterOf(who))).put(new Uint8Array(9), jpeg)],
     update: [[], (files) => files.ref(photo('public')).updateMetadata({ contentType: 'text/html' })],
     delete: [['owner'], (files) => files.ref(photo('public')).delete()],
   },
@@ -243,7 +266,12 @@ beforeEach(async () => {
   await withoutRules(async (db) => {
     await setDoc(doc(db, 'visitors/blocked'), { email: 'blocked@x.nl', audiences: {}, blocked: true, createdAt: now() });
     await setDoc(doc(db, 'blocked/old@x.nl'), { blockedAt: now() });
-    await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
+    await setDoc(doc(db, 'drafts/inBin-1'), { ...draftBy('editor', 'news'), deletedAt: now() });
+    await setDoc(doc(db, 'purged/old-1'), { purgedAt: now(), purgedBy: 'owner', done: false });
+    await setDoc(doc(db, 'versions/left'), { item: 'old-1' });
+    await setDoc(doc(db, 'turns/news'), { at: now() });
+    await setDoc(doc(db, `uploads/${FILE}`), { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: 'editor' });
+    for (const who of EVERYONE.filter((one) => !['newsEditor', 'sly'].includes(one))) await setDoc(doc(db, `uploads/${letterOf(who).repeat(20)}`), { audience: 'public', kind: 'jpg', createdAt: now(), createdBy: who });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
     for (const path of ['settings/rebuild', 'settings/emails', 'settings/emailTest', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
@@ -281,10 +309,10 @@ for (const [path, row] of Object.entries(STORAGE)) {
   for (const [action, [allowed, request]] of Object.entries(row)) {
     test(`${action} ${path}: nobody else`, async () => {
       const others = EVERYONE.filter((who) => !allowed.includes(who));
-      const letIn = await Promise.all(others.map(async (who) => ((await works(request(storageAs(who === 'stranger' ? null : who)))) ? [who] : [])));
+      const letIn = await Promise.all(others.map(async (who) => ((await works(request(storageAs(who === 'stranger' ? null : who), who))) ? [who] : [])));
       assert.deepEqual(letIn.flat(), []);
     });
-    for (const who of allowed) test(`${action} ${path}: ${who}`, async () => void (await request(storageAs(who))));
+    for (const who of allowed) test(`${action} ${path}: ${who}`, async () => void (await request(storageAs(who), who)));
   }
 }
 

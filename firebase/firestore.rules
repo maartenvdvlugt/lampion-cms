@@ -163,6 +163,20 @@ service cloud.firestore {
       function isSize(value, max) { return value == null || (value is int && value > 0 && value <= max); }
     }
 
+    // Asking to store one file, right before storing it. Storage can do only two lookups, so who may
+    // upload, and whether uploads are on, is decided here. storage.rules reads this.
+    match /uploads/{id} {
+      allow create: if can('content.edit')
+        && id.matches('^[A-Za-z0-9_-]{20,64}$')
+        && request.resource.data.keys().hasOnly(['audience', 'kind', 'createdAt', 'createdBy'])
+        && isAudience(request.resource.data.audience)
+        && request.resource.data.kind in ['jpg', 'png', 'webp', 'avif', 'gif', 'pdf']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == me()
+        && get(docPath('settings', 'project')).data.uploads == true;
+      allow delete: if isTeam() && resource.data.createdBy == me();
+    }
+
     // Without this document nobody can send a message.
     match /settings/forms {
       // Public, so the website knows that sending is switched off.
@@ -295,6 +309,15 @@ service cloud.firestore {
         && !myEmail().matches('.*/.*')
         && !exists(docPath('blocked', myEmail()))
         && maySignUpWith(request.resource.data.audiences, get(docPath('settings', 'visitors')).data.signup);
+      // Only to refuse someone who removed themselves at that moment. Otherwise they could come back.
+      allow create: if can('visitors.manage')
+        && request.resource.data.keys().hasOnly(['email', 'name', 'audiences', 'blocked', 'createdAt'])
+        && isText(request.resource.data.email, 320)
+        && isText(request.resource.data.get('name', ''), 100)
+        && request.resource.data.audiences == {}
+        && request.resource.data.blocked == true
+        && request.resource.data.createdAt == request.time
+        && existsAfter(docPath('blocked', request.resource.data.email));
       // An owner approves new visitors, unless the site has open sign-up.
       function maySignUpWith(audiences, signup) {
         return (signup in ['approval', 'open'] && audiences == {})
@@ -379,6 +402,7 @@ service cloud.firestore {
         // A fixed page has the name of its type as id. Nothing else can take that place: the id of
         // an item in a list has something that a name can't have, such as a "-".
         && (id == request.resource.data.type || !isName(id))
+        && !exists(docPath('purged', id))
         && validDraft(request.resource.data)
         && request.resource.data.revision == 1
         && request.resource.data.createdAt == request.time
@@ -397,8 +421,24 @@ service cloud.firestore {
           || (request.resource.data.deletedAt in [request.time, resource.data.deletedAt]
             && !existsAfter(docPath('published', id))));
 
-      // For good, and only from the bin. The admin deletes the history of the item first.
-      allow delete: if can('content.purge') && resource.data.deletedAt != null;
+      // For good, and only from the bin. Together with a note, so the id is never used again.
+      allow delete: if can('content.purge') && resource.data.deletedAt != null && existsAfter(docPath('purged', id));
+    }
+
+    // What was deleted for good. Only the id stays, and who did it.
+    match /purged/{id} {
+      allow get: if isTeam();
+      allow list: if can('content.purge');
+      allow create: if can('content.purge')
+        // A fixed page is always needed again.
+        && !isName(id)
+        && exists(docPath('drafts', id)) && !existsAfter(docPath('drafts', id))
+        && request.resource.data.keys().hasOnly(['purgedAt', 'purgedBy', 'done'])
+        && request.resource.data.purgedAt == request.time
+        && request.resource.data.purgedBy == me()
+        && request.resource.data.done == false;
+      // Once its history is gone too.
+      allow update: if can('content.purge') && onlyChanges(['done']) && request.resource.data.done == true;
     }
 
     // What is on the website.
@@ -455,7 +495,18 @@ service cloud.firestore {
           && data.publishedBy == me();
       }
       allow update: if false;
-      allow delete: if can('content.purge');
+      // Only of something that is deleted for good. Then nobody can put the item back any more.
+      allow delete: if can('content.purge') && exists(docPath('purged', resource.data.item));
+    }
+
+    // Every publication of a type writes the time here. So of two people who publish at the same
+    // moment, one has to start again, and then finds the address that the other one took.
+    match /turns/{type} {
+      allow get: if canIn('content.publish', type);
+      allow create, update: if canIn('content.publish', type)
+        && isName(type)
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
     }
 
     // The order of a list, when an editor makes it by hand. One document per type.

@@ -8,7 +8,7 @@ import type { Page } from './editing.ts';
 import { Published, Status } from './Pages.tsx';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
-import { deleteForGood } from './store.ts';
+import { deleteForGood, finishDeleting } from './store.ts';
 import { dayOf } from './texts.ts';
 import { ToTranslate } from './Translate.tsx';
 import { ForMembers } from './Visitors.tsx';
@@ -19,7 +19,7 @@ export type News = { page: Page } & ({ what: 'published'; version: string } | { 
 
 export function ListScreen({ list, news, onNews }: { list: ItemList; news: News | undefined; onNews: (news: News) => void }) {
   const { config, db, t } = useSetup();
-  const { isOwner } = useMe();
+  const { isOwner, uid } = useMe();
   const [purging, setPurging] = useState<Row>();
   const { loaded, rows, bin, orderChanged } = useSyncExternalStore(list.subscribe, list.getState);
   const type = config.types[list.type];
@@ -37,10 +37,12 @@ export function ListScreen({ list, news, onNews }: { list: ItemList; news: News 
     setTimeout(() => place.current?.querySelector<HTMLElement>(`[data-item="${row.id}"] [data-move="${next}"]`)?.focus(), 0);
   };
   const [purged, setPurged] = useState<{ text: string; failed: boolean }>();
+  // Nobody has to wait for this, and the next time is fine too.
+  useEffect(() => void (isOwner && finishDeleting(db).catch(() => {})), [db, isOwner]);
   const purgedText = useRef<HTMLParagraphElement>(null);
   const purge = async (row: Row) => {
     setPurging(undefined);
-    await deleteForGood(db, row.id).then(
+    await deleteForGood(db, row.id, uid).then(
       () => setPurged({ text: t.lists.purged(nameOf(row)), failed: false }),
       () => setPurged({ text: t.lists.failed, failed: true }),
     );
