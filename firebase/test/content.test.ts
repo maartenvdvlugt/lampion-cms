@@ -139,7 +139,10 @@ test('every language can be published on its own, and only as it was saved', asy
   await no(wrong({ translations: { de: inLanguage('Invented') } }));
   await no(wrong({ translations: { de: inLanguage('2') } }));
   await no(wrong({ translations: { es: inLanguage('4') } }));
-  await yes(wrong({ translations: { fr: inLanguage('4') } })); // German goes off the website.
+  // German is still in the draft, so nobody can take it off the website by leaving it out.
+  for (const translations of [{}, { fr: inLanguage('4') }]) await no(wrong({ translations }));
+  await yes(save('editor', 'home', { translations: { fr: inLanguage('4') } }));
+  await yes(publish(db, 'editor', 'home', { what: { main: false } }));
   assert.deepEqual(await live(), ['Main 2', 'fr 4']);
 
   // The draft is now for members only. A translation of it must not become public.
