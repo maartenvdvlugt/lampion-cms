@@ -5,11 +5,13 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { Admin } from './Admin.tsx';
 import { Login } from './Login.tsx';
+import { ChooseLanguage } from './language.tsx';
 import { useSetup } from './setup.ts';
+import { isLanguage } from './texts.ts';
 import { Action, Brand, Loading, useTitle } from './ui.tsx';
 
 export function Gate() {
-  const { auth, db } = useSetup();
+  const { auth, db, setLanguage } = useSetup();
   // `undefined` means: not known yet.
   const [user, setUser] = useState<User | null>();
   const [onTeam, setOnTeam] = useState<boolean>();
@@ -24,10 +26,13 @@ export function Gate() {
       doc(db, COLLECTIONS.team, user.uid),
       (member) => {
         if (member.exists() || !member.metadata.fromCache) setOnTeam(member.exists());
+        // What they chose on another computer or phone.
+        const language: unknown = member.data()?.language;
+        if (isLanguage(language)) setLanguage(language);
       },
       () => setOnTeam(false),
     );
-  }, [db, user]);
+  }, [db, user, setLanguage]);
 
   if (user === undefined || (user && onTeam === undefined)) return <Loading />;
   if (user === null) return <Login />;
@@ -44,6 +49,7 @@ function NoAccess({ email }: { email: string }) {
       <h1>{t.logIn.noAccess}</h1>
       <p>{t.logIn.noAccessFor(email, config.site.name)}</p>
       <Action onPress={() => void signOut(auth)}>{t.menu.logOut}</Action>
+      <ChooseLanguage />
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { newDraft } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits } from '../src/content.ts';
-import { TEXTS, clock, weekday } from '../src/texts.ts';
+import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
 import { readRoute } from '../src/route.ts';
 
 const problemsOf = (page: string, fields: Record<string, unknown>) => {
@@ -76,6 +76,28 @@ test('texts: dates, times and plurals follow the language', () => {
   assert.deepEqual([weekday(german, 'monday'), weekday(german, 'sunday', 'short')], ['Montag', 'So']);
   assert.match(clock(american, '17:30'), /^5:30\sPM$/);
   assert.equal(clock(TEXTS.en, '17:30'), '17:30');
+});
+
+test('texts: every language is complete, and nothing was left in English', () => {
+  const flat = (value: unknown, at = ''): [string, string][] =>
+    typeof value === 'string' ? [[at, value]]
+    : typeof value === 'function' ? [[at, String(value('A', 2, 'B'))], [`${at} 1`, String(value(1, 1, 'B'))]]
+    : Object.entries(value as object).flatMap(([key, part]) => flat(part, `${at}.${key}`));
+  const english = Object.fromEntries(flat(TEXTS.en));
+  // Words that are the same in both languages.
+  const same = ['.direction', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open'];
+  const dutch = flat(TEXTS.nl);
+  assert.deepEqual(dutch.map(([at]) => at).sort(), Object.keys(english).sort());
+  assert.deepEqual(dutch.filter(([at, text]) => text === english[at]).map(([at]) => at), same);
+  assert.equal(TEXTS.nl.status.changes(1200), '1.200 wijzigingen niet gepubliceerd');
+});
+
+test('texts: what someone chose comes first, then the browser', () => {
+  assert.equal(chooseLanguage(null, ['fr-FR', 'nl-BE', 'en']), 'nl');
+  assert.equal(chooseLanguage('en', ['nl-NL']), 'en');
+  for (const bad of ['toString', 7, 'de']) assert.equal(chooseLanguage(bad, ['de']), 'en');
+  assert.equal(withRegion(TEXTS.nl, ['en-US', 'nl', 'nl-BE']).locale, 'nl-BE');
+  assert.equal(withRegion(TEXTS.en, ['nl-NL', 'en']).locale, 'en-GB');
 });
 
 test('structure: screens hold no texts of their own', () => {

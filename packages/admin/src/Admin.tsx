@@ -9,8 +9,10 @@ import { Page } from './editing.ts';
 import { History } from './History.tsx';
 import { Pages } from './Pages.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
+import { ChooseLanguage } from './language.tsx';
 import { readRoute, to, useHash } from './route.ts';
 import { useSetup } from './setup.ts';
+import { saveLanguage } from './store.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
 export function Admin({ uid }: { uid: string }) {
@@ -60,6 +62,10 @@ export function Admin({ uid }: { uid: string }) {
     if (!('at' in route)) scrollTo(0, 0);
   }, [hash]);
 
+  const chooseLanguage = (
+    // Without a connection it still changes here, and Firebase saves it later.
+    <ChooseLanguage onChoose={(language) => void saveLanguage(db, uid, language).catch(() => {})} />
+  );
   let screen: ReactNode;
   if (open && route.screen === 'edit') {
     screen = <Edit key={open.name} page={open} at={route.at} />;
@@ -78,6 +84,7 @@ export function Admin({ uid }: { uid: string }) {
           <Title>{t.menu.title}</Title>
         </div>
         <Help />
+        {chooseLanguage}
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
           {t.menu.logOut}
         </Action>
@@ -116,6 +123,7 @@ export function Admin({ uid }: { uid: string }) {
         </nav>
         <div className="side low">
           <Help />
+          {chooseLanguage}
           <Action className="out" icon={LogOut} onPress={() => void logOut()}>
             {t.menu.logOut}
           </Action>

@@ -84,7 +84,7 @@ textarea.in { resize: vertical; field-sizing: content; min-height: 64px; line-he
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 0; }
 .fix .ba { margin-top: 10px; }
 .fix .acts { padding: 10px 0 0; }
-.tag { padding: 1px 7px; border-radius: 4px; background: var(--glow2); font-size: 14px; font-weight: 600; }
+.tag { padding: 1px 7px; border-radius: 4px; background: var(--glow2); font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 /* ---------- Log in ---------- */
 .door { display: grid; align-content: start; justify-items: start; gap: 14px; width: min(360px, 100% - 32px); margin: 12vh auto 40px; }
@@ -117,7 +117,9 @@ textarea.in { resize: vertical; field-sizing: content; min-height: 64px; line-he
 .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--glow); }
 .top .low { margin-top: auto; padding-top: 12px; border-top: 1px solid #54676f; }
 .out { width: 100%; justify-content: flex-start; border: 0; background: none; }
-main > .out, main > .help { padding: 0; }
+main > .out, main > .help, main > .lang, .door .lang { padding: 0; }
+.lang { display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.lang select { min-height: var(--tap); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
 .top .out { color: #fff; }
 .top .help p { padding-inline-start: 36px; font-size: 14px; color: #d5dfe4; }
 .help p a { display: inline-flex; align-items: center; min-height: 32px; overflow-wrap: anywhere; }
@@ -160,7 +162,7 @@ main > .out, main > .help { padding: 0; }
 .lab { display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: 0 4px; min-height: var(--tap); }
 .lab label, .lab h2, .google summary, .help summary { display: flex; align-items: center; gap: 8px; min-height: var(--tap); font-size: 16px; font-weight: 700; }
 .lab label .ic, .lab h2 .ic { color: var(--soft); }
-.part > .lab .st { display: flex; flex-basis: 100%; align-items: center; gap: 12px; margin-block: -6px 0; margin-inline: 26px 0; }
+.part > .lab .st { flex-wrap: wrap; display: flex; flex-basis: 100%; align-items: center; gap: 0 12px; margin-block: -6px 0; margin-inline: 26px 0; }
 .field .err p { margin-top: 6px; }
 .google { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .google summary::after { content: ''; width: 7px; height: 7px; margin-block: -4px 0; margin-inline: 4px 0; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }

@@ -1,25 +1,23 @@
 /**
  * Every word the admin shows, per language. Screens never hold texts of their own.
  *
- * To add a language, copy `en`, translate it and add it to `TEXTS`. TypeScript says what is
- * missing. A text with something filled in is a function, so a translation can change the
+ * To add a language, copy texts.nl.ts, translate it and add it to `TEXTS`. TypeScript says what
+ * is missing. A text with something filled in is a function, so a translation can change the
  * order of the words. What the developer writes in lampion.config.ts isn't in here.
  */
 import { DAYS, type Day, type ProblemCode } from '@lampion-cms/core';
+import { plural } from './plurals.ts';
+import { nl } from './texts.nl.ts';
 
-const plural = (locale: string) => {
-  const rules = new Intl.PluralRules(locale);
-  const number = new Intl.NumberFormat(locale);
-  /** Languages have up to six forms. `other` is always needed. */
-  return (count: number, forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }): string =>
-    `${number.format(count)} ${forms[rules.select(count)] ?? forms.other}`;
-};
 const many = plural('en-GB');
 
 const en = {
   /** For dates, times, numbers and sorting. */
   locale: 'en-GB',
   direction: 'ltr' as 'ltr' | 'rtl',
+  /** The language in its own words, for the list to choose from. */
+  name: 'English',
+  language: 'Language',
 
   loading: 'Loading…',
   slow: 'This takes long. Check your internet connection.',
@@ -203,8 +201,22 @@ const en = {
 
 export type Texts = typeof en;
 /** The languages of the admin. Each has every text, so nothing is ever half translated. */
-export const TEXTS = { en } satisfies Record<string, Texts>;
+export const TEXTS = { en, nl } satisfies Record<string, Texts>;
 export type Language = keyof typeof TEXTS;
+export const LANGUAGES = Object.keys(TEXTS) as Language[];
+export const isLanguage = (value: unknown): value is Language =>
+  typeof value === 'string' && Object.hasOwn(TEXTS, value);
+
+const nameOf = (tag: string) => tag.split('-')[0]!.toLowerCase();
+/** What someone chose before, or else the first language of their browser that the admin has. */
+export const chooseLanguage = (chosen: unknown, browser: readonly string[]): Language =>
+  isLanguage(chosen) ? chosen : (browser.map(nameOf).find(isLanguage) ?? 'en');
+
+/** Dates and times the way people write them in their own country: "en-US" or "nl-BE". */
+export function withRegion(texts: Texts, browser: readonly string[]): Texts {
+  const own = browser.find((tag) => tag.includes('-') && nameOf(tag) === nameOf(texts.locale));
+  return own ? { ...texts, locale: own } : texts;
+}
 
 // ---------- Dates and times, written the way the language does it ----------
 

@@ -25,7 +25,7 @@ after(async () => {
 });
 
 async function open(options: BrowserContextOptions = {}): Promise<Page> {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ locale: 'en-GB', ...options });
   context.setDefaultTimeout(15_000);
   const page = await context.newPage();
   page.on('pageerror', (error) => assert.fail(error));
@@ -62,6 +62,41 @@ test('a stranger stays outside', async () => {
   await logIn(page, PEOPLE.noor.email, 'wrong');
   await page.getByText('don’t belong together').waitFor();
   await page.context().close();
+});
+
+test('everyone chooses their own language, on every computer', async () => {
+  const page = await open({ locale: 'nl-BE' });
+  await heading(page, 'Inloggen');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'nl-BE');
+  await checkAccessibility(page);
+  await page.getByLabel('Taal').selectOption('en');
+  await heading(page, 'Log in');
+  await logIn(page, PEOPLE.daan.email);
+  await heading(page, 'Pages');
+  await page.getByLabel('Language').selectOption('nl');
+  await heading(page, 'Pagina’s');
+  await page.getByText('Op je website').first().waitFor();
+  await checkAccessibility(page);
+  await page.context().close();
+
+  // Another computer, set to English.
+  const other = await open();
+  await logIn(other, PEOPLE.daan.email);
+  await heading(other, 'Pagina’s');
+  await other.setViewportSize({ width: 360, height: 700 });
+  await openPage(other, 'Contact');
+  await heading(other, 'Contact');
+  await checkAccessibility(other);
+  // On a phone the choice is in the menu. Back to English for the other tests.
+  await other.goto(`${ADMIN}/#/menu`);
+  await heading(other, 'Menu');
+  await checkAccessibility(other);
+  const saved = other.getByRole('main').getByLabel('Taal');
+  await saved.selectOption('en');
+  await heading(other, 'Menu');
+  await other.getByRole('button', { name: 'Log out' }).waitFor();
+  await other.waitForTimeout(500); // Firebase saves it in the background.
+  await other.context().close();
 });
 
 for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] ?? {}]] as const) {
