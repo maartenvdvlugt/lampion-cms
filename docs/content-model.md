@@ -12,6 +12,7 @@ A type is one page, or a kind of item you have many of.
 | `about` | What you can change there, in a few words |
 | `amount` | `'one'` for a fixed page such as Contact, `'many'` for a list such as news |
 | `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
+| `paths` | The address in other languages. See [Languages and regions](languages.md) |
 | `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in |
 | `order` | The order of a list on the website. See [Lists](#lists) |
@@ -43,7 +44,7 @@ An order by hand is stored apart from the items, in `orders`. Moving an item the
 
 ## Fields
 
-Every field has a `label`, and can have a `hint` and `required`. A page can't be published while a required field is empty.
+Every field has a `label`, and can have a `hint`, `required` and `localized`. The last one is for [websites in more languages](languages.md). A page can't be published while a required field is empty.
 
 | Field | For | Your website gets |
 | --- | --- | --- |
@@ -53,6 +54,7 @@ Every field has a `label`, and can have a `hint` and `required`. A page can't be
 | `field.image` | A photo with its description. Option: `shape: '16:9'` | `Image` or `null` |
 | `field.file` | A file to download, such as a menu as PDF | `Download` or `null` |
 | `field.number` | A number. Options: `min`, `max` | `number` or `null` |
+| `field.price` | An amount. Options: `min`, `max`. Needs `currency` in `site` | `{ amount: 12.5, currency: 'EUR' }` or `null` |
 | `field.yesNo` | A switch | `boolean` |
 | `field.date` | A day | `'2027-01-31'` or `null` |
 | `field.choice` | One of a few `options` | The name of the option, or `null` |
@@ -128,6 +130,7 @@ Every item has the same small wrapper around your fields:
 | `title`, `description` | For lists, search engines and social media |
 | `fields` | Your fields |
 | `sort` | What a list is sorted by, copied from the field in `order`. Every website can then use the same database indexes |
+| `translations` | What is different in [other languages](languages.md#how-it-is-stored). `{}` with one language |
 | `files` | The uploaded files it uses. The admin can then warn before someone deletes a file that is still needed |
 | `revision` | Goes up by one with every save, so nobody overwrites someone else's work unseen |
 
@@ -136,7 +139,7 @@ Every item has the same small wrapper around your fields:
 | Collection | What | Also stores | Who can read it |
 | --- | --- | --- | --- |
 | `drafts` | What editors work on | Who made and changed it, and when it went in the bin | The team |
-| `published` | What is on the website | Publishing dates, and old slugs so old links keep working | Its audience |
+| `published` | What is on the website | Publishing dates, and `slugs`: every slug it has or had, so old links keep working | Its audience |
 | `versions` | The history: everything that was ever on the website | Which item it belongs to, and who published it when | The team |
 
 Drafts and published copies have the same id. A fixed page uses the name of its type as its id. Published content never says who wrote it.

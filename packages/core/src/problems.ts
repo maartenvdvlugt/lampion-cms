@@ -14,6 +14,8 @@ export type ProblemCode =
   | 'closes-before-opening'
   | 'out-of-range'
   | 'bad-slug'
+  /** The item isn't on the website in this language. */
+  | 'not-in-language'
   | 'file-not-visible'
   | 'unknown-type'
   | 'wrong-section'

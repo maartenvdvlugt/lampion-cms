@@ -45,6 +45,8 @@ Nobody can change their own role or remove themselves. Two owners could still re
 
 Only the saved draft can go on the website, exactly as it is. In the same step, a copy with the name of the person goes into the history. Without that copy, publishing is refused. Nobody can change the history, and only owners can delete from it. Putting an old version back works the same way: it becomes the draft, and then it is published.
 
+Each language can go on the website on its own. A language is then either the one in the draft, or the one that was on the website already. When only a translation is published, the draft must still have the same audience, so a text for members can't become public that way.
+
 The rules look at the section of the draft as well, so a later editor for News can't take over the Contact page.
 
 ### Saving
@@ -64,7 +66,7 @@ Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB. SVG files can con
 ## What the rules don't protect against
 
 - **People with access to the Firebase project.** They can do everything, whatever their role in Lampion. Check that list when you hand over a website.
-- **Strange content.** The rules check the wrapper around an item and not what is in the fields. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
+- **Strange content.** The rules check the wrapper around an item and not what is in the fields or translations. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. Lampion must not use `getDownloadURL` for protected photos.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
 - **Server functions.** They go around these rules, so every plugin has to check rights itself.
