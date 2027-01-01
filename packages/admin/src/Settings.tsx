@@ -2,9 +2,10 @@
 import { Bell, CircleCheck, Coins, CreditCard } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
+import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
 import { useSetup } from './setup.ts';
-import { Explain, Go, Loading, Title } from './ui.tsx';
+import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
 
 const LINKS = {
   prices: 'https://firebase.google.com/pricing',
@@ -12,8 +13,8 @@ const LINKS = {
   console: 'https://console.firebase.google.com/',
 };
 
-export function Settings({ project }: { project: Project | undefined }) {
-  const { db, storage, t: { settings: t } } = useSetup();
+export function Settings({ project, forms }: { project: Project | undefined; forms: FormSettings | undefined }) {
+  const { config, db, storage, t: { settings: t } } = useSetup();
   const [state, setState] = useState<'busy' | 'saved' | 'failed' | 'noStorage'>();
   const change = async (next: Project) => {
     setState('busy');
@@ -27,6 +28,12 @@ export function Settings({ project }: { project: Project | undefined }) {
     } catch {
       setState('failed');
     }
+  };
+  const [shorter, setShorter] = useState<FormSettings>();
+  const changeForms = (next: FormSettings) => {
+    setShorter(undefined);
+    setState('busy');
+    saveFormSettings(db, next).then(() => setState('saved'), () => setState('failed'));
   };
   return (
     <>
@@ -44,6 +51,44 @@ export function Settings({ project }: { project: Project | undefined }) {
         <Loading />
       ) : (
         <div className="set">
+          {forms && Object.keys(config.forms ?? {}).length > 0 && (
+            <section>
+              <h2>{t.forms}</h2>
+              <Checkbox className="open" isSelected={forms.open} isDisabled={state === 'busy'} onChange={(open) => changeForms({ ...forms, open })}>
+                <span className="box" aria-hidden="true" />
+                {t.formsOpen}
+              </Checkbox>
+              <div className="lab">
+                <label htmlFor="keep">{t.keep}</label>
+                <Explain about={t.keep}>{t.keepWhy}</Explain>
+                <select
+                  id="keep"
+                  value={String(forms.keepDays)}
+                  disabled={state === 'busy'}
+                  onChange={(event) => {
+                    const next = { ...forms, keepDays: KEEP.find((days) => String(days) === event.target.value) ?? null };
+                    if (keepsShorter(forms.keepDays, next.keepDays)) setShorter(next);
+                    else changeForms(next);
+                  }}
+                >
+                  {KEEP.map((days) => (
+                    <option key={days} value={String(days)}>
+                      {days === null ? t.always : t.days(days)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Ask
+                title={t.shorterAsk}
+                yes={t.shorterYes}
+                isOpen={shorter !== undefined}
+                onYes={() => shorter && changeForms(shorter)}
+                onClose={() => setShorter(undefined)}
+              >
+                {shorter?.keepDays ? t.shorterWhat(shorter.keepDays) : ''}
+              </Ask>
+            </section>
+          )}
           <section>
             <RadioGroup value={project.plan} isDisabled={state === 'busy'} onChange={(plan) => void change(plan === 'blaze' ? { plan, uploads: false } : { plan: 'spark', uploads: false })}>
               <div className="lab">

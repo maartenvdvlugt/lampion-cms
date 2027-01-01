@@ -2,8 +2,7 @@
 
 A contact form works on Firebase's free plan. The visitor's browser stores the message straight in your database, and only your team can read it. There is no server in between.
 
-> [!NOTE]
-> The screen in the admin where you read messages is the next step. Until then, they are in the Firebase console, under `messages`.
+Owners and editors read messages in the admin, under **Messages**. A red number says how many are new.
 
 ## Describe the form
 
@@ -50,13 +49,9 @@ The browser explains a mistake, such as an empty field, in the visitor's own lan
 
 ## Switch it on
 
-Nobody can send anything until an owner opens the forms. That is one document, `settings/forms`:
+Nobody can send anything until an owner opens the forms: in the admin, **Settings**, **Visitors can send messages**. The same box closes every form at once.
 
-```json
-{ "open": true, "keepDays": 90 }
-```
-
-`open: false` closes every form at once. `keepDays` is how long messages are kept: 30, 90, 365 or `null` for always.
+**Keep messages** is for how long: 30, 90 or 365 days, or always. There is no server that can delete them on time, so it happens when an owner or editor opens the admin. If nobody does, they stay longer. Say in your privacy notice what you chose.
 
 ## Put it on the website
 
@@ -84,8 +79,8 @@ A form is the one place where strangers can write in your database, also without
 | Filling the database | At most 30 messages an hour, and 20,000 characters each. Firebase itself checks it | |
 | Simple robots | The form only works with JavaScript, and has a field that people don't see | A robot that is made for Lampion |
 | A flood | It stops at 30. You can close the forms at any time | For the rest of that hour, real visitors can't send either. They see `failed` |
-| Spam from a person | Nothing. Delete it | |
-| Harmful text | Everything is shown as plain text. Links in a message can't be clicked | A message that asks you to do something unwise |
+| Spam from a person | Nothing. Delete it, also many at once with **Select** | |
+| Harmful text | Everything is shown as plain text. A link that a visitor types can't be clicked | A message that asks you to do something unwise |
 
 **30 an hour is for the whole website.** A shop that gets more real messages than that needs a server function.
 
@@ -120,5 +115,7 @@ Everything in it was typed by a stranger. Put it in an email as plain text, and 
 | `fields` | What was filled in, as one JSON text. So the rules can check how long it is |
 | `createdAt` | The time at Firebase |
 | `read` | Whether someone on the team opened it |
+
+Whether forms are open is in `settings/forms`: `{ "open": true, "keepDays": 90 }`. With `keepDays: null` they are kept always.
 
 Nothing else is stored about the visitor: no IP address, and no page they came from. Firebase sees their IP address, as with every visit.
