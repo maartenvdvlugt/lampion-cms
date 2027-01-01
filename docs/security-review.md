@@ -68,7 +68,7 @@ Also write down what you looked at and found in order, and what you couldn't che
 
 ### I. What a stranger can ask for
 
-- List everything that works without a login: addresses, `/lampion/refresh`, the preview function, forms, signing up. What does each cost, and how often can it be called?
+- List everything that works without a login: addresses, `/lampion/refresh`, `/lampion/search`, the preview function, forms, signing up. What does each cost, and how often can it be called?
 - Can it be used to send email to someone else, or to fill the database?
 
 ### J. What we didn't write
@@ -88,4 +88,4 @@ Also write down what you looked at and found in order, and what you couldn't che
 | Date | Up to | What | Result |
 | --- | --- | --- | --- |
 | 2027-01-01 | `dbe3402` | Scan by Aikido, all code | 6 findings in areas B, C, D, E, F and G, fixed in #12 |
-| 2027-01-01 | `90bce99` | The threat model of Aikido against the code. Not a full review | No open problem. Every role is now tried on every path |
+| 2027-01-01 | `9f07c24` | The threat model of Aikido against the code. Not a full review | No open problem. Every role is now tried on every path |

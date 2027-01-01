@@ -15,7 +15,7 @@ What someone could try against a Lampion website, what stops them, and which tes
 | The content | Whoever could write it, also around the admin | `parseItem` in `packages/core`. The rules only check the wrapper |
 | The admin | Other websites, and scripts on your own website | [Its own address and its headers](hosting-the-admin.md) |
 | The preview | Any website that puts yours in a frame, or the other way round | `packages/core/src/preview.ts` checks the sender in both directions |
-| The website's server | Anyone can call `/lampion/refresh` and ask for a preview | Neither has any rights. They read what a stranger can read |
+| The website's server | Anyone can call `/lampion/refresh` and `/lampion/search`, and ask for a preview | Neither has any rights. They read what a stranger can read |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
@@ -63,6 +63,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
 - `firebase/test/media.test.ts`: photos follow the audience of the page
 - `firebase/test/website.test.ts`: pages for members stay out, whatever the address
+- `examples/test-next/next.test.ts`: visitors search with the keyboard, in their own language, and never find what is not public
 - `firebase/test/admin.test.ts`: an old version of a page does not change who may see it
 
 On purpose: the whole team can read all drafts.
