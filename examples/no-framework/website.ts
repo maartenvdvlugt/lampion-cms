@@ -9,6 +9,7 @@ import { initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from '../local.ts';
+import { showForm } from './form.ts';
 import { wordsIn } from './words.ts';
 
 const here = decodeURI(location.pathname).replace(/(.)\/$/, '$1');
@@ -188,6 +189,8 @@ function show(item: NonNullable<typeof page>): void {
       add(row, 'dt', formats.day(day));
       add(row, 'dd', item.fields.hours[day].map(({ from, to }) => words.times(formats.time(from), formats.time(to))).join(', ') || words.closed);
     }
+    add(main, 'h2', words.write);
+    showForm(main, 'contact');
   }
 }
 

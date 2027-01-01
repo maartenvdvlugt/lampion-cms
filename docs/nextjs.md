@@ -55,6 +55,7 @@ Check `item.type` first. Then TypeScript knows the fields.
 | A list | `await lampion.many('news', { limit: 3 })`, in the order of the config |
 | Rich text | `<RichText blocks={item.fields.text} />` |
 | A photo | `<Photo image={item.fields.photo} />`. Add `first` to the one at the top of the page, so it loads first |
+| A form | `<Form {...lampion.form('contact', item.language)} />`. See [Forms](forms.md) |
 | An uploaded file | `lampion.fileAddress(file)` |
 | Dates, times and prices | `lampion.formats(item.language)` |
 
