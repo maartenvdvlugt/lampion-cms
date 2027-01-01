@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from 'playwright';
-import { LOCAL } from '../local.ts';
+import { DEMO, LOCAL } from '../local.ts';
 import { PASSWORD, PEOPLE } from '../seed.ts';
 import { start } from '../start.ts';
 
@@ -531,6 +531,98 @@ test('two people change the same text: each version is shown, and someone choose
   await late.getByText('Saved', { exact: true }).waitFor();
   assert.equal(await field(people[0]!).inputValue(), await field(people[1]!).inputValue());
   await Promise.all(people.map((page) => page.context().close()));
+});
+
+/** What Firebase would send by email. The test version keeps it instead. */
+async function linkInEmailTo(email: string): Promise<string> {
+  const from = `http://${LOCAL.host}:${LOCAL.authPort}/emulator/v1/projects/${DEMO.projectId}/oobCodes`;
+  for (let i = 0; i < 50; i++) {
+    const { oobCodes } = (await (await fetch(from)).json()) as { oobCodes: { email: string; oobLink: string }[] };
+    const last = oobCodes.findLast((one) => one.email === email);
+    if (last) return last.oobLink;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error(`No email to ${email}.`);
+}
+
+test('an owner invites someone, who joins on a phone. Later the owner changes and removes them', async () => {
+  const owner = await open();
+  await logIn(owner, PEOPLE.noor.email);
+  await owner.getByRole('link', { name: 'People' }).click();
+  await heading(owner, 'People');
+  const team = owner.getByRole('list', { name: 'Team' });
+  await team.getByRole('heading', { name: 'Daan' }).waitFor();
+  // Nothing to press for yourself.
+  assert.equal(await team.getByRole('listitem').filter({ hasText: 'Noor' }).getByRole('button', { name: /Make|Remove/ }).count(), 0);
+  await checkAccessibility(owner);
+
+  await owner.getByRole('button', { name: 'Invite someone' }).click();
+  await owner.getByLabel('Email address').fill(PEOPLE.daan.email);
+  await owner.getByRole('button', { name: 'Make invitation' }).click();
+  await owner.getByText('Daan is already on the team.').waitFor();
+  await checkAccessibility(owner);
+  await owner.getByLabel('Email address').fill('Ilse@example.com');
+  await owner.getByRole('button', { name: 'Make invitation' }).click();
+  await owner.getByRole('heading', { name: 'Send this invitation to ilse@example.com' }).waitFor();
+  await checkAccessibility(owner);
+  const mail = new URL((await owner.getByRole('link', { name: 'Write an email' }).getAttribute('href'))!);
+  const link = /http\S+/.exec(mail.searchParams.get('body')!)![0];
+
+  // Someone else with the link gets nowhere.
+  const other = await open();
+  await other.goto(link);
+  await heading(other, 'Join Kade Cycles');
+  await other.getByLabel('Email address').fill('thief@example.com');
+  await other.getByLabel('Choose a new password').fill('long enough');
+  await other.getByRole('button', { name: 'Next' }).click();
+  await heading(other, 'Confirm your email address');
+  await fetch(await linkInEmailTo('thief@example.com'));
+  await other.getByRole('button', { name: 'I opened the link' }).click();
+  await heading(other, 'This invitation doesn’t work');
+  await checkAccessibility(other);
+  await other.context().close();
+
+  const page = await open(PHONE);
+  await page.goto(link);
+  await heading(page, 'Join Kade Cycles');
+  assert.equal(await page.getByLabel('Email address').inputValue(), 'ilse@example.com');
+  await checkAccessibility(page);
+  await page.getByLabel('Choose a new password').fill('long enough');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await heading(page, 'Confirm your email address');
+  await page.getByRole('button', { name: 'I opened the link' }).click();
+  await page.getByText('isn’t confirmed yet').waitFor();
+  await checkAccessibility(page);
+  await fetch(await linkInEmailTo('ilse@example.com'));
+  await page.getByRole('button', { name: 'I opened the link' }).click();
+  await heading(page, 'Welcome');
+  await page.getByText('as an editor').waitFor();
+  await checkAccessibility(page);
+  await page.getByLabel('Your name').fill('Ilse');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await heading(page, 'Pages');
+  // People is for owners only.
+  await page.goto(`${ADMIN}/#/people`);
+  await heading(page, 'Pages');
+
+  const row = team.getByRole('listitem').filter({ hasText: 'Ilse' });
+  await row.getByText('Editor', { exact: true }).waitFor();
+  await row.getByRole('button', { name: 'Make owner' }).click();
+  await checkAccessibility(owner);
+  await owner.getByRole('alertdialog').getByRole('button', { name: 'Make owner' }).click();
+  await row.getByText('Owner', { exact: true }).waitFor();
+  await page.goto(`${ADMIN}/#/menu`);
+  await page.getByRole('link', { name: 'People' }).click();
+  await heading(page, 'People');
+  await checkAccessibility(page);
+
+  await row.getByRole('button', { name: 'Remove Ilse' }).click();
+  await owner.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await owner.getByText('Ilse no longer has access').waitFor();
+  await heading(page, 'No access');
+  await page.goto(link);
+  await heading(page, 'This invitation doesn’t work');
+  await Promise.all([page, owner].map((one) => one.context().close()));
 });
 
 test('logging out closes the admin', async () => {

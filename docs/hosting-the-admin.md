@@ -32,4 +32,6 @@ If you switch on reCAPTCHA for logins in Firebase, the policy also has to allow 
 
 ## Settings in Firebase
 
+In the Firebase console, open **Authentication**, then **Settings**, then **Authorized domains**. Add the address of the admin, such as `admin.example.com`. Then the email that someone gets after an invitation leads back to it.
+
 In the Firebase console, open **Authentication**, then **Settings**, then **User actions**. Check that **Email enumeration protection** is on. Without it, a stranger can ask Firebase which email addresses have a login. It is on by default for projects made after 15 September 2023.

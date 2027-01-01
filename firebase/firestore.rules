@@ -94,6 +94,8 @@ service cloud.firestore {
 
     match /invites/{code} {
       allow read: if isOwner();
+      // You need both the code from the link and the email address it was made for.
+      allow get: if emailConfirmed() && resource.data.email == myEmail();
       allow create: if isOwner()
         && code.matches('^[A-Za-z0-9_-]{20,64}$')
         && request.resource.data.keys().hasOnly(['email', 'role', 'expiresAt'])
