@@ -118,3 +118,20 @@ export function Loading() {
 /** Waits until a page is known, so "empty" is never shown by mistake. */
 export const WhenLoaded = ({ page, children }: { page: Page; children: () => ReactNode }) =>
   usePage(page).loaded ? <>{children()}</> : <Loading />;
+
+/** Removing a row or block, with a way to put it back in the same place. */
+export function useBin<T extends { id: string }>(value: T[], onChange: (value: T[]) => void) {
+  const [all, setAll] = useState<{ item: T; at: number }[]>([]);
+  return {
+    /** Without what came back another way, such as an undo. */
+    removed: all.filter(({ item }) => !value.some(({ id }) => id === item.id)),
+    remove(item: T) {
+      setAll([...all.filter((other) => other.item.id !== item.id), { item, at: value.indexOf(item) }]);
+      onChange(value.filter((other) => other !== item));
+    },
+    putBack(gone: { item: T; at: number }) {
+      setAll(all.filter((other) => other !== gone));
+      onChange(value.toSpliced(gone.at, 0, gone.item));
+    },
+  };
+}

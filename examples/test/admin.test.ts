@@ -153,6 +153,96 @@ test('rows: add, remove, put back and undo, with the keyboard', async () => {
   await page.context().close();
 });
 
+test('a long text with a heading, a list, a link, a quote and a button', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.noor.email);
+  await openPage(page, 'About us');
+  await heading(page, 'About us');
+  const text = page.getByRole('textbox', { name: 'Text' });
+  await text.getByText('What we care about').waitFor();
+  await checkAccessibility(page);
+
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('Hello there');
+  await page.getByLabel('Kind of text').selectOption('Heading');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('We are ');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type('open');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.keyboard.type('Repairs');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Prices');
+  await page.keyboard.press('Shift+Home');
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Link', { exact: true }).fill('kadecycles.example/prices');
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Save link' }).click();
+  await text.getByRole('link', { name: 'Prices' }).waitFor();
+  // Pasted HTML keeps its look, and loses what we don't allow.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await text.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<p><b>From Word</b> <a href="javascript:alert(1)">bad</a><img src="x" onerror="alert(1)"></p><p class="MsoListParagraph"><span style="mso-list:Ignore">1.</span>First</p><p class="MsoListParagraph"><span style="mso-list:Ignore">2.</span>Second</p>');
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await text.getByText('Second').waitFor();
+  assert.equal(await text.locator('img, [href^="javascript"]').count(), 0);
+
+  await page.getByRole('button', { name: 'Move Quote, part 2 down' }).click();
+  await page.getByText('Quote is now part 3 of 3').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: 'Remove Quote, part 3' }).click();
+  await page.getByRole('button', { name: 'Add a button' }).click();
+  await page.keyboard.type('Call us');
+  await page.getByLabel('Link', { exact: true }).last().fill('tel:5550142');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(page);
+
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByRole('button', { name: 'Publish' }).waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'About us is published' }).waitFor();
+
+  await page.goto(`${WEBSITE}/about`);
+  await page.getByRole('heading', { level: 2, name: 'Hello there' }).waitFor();
+  assert.deepEqual(await page.locator('article strong').allTextContents(), ['open', 'From Word']);
+  assert.equal(await page.getByRole('link', { name: 'Prices', exact: true }).getAttribute('href'), 'https://kadecycles.example/prices');
+  assert.deepEqual(await page.locator('article ol li').allTextContents(), ['First', 'Second']);
+  assert.equal(await page.getByRole('link', { name: 'Call us' }).getAttribute('href'), 'tel:5550142');
+  await checkAccessibility(page);
+  await page.context().close();
+});
+
+test('a long text on a phone', async () => {
+  const page = await open({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  await logIn(page, PEOPLE.daan.email);
+  await openPage(page, 'About us');
+  const text = page.getByRole('textbox', { name: 'Text' });
+  await text.tap();
+  await page.keyboard.press('ControlOrMeta+End');
+  // Twice, because the second one ends a list.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('One');
+  await page.getByRole('button', { name: 'Numbered list' }).tap();
+  await text.locator('ol li', { hasText: 'One' }).waitFor();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('After the list');
+  await text.locator(':scope > p', { hasText: 'After the list' }).waitFor();
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await checkAccessibility(page);
+  // An undo of the whole text also reaches the editor.
+  await page.getByRole('button', { name: 'Undo changes to Text' }).tap();
+  await text.getByText('After the list').waitFor({ state: 'detached' });
+  await page.context().close();
+});
+
 test('without a connection nothing is lost', async () => {
   const page = await open();
   await logIn(page, PEOPLE.noor.email);

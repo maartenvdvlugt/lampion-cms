@@ -128,6 +128,8 @@ Rich text is a list of blocks, in our own format. It isn't HTML, and it isn't ti
 
 Headings start at level 2, because level 1 is the title of the page.
 
+An image block can have `image: null`, and a button `link: null`. Someone added it and didn't finish it. It can't be published like that, but your website should leave it out to be sure. `examples/no-framework/website.ts` shows how to turn blocks into a page.
+
 ## Photos and files
 
 A photo or file is either in Firebase Storage, or an address:

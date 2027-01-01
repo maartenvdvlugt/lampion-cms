@@ -54,6 +54,33 @@ export const content: Record<string, Changes> = {
       photo: photo('shop', 'The front of our shop with a bike outside'),
     },
   },
+  about: {
+    description: 'How two brothers and a box of tools became the bike shop of Oudewaard.',
+    fields: {
+      heading: 'Two brothers and a box of tools',
+      text: [
+        {
+          id: 'story',
+          type: 'text',
+          parts: [
+            { type: 'paragraph', text: [{ text: 'We started in 1987, in our father’s shed. Since 1994 you find us on the ' }, { text: 'Molenkade', link: '/contact' }, { text: '.' }] },
+            { type: 'heading', level: 2, text: [{ text: 'What we care about' }] },
+            {
+              type: 'list',
+              style: 'bullet',
+              items: [
+                { text: [{ text: 'Repairing first', bold: true }, { text: ', selling second' }] },
+                { text: [{ text: 'A clear price before we start' }] },
+              ],
+            },
+          ],
+        },
+        { id: 'customer', type: 'quote', text: 'They fixed my bike while I had a coffee next door.', source: 'Anna, customer' },
+        { id: 'visit', type: 'button', label: 'See our prices', link: '/repairs' },
+      ],
+      photo: photo('bench', 'A bike on the workbench with tools behind it'),
+    },
+  },
   newsPage: {
     description: 'News from the Kade Cycles workshop.',
     fields: { heading: 'From the workshop' },

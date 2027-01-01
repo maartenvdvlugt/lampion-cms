@@ -60,6 +60,13 @@ export default defineConfig({
         photo,
       },
     },
+    about: {
+      label: 'About us',
+      about: 'The story of the shop',
+      amount: 'one',
+      path: '/about',
+      fields: { heading, text: field.richText({ label: 'Text', required: true }), photo },
+    },
     newsPage: {
       label: 'News page',
       about: 'The heading above the list of news',
