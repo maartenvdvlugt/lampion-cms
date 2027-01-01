@@ -13,3 +13,5 @@ There is no release yet. Until there is, only the newest code on `main` is suppo
 ## What protects a Lampion website
 
 [The security rules](docs/security-rules.md) decide who can read and change what. That page also lists what they don't protect against.
+
+[The threat model](docs/threat-model.md) says what someone could try, and which test proves that it is stopped. [The security review](docs/security-review.md) is how we look for new mistakes.

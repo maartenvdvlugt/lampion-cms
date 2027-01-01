@@ -1,15 +1,16 @@
 /** What a website can read without a login, in one language and in more. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { defineConfig, field, newDraft, publication, sectionOf, withTranslation, type Changes, type Config } from '../../packages/core/src/index.ts';
 import { createWebsite } from '../../packages/website/src/index.ts';
-import { setUp, withoutRules } from './helpers.ts';
+import { clearPhotos, setUp, storageWithoutRules, withoutRules } from './helpers.ts';
 
 setUp();
 
 const config = defineConfig({
   site: { name: 'Fietsen', url: 'https://fietsen.example', language: 'nl', otherLanguages: { de: {}, ar: {} } },
+  visitors: { account: '/account' },
   types: {
     start: { label: 'Home', amount: 'one', path: '/', fields: {} },
     visit: { label: 'Contact', amount: 'one', path: '/contact', paths: { de: '/kontakt' }, fields: { hours: field.openingHours({ label: 'Open' }) } },
@@ -22,8 +23,8 @@ const config = defineConfig({
   },
 });
 const website = createWebsite(config, {
-  firebase: { projectId: 'demo-lampion' },
-  local: { host: '127.0.0.1', firestorePort: 8080 },
+  firebase: { projectId: 'demo-lampion', storageBucket: 'demo-lampion' },
+  local: { host: '127.0.0.1', firestorePort: 8080, storagePort: 9199 },
 });
 
 type Words = { title: string; slug?: string };
@@ -122,4 +123,55 @@ test('pages for members stay out, whatever the address', async () => {
   assert.equal(await website.at('/club/geheim'), null);
   assert.deepEqual(await website.many('club'), []);
   assert.deepEqual(await website.addresses(), []);
+});
+
+/** What Firebase's login gives to the browser. The test version doesn't check the signature. */
+const tokenOf = (uid: string, more: object = {}) => {
+  const part = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url');
+  const time = Math.floor(Date.now() / 1000);
+  const claims = { iss: 'https://securetoken.google.com/demo-lampion', aud: 'demo-lampion', auth_time: time, iat: time, exp: time + 3600, sub: uid, user_id: uid };
+  return `${part({ alg: 'none', type: 'JWT' })}.${part({ ...claims, email: `${uid}@x.nl`, email_verified: true, ...more })}.`;
+};
+
+test('members read what is for members, and nobody else does', async () => {
+  await publish(
+    { type: 'club', id: 'secret', title: 'Geheime route', slug: 'nieuw', before: { title: 'Geheime route', slug: 'oud' } },
+    { type: 'products', id: 'bike', title: 'Fiets', slug: 'fiets' },
+  );
+  const member = website.forMember(tokenOf('member'));
+  assert.equal((await member.at('/club/nieuw'))?.title, 'Geheime route');
+  assert.equal((await member.at('/club/oud'))?.path, '/club/nieuw');
+  assert.deepEqual(titles(await member.many('club')), ['Geheime route']);
+  // What everyone may see comes from `website` itself.
+  assert.equal(await member.at('/fietsen/fiets'), null);
+
+  const refused = [tokenOf('pending'), tokenOf('nobody'), 'none', '', 'a b.c.d', 'x\r\nX-Other: 1', undefined as unknown as string];
+  for (const token of refused) {
+    const visitor = website.forMember(token);
+    assert.equal(await visitor.at('/club/nieuw'), null, token);
+    assert.deepEqual(await visitor.many('club'), [], token);
+  }
+  // An owner switches off the access. It works at once, also with a login from before.
+  await withoutRules((db) => updateDoc(doc(db, 'visitors', 'member'), { blocked: true, audiences: {} }));
+  assert.equal(await member.at('/club/nieuw'), null);
+});
+
+test('files for members', async () => {
+  await clearPhotos();
+  const path = `media/members/${'a'.repeat(20)}.pdf`;
+  const file = { source: 'upload', path, label: 'Route' } as const;
+  await storageWithoutRules(async (storage) => {
+    await storage.ref(path).put(new Uint8Array(10), { contentType: 'application/pdf' });
+  });
+  // Without an address, a website can't put one on a page where it doesn't work.
+  assert.equal(website.fileAddress(file), null);
+  assert.match(website.fileAddress({ ...file, path: path.replace('members', 'public') })!, /^http/);
+  const found = await website.forMember(tokenOf('member')).protectedFile(path);
+  assert.equal((await found?.arrayBuffer())?.byteLength, 10);
+  for (const token of [tokenOf('pending'), tokenOf('nobody'), 'none']) {
+    assert.equal(await website.forMember(token).protectedFile(path), null, token);
+  }
+  for (const wrong of ['', '../x', 'media/members/../../x', `${path}/x`, `other/${path}`, path.replace('a.pdf', 'b.pdf')]) {
+    assert.equal(await website.forMember(tokenOf('member')).protectedFile(wrong), null, wrong);
+  }
 });

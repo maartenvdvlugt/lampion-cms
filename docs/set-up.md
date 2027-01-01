@@ -151,6 +151,7 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 
 - **The look:** `app/Show.tsx` and `app/website.css`. See [Lampion in a Next.js website](nextjs.md).
 - **What can be changed:** `lampion.config.ts`. See [the content model](content-model.md). Run `npm run deploy:admin` after a change, so that the admin knows it too.
+- **Pages for members:** visitors can sign up and log in. See [Pages for members](nextjs.md#pages-for-members).
 - **AI tools:** the new website has an `AGENTS.md` that explains Lampion to them.
 
 ## 10. Hand it over
@@ -158,6 +159,7 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 1. Invite your client in the admin, under **People**, as an owner.
 2. In the Firebase console, **Project settings**, **Users and permissions**, make your client an owner of the project.
 3. Look at who else is in that list. Everyone there can do everything, whatever their role in Lampion.
+4. Switch on [2-step verification](https://myaccount.google.com/security) for your own Google account, and ask everyone in that list to do the same. Whoever gets into one of those accounts has the whole website.
 
 ## Uploading photos, and what that can cost
 

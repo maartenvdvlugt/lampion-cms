@@ -27,6 +27,7 @@ Three choices explain most of it:
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
 | `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists, media, messages, people, settings, translate, [accessibility tips](accessibility.md) |
 | `packages/website` | Reading published content and sending [forms](forms.md), for any website. No framework, no Firebase package | Here |
+| `packages/visitors` | Signing up and logging in on the website, with Firebase's own login. Runs in the browser, and any framework can use it | Here |
 | `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here |
 | `starter` | What a new website starts with. `npm run new` copies it, and adds the packages and the rules | Here |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
@@ -37,7 +38,7 @@ Three choices explain most of it:
 ## Who may use what
 
 - `core` uses nothing. A test checks this.
-- `editor`, `admin`, `website`, `search` and `next` use `core`, and never each other. The exceptions: `admin` uses `editor`, and `next` uses `website` and `search`.
+- `editor`, `admin`, `website`, `visitors`, `search` and `next` use `core`, and never each other. The exceptions: `admin` uses `editor`, and `next` uses `website`, `visitors` and `search`.
 - `website` uses only `core` and `fetch`. What is special to a framework goes in the layer for it.
 - Only one file in `editor` touches ProseMirror. It reads and writes our own blocks, so ProseMirror can be replaced without changing anyone's content.
 - Nothing uses a plugin. Lampion has to work fully without them.
@@ -61,4 +62,4 @@ The address is the one of your admin. Messages from any other website are ignore
 3. The website reads **published** without logging in, so it can only ever get public content. It shows what `parseItem` gives back.
 4. If the website remembers its pages, as one with Next.js does, the admin then tells it which type of content changed.
 
-Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap.
+Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap. The website reads them with the login of that one visitor, so the security rules decide. See [Pages for members](nextjs.md#pages-for-members).

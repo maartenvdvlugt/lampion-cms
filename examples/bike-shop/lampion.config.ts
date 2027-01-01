@@ -19,6 +19,8 @@ export default defineConfig({
     currency: 'EUR',
     timeZone: 'Europe/Amsterdam',
   },
+  // Visitors can log in, for the pages of the riding club.
+  visitors: { account: '/account' },
   // Editors can choose these, also without uploading.
   photos: [
     { address: '/photos/canal.svg', alt: 'A red bike beside the canal at sunset' },
@@ -126,6 +128,14 @@ export default defineConfig({
         photo,
         leaflet: field.file({ label: 'Leaflet' }),
       },
+    },
+    clubPage: {
+      label: 'Club page',
+      about: 'The text above the rides, for members',
+      amount: 'one',
+      path: '/club',
+      audience: 'members',
+      fields: { heading, text: field.longText({ label: 'Introduction' }) },
     },
     clubRides: {
       label: 'Club rides',

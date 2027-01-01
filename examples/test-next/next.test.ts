@@ -1,12 +1,12 @@
 /** Uses the example website made with Next.js the way visitors, search engines and editors do. */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import { LOCAL } from '../local.ts';
-import { PASSWORD, PEOPLE } from '../seed.ts';
+import { DEMO, LOCAL } from '../local.ts';
+import { PASSWORD, PEOPLE, VISITORS } from '../seed.ts';
 import { buildNext, start } from '../start.ts';
 
 const ADMIN = `http://localhost:${LOCAL.adminPort}`;
@@ -325,5 +325,169 @@ test('a visitor sends a message, and hears it when that doesn’t work', async (
   await sent.waitFor();
   assert.ok(await sent.evaluate((element) => element === document.activeElement));
   assert.equal(new URL(page.url()).search, '');
+  await page.context().close();
+});
+
+// ---------- Pages for members ----------
+
+/** Only in what members may see. */
+const SECRET = /code is 1882|Along the old dyke|Welcome, riders|Night ride/;
+
+async function logInOnWebsite(page: Page, email: string, password = PASSWORD): Promise<void> {
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+}
+/** What Firebase sent by email. Its test version keeps them. */
+async function linkFor(email: string, requestType: string): Promise<string> {
+  const answer = await fetch(`http://${LOCAL.host}:${LOCAL.authPort}/emulator/v1/projects/${DEMO.projectId}/oobCodes`);
+  const { oobCodes } = (await answer.json()) as { oobCodes: { email: string; requestType: string; oobLink: string }[] };
+  const found = oobCodes.findLast((one) => one.email === email && one.requestType === requestType);
+  assert.ok(found, `No ${requestType} email for ${email}`);
+  return found.oobLink;
+}
+/** Changes the database without any rules. */
+const change = async (path: string, fields: object) => {
+  const mask = Object.keys(fields).map((name) => `updateMask.fieldPaths=${name}`).join('&');
+  const answer = await fetch(`http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/${path}?${mask}`, {
+    method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
+  });
+  assert.ok(answer.ok, await answer.text());
+};
+
+test('what is for members is nowhere for someone without a login', async () => {
+  for (const path of ['/club', '/club/along-the-old-dyke']) {
+    const answer = await get(path);
+    assert.equal(answer.status, 404, path);
+    assert.doesNotMatch(await answer.text(), SECRET, path);
+    // What Next.js fetches for a click on a link.
+    const data = await fetch(WEBSITE + path, { headers: { RSC: '1' } });
+    assert.doesNotMatch(await data.text(), SECRET, path);
+  }
+  for (const path of ['/', '/news', '/account', '/sitemap.xml', '/robots.txt', '/lampion/search/en', '/lampion/search/nl']) assert.doesNotMatch(await htmlOf(path), SECRET, path);
+  assert.doesNotMatch(await htmlOf('/sitemap.xml'), /club|account/);
+  assert.match(await htmlOf('/account'), /<meta name="robots" content="noindex"/);
+  assert.equal((await get('/lampion/file?path=media/members/aaaaaaaaaaaaaaaaaaaa.jpg')).status, 401);
+});
+
+test('a member logs in, sees what is for members, and logs out', async () => {
+  const page = await open(`${WEBSITE}/club/along-the-old-dyke`);
+  await page.getByRole('heading', { level: 1, name: 'This page is for members' }).waitFor();
+  await checkAccessibility(page, 'for members');
+  await page.getByRole('main').getByRole('link', { name: 'Log in' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Log in' }).waitFor();
+  await checkAccessibility(page, 'log in');
+  await logInOnWebsite(page, VISITORS.mila.email, 'not-her-password');
+  await page.getByText('This email address and password don’t work.').waitFor();
+
+  const answers: Promise<[string, string | undefined, string]>[] = [];
+  page.on('response', (answer) => {
+    if (answer.request().method() !== 'POST' || !answer.url().startsWith(WEBSITE)) return;
+    answers.push(answer.text().then((text) => [answer.url(), answer.headers()['cache-control'], text] as const).then((all) => [...all]));
+  });
+  await logInOnWebsite(page, VISITORS.mila.email);
+  // Back at the page where she came from.
+  await page.getByText('The code is 1882.').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/club/along-the-old-dyke');
+  assert.equal(await page.title(), 'Along the old dyke | Kade Cycles');
+  await checkAccessibility(page, 'a ride');
+  const withSecret = (await Promise.all(answers)).filter(([, , text]) => SECRET.test(text));
+  assert.ok(withSecret.length > 0);
+  for (const [url, cache] of withSecret) assert.match(cache ?? '', /no-store/, url);
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Club' }).click();
+  await page.getByRole('link', { name: 'Along the old dyke' }).waitFor();
+  assert.equal(await page.getByText('Night ride').count(), 0); // Not published.
+  await page.reload();
+  await page.getByText('Please keep them between us.').waitFor();
+  // Someone else who asks for the same page right after her gets nothing.
+  assert.doesNotMatch(await htmlOf('/club'), SECRET);
+  await page.goto(`${WEBSITE}/nope`);
+  await page.getByRole('heading', { name: 'This page isn’t on the website' }).waitFor();
+
+  // Logging out in one window closes the page in the other.
+  await page.goto(`${WEBSITE}/club`);
+  await page.getByText('Please keep them between us.').waitFor();
+  const other = await page.context().newPage();
+  await other.goto(`${WEBSITE}/account`);
+  await other.getByRole('heading', { name: 'You’re logged in' }).waitFor();
+  await checkAccessibility(other, 'account');
+  await other.getByRole('button', { name: 'Log out' }).click();
+  await other.getByRole('heading', { name: 'Log in' }).waitFor();
+  await page.getByRole('heading', { name: 'This page is for members' }).waitFor();
+  assert.equal(await page.getByText('Please keep them between us.').count(), 0);
+
+  // What the server kept on its disk.
+  const folder = new URL('../nextjs/.next/', import.meta.url);
+  const kept = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((one) => one.isFile());
+  assert.ok(kept.length > 100);
+  for (const one of kept) assert.ok(!SECRET.test(readFileSync(`${one.parentPath}/${one.name}`, 'utf8')), `${one.parentPath}/${one.name}`);
+  await page.context().close();
+});
+
+test('someone signs up, confirms their address, waits for approval, and deletes their account', async () => {
+  const email = 'ola@example.com';
+  const page = await open(`${WEBSITE}/account?to=//evil.example`);
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByText('We look at every request ourselves').waitFor();
+  await checkAccessibility(page, 'sign up');
+  await page.getByLabel('Your name').fill('Ola');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Choose a password').fill('a-long-password');
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByRole('heading', { name: 'Confirm your email address' }).waitFor();
+  await checkAccessibility(page, 'confirm');
+  await page.getByRole('button', { name: 'I opened the link' }).click();
+  await page.getByText('Your address isn’t confirmed yet.').waitFor();
+  assert.equal((await fetch(await linkFor(email, 'VERIFY_EMAIL'), { redirect: 'manual' })).status < 400, true);
+  await page.getByRole('button', { name: 'I opened the link' }).click();
+  await page.getByRole('heading', { name: 'Your request is in' }).waitFor();
+
+  await page.goto(`${WEBSITE}/club`);
+  await page.getByRole('main').getByRole('link', { name: 'Your request is in' }).click();
+  await page.getByText('Logged in as ola@example.com').waitFor();
+  await page.getByText('Delete my account').first().click();
+  await checkAccessibility(page, 'delete');
+  await page.getByLabel('Password').fill('wrong-password');
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await page.getByText('This email address and password don’t work.').waitFor();
+  await page.getByLabel('Password').fill('a-long-password');
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await page.getByRole('heading', { name: 'Your account is gone' }).waitFor();
+  await page.reload();
+  await logInOnWebsite(page, email, 'a-long-password');
+  await page.getByText('This email address and password don’t work.').waitFor();
+  await page.context().close();
+});
+
+test('a forgotten password: the same answer whether someone has an account or not', async () => {
+  for (const email of [VISITORS.sem.email, 'nobody@example.com']) {
+    const page = await open(`${WEBSITE}/nl/account`);
+    await page.getByRole('button', { name: 'Wachtwoord vergeten?' }).click();
+    await page.getByLabel('E-mailadres').fill(email);
+    await page.getByRole('button', { name: 'Stuur me een link' }).click();
+    await page.getByText(`Als ${email} een account heeft, krijg je een mail met een link.`).waitFor();
+    await page.context().close();
+  }
+  await linkFor(VISITORS.sem.email, 'PASSWORD_RESET');
+});
+
+test('access ends at once, and a login for the admin never stays on the website', async () => {
+  const page = await open(`${WEBSITE}/account`);
+  await logInOnWebsite(page, VISITORS.mila.email);
+  await page.getByRole('heading', { name: 'You’re logged in' }).waitFor();
+  await change(`visitors/mila`, { blocked: { booleanValue: true }, audiences: { mapValue: {} } });
+  await page.goto(`${WEBSITE}/club`);
+  await page.getByRole('link', { name: 'You don’t have access' }).click();
+  await page.getByText('Contact us.').waitFor();
+  assert.equal(await page.getByText('Delete my account').count(), 0);
+  await change(`visitors/mila`, { blocked: { booleanValue: false }, audiences: { mapValue: { fields: { members: { booleanValue: true } } } } });
+  await page.getByRole('button', { name: 'Log out' }).click();
+
+  await logInOnWebsite(page, PEOPLE.noor.email);
+  await page.getByText('This login is for managing the website.').waitFor();
+  await page.reload();
+  await page.getByRole('heading', { name: 'Log in' }).waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('firebase:authUser'))), false);
   await page.context().close();
 });

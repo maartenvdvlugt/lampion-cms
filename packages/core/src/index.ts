@@ -57,6 +57,7 @@ export {
 } from './forms.ts';
 export { formatsOf, type Formats } from './formats.ts';
 export {
+  accountPath,
   alternatesOf,
   baseOf,
   countryOf,

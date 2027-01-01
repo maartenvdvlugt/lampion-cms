@@ -31,7 +31,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 
 - [ ] You know which plan the Firebase project has. On the free plan (Spark) nobody gets a bill, but Firebase stops until the next day when the free use of a day is finished.
 - [ ] On the paid plan (Blaze) there is **no maximum**. You have set [a budget alert](set-up.md#uploading-photos-and-what-that-can-cost), and someone reads that mailbox.
-- [ ] You know that anyone can read public content as often as they like, and that [Firebase counts every read](security-rules.md#what-the-rules-dont-protect-against).
+- [ ] You know that anyone can read public content as often as they like, and that [Firebase counts every read](costs.md).
 - [ ] The free plan of your website's host may be used for a business. [Not every host allows that](set-up.md#6-put-the-website-online).
 
 ## Visitors can find and use it
@@ -49,6 +49,16 @@ Only for a website with [a form](forms.md).
 
 - [ ] The forms are open. You sent yourself a message, and it arrived.
 - [ ] The privacy notice says what you ask, why, and how long you keep it.
+
+## Pages for members are closed
+
+Only for a website where [visitors log in](nextjs.md#pages-for-members).
+
+- [ ] The domain of the website is in **Authentication**, **Settings**, **Authorized domains**.
+- [ ] An owner chose who can become a member. With open sign-up, anyone with an email address gets in.
+- [ ] Open a page for members in a private window. You see that it is for members, and nothing of what is on it.
+- [ ] Photos for members were uploaded after the page became members-only. Others stay public.
+- [ ] The privacy notice says that you keep the name and email address of members, and why.
 
 ## Your client can take over
 
