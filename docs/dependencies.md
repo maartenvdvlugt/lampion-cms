@@ -17,11 +17,12 @@ The admin is a separate app. Its packages never end up in the website.
 | `firebase` | Login, and reading and writing content | Never build login yourself |
 | `react`, `react-dom` | Keep a screen with many fields equal to the content. Needed by React Aria | Updating the page by hand, which is where mistakes hide |
 | `react-aria-components` | Buttons, fields, checkboxes and explanations that work with a keyboard, touch and a screen reader. Dialogs and menus later. No look of its own | Building and testing that ourselves |
+| `prosemirror-model`, `-state`, `-view`, `-commands`, `-keymap`, `-history`, `-schema-list` | Typing inside a text block: the cursor, phone keyboards, pasting, undo. Brings 4 small packages of its own. Only `packages/editor/src/prosemirror.ts` uses it | Building that ourselves: browsers and phone keyboards all behave differently there. Our own try failed at selecting over several paragraphs |
 | `lucide-react` | Icons. Only the ones we use are included. Needs nothing but React | Drawing them |
 
 The font, [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), is two files in `packages/admin/src/fonts`. So it isn't a package, and no font service sees who uses the admin.
 
-Built ourselves: the screens, the forms, saving, comparing versions and the addresses of the screens.
+Built ourselves: the screens, the forms, the toolbar and blocks of the text editor, how a text is stored, cleaning up pasted lists from Word, saving, comparing versions and the addresses of the screens.
 
 ## What we only use to build and test Lampion
 
@@ -39,12 +40,6 @@ These never end up in a website.
 | `@types/react`, `@types/react-dom` | Let TypeScript understand React | – |
 
 Left out: a test runner (Node.js has one), a router and a form package (small jobs here), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it).
-
-## Decided for later steps
-
-| Package | For | Why not ourselves |
-| --- | --- | --- |
-| ProseMirror | Typing inside a text block | Browsers and phone keyboards all behave differently there |
 
 ## How we keep them safe
 

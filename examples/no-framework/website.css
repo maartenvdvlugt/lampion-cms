@@ -19,3 +19,12 @@ dl { margin: 0; max-width: 480px; }
 dl div { display: flex; justify-content: space-between; gap: 20px; padding: 9px 0; border-bottom: 1px solid #b9cbd6; }
 dt::first-letter { text-transform: uppercase; }
 dd { margin: 0; font-weight: 700; }
+article { max-width: 640px; margin-top: 40px; }
+article h2 { margin: 32px 0 0; }
+article ul, article ol { margin: 12px 0 0; padding-inline-start: 24px; }
+figure { margin: 32px 0 0; }
+blockquote { margin: 0; font-size: 24px; line-height: 1.4; }
+blockquote::before { content: '“'; }
+blockquote::after { content: '”'; }
+figcaption { margin-top: 6px; font-size: 16px; }
+.button { display: inline-block; margin-top: 12px; padding: 12px 22px; background: #c7341a; color: #fff; font-weight: 700; text-decoration: none; }

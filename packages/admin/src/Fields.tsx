@@ -1,12 +1,13 @@
 /** The input for each kind of field. */
-import { DAYS, parseFields, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
-import { AlignLeft, Clock, FileQuestion, Image as Photo, List, Mail, Phone, Plus, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { DAYS, parseFields, type Block, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
+import { AlignLeft, Clock, FileQuestion, Image as Photo, List, Mail, Phone, Plus, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { useRef } from 'react';
 import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
+import { Blocks } from './Blocks.tsx';
 import { MAX_DESCRIPTION } from './content.ts';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
-import { Action, Explain } from './ui.tsx';
+import { Action, Explain, useBin } from './ui.tsx';
 
 export function iconOf(field: Field): LucideIcon {
   switch (field.kind) {
@@ -16,6 +17,8 @@ export function iconOf(field: Field): LucideIcon {
       return AlignLeft;
     case 'image':
       return Photo;
+    case 'richText':
+      return TextQuote;
     case 'openingHours':
       return Clock;
     case 'list':
@@ -43,6 +46,8 @@ export function FieldInput(props: InputProps) {
     case 'text':
     case 'longText':
       return <Words {...(props as Of<'text' | 'longText', string>)} />;
+    case 'richText':
+      return <Blocks {...(props as Of<'richText', Block[]>)} />;
     case 'image':
       return <PhotoInput {...(props as Of<'image', Image | null>)} />;
     case 'openingHours':
@@ -72,7 +77,8 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
   );
 }
 
-function PhotoInput({ id, describedBy, invalid, value, onChange }: Of<'image', Image | null>) {
+type PhotoInputProps = Pick<Of<'image', Image | null>, 'id' | 'describedBy' | 'invalid' | 'value' | 'onChange'>;
+export function PhotoInput({ id, describedBy, invalid, value, onChange }: PhotoInputProps) {
   const { t } = useSetup();
   if (value === null) return <p className="soft">{t.field.noPhoto}</p>;
   return (
@@ -172,7 +178,7 @@ type Row = { id: string } & Record<string, unknown>;
 
 function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list', Row[]>) {
   const { t } = useSetup();
-  const [removed, setRemoved] = useState<{ row: Row; at: number }[]>([]);
+  const bin = useBin(value, onChange);
   const list = useRef<HTMLDivElement>(null);
   const columns = Object.entries(field.fields);
   const words = columns.every(([, inner]) => inner.kind === 'text');
@@ -188,17 +194,14 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
     onChange([...value, { id: row, ...Object.fromEntries(columns.map(([name]) => [name, ''])) }]);
     focus(`[data-row="${row}"] input`);
   };
-  const remove = (row: Row, at: number) => {
-    onChange(value.filter((other) => other !== row));
-    setRemoved([...removed, { row, at }]);
+  const remove = (row: Row) => {
+    bin.remove(row);
     focus(`[data-back="${row.id}"]`);
   };
-  const putBack = (gone: { row: Row; at: number }) => {
-    onChange(value.toSpliced(gone.at, 0, gone.row));
-    setRemoved(removed.filter((other) => other !== gone));
-    focus(`[data-row="${gone.row.id}"] input`);
+  const putBack = (gone: (typeof bin.removed)[number]) => {
+    bin.putBack(gone);
+    focus(`[data-row="${gone.item.id}"] input`);
   };
-  const back = removed.filter(({ row }) => !value.some(({ id: other }) => other === row.id));
 
   return (
     <div ref={list} id={id} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
@@ -221,15 +224,15 @@ function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list'
               <Input className="in" dir="auto" />
             </TextField>
           ))}
-          <Button className="i" aria-label={t.field.remove(nameOfRow(row) || t.field.row(i + 1))} onPress={() => remove(row, i)}>
+          <Button className="i" aria-label={t.field.remove(nameOfRow(row) || t.field.row(i + 1))} onPress={() => remove(row)}>
             <Trash2 className="ic" aria-hidden />
           </Button>
         </div>
       ))}
-      {back.map((gone) => (
-        <div className="gone" key={gone.row.id}>
-          <span className="soft">{t.field.removed(nameOfRow(gone.row) || t.field.emptyRow)}</span>
-          <Action kind="text" icon={Undo2} about={nameOfRow(gone.row)} data-back={gone.row.id} onPress={() => putBack(gone)}>
+      {bin.removed.map((gone) => (
+        <div className="gone" key={gone.item.id}>
+          <span className="soft">{t.field.removed(nameOfRow(gone.item) || t.field.emptyRow)}</span>
+          <Action kind="text" icon={Undo2} about={nameOfRow(gone.item)} data-back={gone.item.id} onPress={() => putBack(gone)}>
             {t.field.putBack}
           </Action>
         </div>
