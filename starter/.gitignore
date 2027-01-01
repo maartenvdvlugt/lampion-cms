@@ -1,0 +1,13 @@
+node_modules/
+.next/
+next-env.d.ts
+dist/
+*.tsbuildinfo
+*.log
+.env*
+.firebase/
+.DS_Store
+# Keys that give full access to your Firebase project. Never commit these.
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json

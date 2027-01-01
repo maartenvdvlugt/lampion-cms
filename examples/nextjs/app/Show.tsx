@@ -3,15 +3,18 @@ import { DAYS, phoneLink, type Item } from '@lampion-cms/core';
 import { Form } from '@lampion-cms/next/form';
 import Link from 'next/link';
 import type config from '../../bike-shop/lampion.config.ts';
+import { wordsIn } from '../../no-framework/words.ts';
 import { lampion } from '../lampion.ts';
 
 type Shown = Item<(typeof config)['types']>;
 const { Photo, RichText, StructuredData } = lampion;
 
 export function Show({ item }: { item: Shown }) {
+  const words = wordsIn(item.language);
   return (
     <>
       <StructuredData item={item} />
+      <Languages item={item} />
       <section className="hero">
         <div>
           <h1>{'heading' in item.fields ? item.fields.heading : item.title}</h1>
@@ -28,7 +31,7 @@ export function Show({ item }: { item: Shown }) {
       )}
       {item.type === 'repairs' && item.fields.prices.length > 0 && (
         <>
-          <h2>What it costs</h2>
+          <h2>{words.prices}</h2>
           <dl>
             {item.fields.prices.map(({ id, name, price }) => (
               <div key={id}>
@@ -42,13 +45,27 @@ export function Show({ item }: { item: Shown }) {
       {item.type === 'contact' && <Hours item={item} />}
       {item.type === 'contact' && (
         <>
-          <h2>Write to us</h2>
+          <h2>{words.write}</h2>
           <Form {...lampion.form('contact', item.language)} className="form" />
         </>
       )}
-      {item.type === 'newsPage' && <List type="news" />}
-      {item.type === 'bikesPage' && <List type="bikes" />}
+      {item.type === 'newsPage' && <List type="news" language={item.language} />}
+      {item.type === 'bikesPage' && <List type="bikes" language={item.language} />}
     </>
+  );
+}
+
+/** The same page in the other languages that it is in. */
+function Languages({ item }: { item: Shown }) {
+  const others = item.languages.filter(({ language, path }) => language !== item.language && path !== null);
+  if (others.length === 0) return null;
+  const { languageName } = lampion.formats(item.language);
+  return (
+    <nav className="languages" aria-label={wordsIn(item.language).languages}>
+      {others.map(({ language, path }) => (
+        <Link key={language} href={path!} lang={language} hrefLang={language}>{languageName(language)}</Link>
+      ))}
+    </nav>
   );
 }
 
@@ -62,9 +79,9 @@ function Fact({ item }: { item: Shown }) {
   return null;
 }
 
-async function List({ type }: { type: 'news' | 'bikes' }) {
-  const items: Shown[] = await lampion.many(type);
-  if (items.length === 0) return <p>Nothing here right now.</p>;
+async function List({ type, language }: { type: 'news' | 'bikes'; language: string }) {
+  const items: Shown[] = await lampion.many(type, { language });
+  if (items.length === 0) return <p>{wordsIn(language).nothing}</p>;
   return (
     <ul className="items">
       {items.map((item) => (
@@ -92,16 +109,17 @@ function Contact({ item }: { item: ContactPage }) {
 
 function Hours({ item }: { item: ContactPage }) {
   const formats = lampion.formats(item.language);
+  const words = wordsIn(item.language);
   const { hours } = item.fields;
   if (DAYS.every((day) => hours[day].length === 0)) return null;
   return (
     <>
-      <h2>Opening hours</h2>
+      <h2>{words.hours}</h2>
       <dl>
         {DAYS.map((day) => (
           <div key={day}>
             <dt>{formats.day(day)}</dt>
-            <dd>{hours[day].map(({ from, to }) => `${formats.time(from)} to ${formats.time(to)}`).join(', ') || 'closed'}</dd>
+            <dd>{hours[day].map(({ from, to }) => words.times(formats.time(from), formats.time(to))).join(', ') || words.closed}</dd>
           </div>
         ))}
       </dl>
