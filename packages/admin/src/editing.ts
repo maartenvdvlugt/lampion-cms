@@ -7,6 +7,7 @@ import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebas
 import { changesOf, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
 import type { TellWebsite } from './tell-website.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
+import { solvedIn, tipsIn, type Tip } from './tips.ts';
 import { canPublish, inLanguage, splitPath } from './translating.ts';
 
 export type Saving =
@@ -36,6 +37,10 @@ export interface PageState extends Changes {
   inBin: boolean;
   /** The parts that someone else changed too, with their version. */
   conflicts: { path: string; theirs: unknown }[];
+  /** What would help more visitors. Never stops publishing. */
+  tips: Tip[];
+  /** How many tips are solved here, while the page on the website still has them. */
+  solved: number;
 }
 
 const PAUSE = 800;
@@ -313,6 +318,7 @@ export class Page {
     const changes = changesOf(this.#config, this, content, published);
     const live = published && valuesOf(this.#config, this.type, published);
     const saved = this.#conflicts.length > 0 ? this.#saved() : {};
+    const tips = tipsIn(this.#config, this.type, content);
     return {
       loaded: this.#draft !== undefined && this.#published !== undefined,
       saving: this.#saving,
@@ -333,6 +339,8 @@ export class Page {
       isNew: !this.#draft && !this.hasUnsaved,
       inBin: (this.#draft?.deletedAt ?? null) !== null,
       conflicts: this.#conflicts.map((path) => ({ path, theirs: saved[path] })),
+      tips,
+      solved: published ? solvedIn(tipsIn(this.#config, this.type, published), tips) : 0,
     };
   }
 }

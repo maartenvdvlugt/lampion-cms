@@ -14,7 +14,7 @@
 
 :root {
   --slate: #22313a; --slate2: #3a4f5b; --glow: #e3a03a; --glow2: #fbebcb; --ground: #f0f3f5;
-  --ink: #1b272e; --soft: #54626a; --line: #7a8992; --hair: #d7dee2; --bad: #a3172e; --good: #3c7a57; --warm: #8a5a0b;
+  --ink: #1b272e; --soft: #54626a; --line: #7a8992; --hair: #d7dee2; --bad: #a3172e; --good: #3c7a57; --warm: #8a5a0b; --badge: #cf2039;
   /* The height of everything you can press. Larger for fingers. */
   --tap: 38px;
 }
@@ -310,6 +310,28 @@ button.tile:hover .name { text-decoration: underline; text-underline-offset: 3px
 .modal .head h2 { flex: 1; margin: 0; }
 .field .acts { padding-block: 10px 0; }
 
+/* ---------- Tips ---------- */
+.warm, .tip > .ic { color: var(--warm); }
+.fix h2 .ic.warm, .msg > .ic.warm { color: var(--warm); }
+.msg > .ic.bad { color: var(--bad); }
+.field .tip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 6px; font-size: 15px; }
+.field .tip > p { flex: 0 1 auto; max-width: calc(100% - 26px); overflow-wrap: anywhere; }
+.why summary { display: inline-flex; align-items: center; min-height: max(28px, var(--tap) - 10px); font-size: 15px; color: var(--slate2); text-decoration: underline; text-underline-offset: 3px; }
+.why p { padding-bottom: 4px; font-size: 15px; color: var(--soft); }
+.field .why { margin-inline-start: 26px; }
+.field .why[open] { flex-basis: 100%; }
+li.tip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 14px; }
+li.tip + li.tip { border-top: 1px solid var(--hair); }
+li.tip > .ic { margin-top: 2px; }
+li.tip > div { flex: 1 1 190px; overflow-wrap: anywhere; }
+li.tip h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.is-accessibility .group, .checking, .below, .what { margin-top: 20px; }
+.fix.optional { margin-block: 16px; }
+.msg.below { margin-bottom: 0; }
+.msg > p { flex: 1 1 200px; }
+.num { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--badge); color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+a > .num { margin-inline-start: auto; }
+
 /* ---------- Check ---------- */
 .chg { padding: 12px 14px; }
 .chg + .chg { border-top: 1px solid var(--hair); }
@@ -384,7 +406,7 @@ mark { padding: 0 2px; border-radius: 2px; background: var(--glow2); color: inhe
   .bar > .state { gap: 2px 12px; }
   .bar .stat { padding: 0; background: none; line-height: 1.25; }
   .part { display: block; }
-  .part > .lab .st { flex-basis: auto; flex: 1; justify-content: space-between; margin: 0; margin-inline-start: 4px; }
+  .part > .lab .st { flex: 1 1 auto; justify-content: space-between; margin: 0; margin-inline-start: 4px; }
   .block { padding: 2px 10px 12px; }
   .bar2 { top: 0; flex-wrap: nowrap; gap: 2px; }
   .bar2 select { flex: 1 1 0; text-overflow: ellipsis; }
@@ -409,5 +431,10 @@ mark { padding: 0 2px; border-radius: 2px; background: var(--glow2); color: inhe
   .pub { flex-wrap: nowrap; margin: 12px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); }
   .pub .go { flex: 1; }
   .is-check main { padding-bottom: 0; }
+}
+/* A small phone, or a computer that is zoomed in to 400%. */
+@media (max-width: 350px) {
+  .bar2 { flex-wrap: wrap; }
+  .bar2 select { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
