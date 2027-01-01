@@ -94,6 +94,8 @@ The first run downloads the rest of the test version, about 190 MB in total. To 
 | [Lampion in a Next.js website](docs/nextjs.md) | Pages, lists, preview, and being easy to find |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
+| [The threat model](docs/threat-model.md) | What someone could try, and what stops them |
+| [The security review](docs/security-review.md) | How we look for mistakes, and how you can |
 | [Hosting the admin](docs/hosting-the-admin.md) | Its own address, and the headers that protect it |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |
 | [AGENTS.md](AGENTS.md) | Instructions for AI coding tools in this repository |

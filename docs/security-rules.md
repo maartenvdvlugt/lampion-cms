@@ -82,6 +82,8 @@ Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has 
 
 ## How they are tested
 
+`access.test.ts` has a table with every path and every kind of person. A new path that isn't in it fails the test. [The threat model](threat-model.md) says which tests belong to what someone could try.
+
 `npm run test:rules` starts Firebase's own test database on your computer and tries to get around the rules. We also left out the conditions in the rules one at a time, to see if a test notices.
 
 The test database isn't the real one. Before the first release, this has to be tested in a real Firebase project:

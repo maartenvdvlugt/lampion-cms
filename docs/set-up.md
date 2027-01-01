@@ -155,6 +155,7 @@ Automatic checks find only some accessibility problems. Lighthouse, in the devel
 1. Invite your client in the admin, under **People**, as an owner.
 2. In the Firebase console, **Project settings**, **Users and permissions**, make your client an owner of the project.
 3. Look at who else is in that list. Everyone there can do everything, whatever their role in Lampion.
+4. Switch on [2-step verification](https://myaccount.google.com/security) for your own Google account, and ask everyone in that list to do the same. Whoever gets into one of those accounts has the whole website.
 
 ## Uploading photos, and what that can cost
 
