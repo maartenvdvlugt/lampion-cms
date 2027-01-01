@@ -7,6 +7,7 @@ const en = {
   nothing: 'Nothing here right now.',
   prices: 'What it costs',
   hours: 'Opening hours',
+  write: 'Write to us',
   times: (from: string, to: string) => `${from} to ${to}`,
   closed: 'closed',
 };
@@ -18,6 +19,7 @@ const nl: typeof en = {
   nothing: 'Hier staat nu niets.',
   prices: 'Wat het kost',
   hours: 'Openingstijden',
+  write: 'Schrijf ons',
   times: (from, to) => `${from} tot ${to}`,
   closed: 'gesloten',
 };

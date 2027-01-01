@@ -1,5 +1,6 @@
 /** What each kind of page looks like. This is your design, and Lampion knows nothing about it. */
 import { DAYS, phoneLink, type Item } from '@lampion-cms/core';
+import { Form } from '@lampion-cms/next/form';
 import Link from 'next/link';
 import type config from '../../bike-shop/lampion.config.ts';
 import { lampion } from '../lampion.ts';
@@ -39,6 +40,12 @@ export function Show({ item }: { item: Shown }) {
         </>
       )}
       {item.type === 'contact' && <Hours item={item} />}
+      {item.type === 'contact' && (
+        <>
+          <h2>Write to us</h2>
+          <Form {...lampion.form('contact', item.language)} className="form" />
+        </>
+      )}
       {item.type === 'newsPage' && <List type="news" />}
       {item.type === 'bikesPage' && <List type="bikes" />}
     </>

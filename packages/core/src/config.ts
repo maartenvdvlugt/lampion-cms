@@ -4,6 +4,7 @@
  */
 import { CURRENCY, type Fields } from './fields.ts';
 import { DESCRIBES, type Describes } from './describes.ts';
+import { checkForms, type Forms } from './forms.ts';
 import { LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
@@ -79,6 +80,8 @@ export interface Config<T extends ContentTypes = ContentTypes> {
     timeZone?: string;
   };
   types: T;
+  /** What visitors can send you, such as a contact form. Messages arrive in the admin. */
+  forms?: Forms;
 }
 
 /** Type names and sections are stored with the content and used in the security rules. */
@@ -152,6 +155,11 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     }
     checkFieldNames(type.fields, `${at}.fields`, mistakes);
   }
+  for (const [name, form] of Object.entries(config.forms ?? {})) {
+    if (!NAME.test(name)) mistakes.push(`forms.${name}: use a name that starts with a small letter and has only letters and numbers, such as "contact".`);
+    checkFieldNames(form.fields, `forms.${name}.fields`, mistakes);
+  }
+  checkForms(sound, mistakes);
   if (mistakes.length > 0) {
     throw new Error(`lampion.config.ts has ${mistakes.length === 1 ? 'a mistake' : 'mistakes'}:\n- ${mistakes.join('\n- ')}`);
   }

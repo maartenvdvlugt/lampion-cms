@@ -15,7 +15,7 @@ test('a login alone opens nothing', async () => {
     for (const path of ['team/owner', `invites/${INVITE}`, 'roles/writer', 'settings/project', 'visitors/gold', 'drafts/home', 'versions/first-home', 'anything/else']) {
       await no(see(db, path));
     }
-    for (const name of ['team', 'invites', 'roles', 'settings', 'visitors', 'drafts', 'published', 'versions', 'orders', 'anything']) {
+    for (const name of ['team', 'invites', 'roles', 'settings', 'visitors', 'drafts', 'published', 'versions', 'orders', 'messages', 'anything']) {
       await no(getDocs(collection(db, name)));
     }
     await no(put(db, 'drafts/x', draftBy('nobody', 'news')));
@@ -262,5 +262,5 @@ test('the rights in the rules and in packages/core are the same', () => {
     const forPhotos = ROLES[role].filter((right) => ['content.edit', 'content.purge'].includes(right));
     assert.deepEqual(listFor(rules('storage.rules'), role), forPhotos);
   }
-  assert.equal(RIGHTS.length, 5);
+  assert.equal(RIGHTS.length, 6);
 });

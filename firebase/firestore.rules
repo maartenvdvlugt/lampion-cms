@@ -27,9 +27,9 @@ service cloud.firestore {
     // The only place that turns a role into rights. Keep equal to packages/core/src/rights.ts.
     function rightsOf(role) {
       return role == 'owner'
-          ? ['content.edit', 'content.publish', 'content.purge', 'visitors.manage', 'settings.manage']
+          ? ['content.edit', 'content.publish', 'content.purge', 'visitors.manage', 'settings.manage', 'messages.manage']
         : role == 'editor'
-          ? ['content.edit', 'content.publish']
+          ? ['content.edit', 'content.publish', 'messages.manage']
         : get(docPath('roles', role)).data.rights;
     }
     function can(right) { return isTeam() && right in rightsOf(myRole()); }
@@ -130,6 +130,39 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['plan', 'uploads'])
         && request.resource.data.plan in ['spark', 'blaze']
         && request.resource.data.uploads is bool;
+    }
+
+    // Without this document nobody can send a message.
+    match /settings/forms {
+      // Public, so the website knows that sending is switched off.
+      allow get: if true;
+      allow create, update: if can('settings.manage')
+        && request.resource.data.keys().hasOnly(['open', 'keepDays'])
+        && request.resource.data.open is bool
+        // After how many days the admin deletes a message. Null is never.
+        && request.resource.data.keepDays in [30, 90, 365, null];
+    }
+
+    // ---------- Messages: what visitors send with a form ----------
+
+    // The only place where strangers can write. Keep the numbers equal to packages/core/src/forms.ts.
+    match /messages/{id} {
+      allow read: if can('messages.manage');
+
+      // The name of a message is the hour and a number below 30, such as "499603-07". A name can
+      // be used once, so no more than 30 messages an hour fit, whoever sends them.
+      allow create: if id.matches('^[0-9]{6}-[0-2][0-9]$')
+        && id.split('-')[0] == string(request.time.toMillis() / 3600000)
+        && request.resource.data.keys().hasOnly(['form', 'language', 'fields', 'createdAt', 'read'])
+        && isName(request.resource.data.form)
+        && isLanguage(request.resource.data.language)
+        && isText(request.resource.data.fields, 20000)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.read == false
+        // Last, because looking this up costs the owner a read.
+        && get(docPath('settings', 'forms')).data.open == true;
+      allow update: if can('messages.manage') && onlyChanges(['read']) && request.resource.data.read is bool;
+      allow delete: if can('messages.manage');
     }
 
     // ---------- Visitors: people who log in on the website ----------

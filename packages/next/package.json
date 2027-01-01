@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./preview": "./src/Preview.tsx",
+    "./form": "./src/Form.tsx",
     "./config": "./src/config.ts"
   },
   "dependencies": {

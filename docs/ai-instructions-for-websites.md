@@ -34,6 +34,14 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Never redirect by browser language or country. Show a menu with `item.languages`.
 - Use logical CSS, such as `margin-inline-start`, so right-to-left languages work.
 
+### Forms
+
+- A form is described in `forms` of `lampion.config.ts`, with `label`, `fields`, `button`, `sent` and `failed`. Fields can only be `text`, `longText`, `email`, `phone`, `number`, `yesNo`, `date`, `dateTime` and `choice`.
+- With more languages, `translations` needs every text in every language.
+- `failed` gives another way to get in touch, such as a phone number.
+- With Next.js: `<Form {...lampion.form('contact', item.language)} />` from `@lampion-cms/next/form`. Without it: `inputsOf`, `formIn` and `sendMessage`. Don't write to `messages` yourself, and don't make a route or server action for it.
+- Ask for as little personal data as possible.
+
 ### With Next.js
 
 - Everything goes through `lampion` from `lampion.ts`, made with `createLampion` from `@lampion-cms/next`. Don't read Firestore yourself, and don't add the `firebase` package to the website.

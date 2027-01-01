@@ -36,6 +36,25 @@ export {
   type Changes,
   type What,
 } from './items.ts';
+export {
+  formIn,
+  inputsOf,
+  MAX_PER_HOUR,
+  messageId,
+  newMessage,
+  readMessage,
+  TRAP,
+  type Form,
+  type FormField,
+  type FormInLanguage,
+  type FormInput,
+  type Forms,
+  type FormTranslation,
+  type Message,
+  type MessagePart,
+  type StoredMessage,
+  type Typed,
+} from './forms.ts';
 export { formatsOf, type Formats } from './formats.ts';
 export {
   alternatesOf,

@@ -28,6 +28,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "messages", "fieldPath": "fields", "indexes": [] },
     { "collectionGroup": "drafts", "fieldPath": "fields", "indexes": [] },
     { "collectionGroup": "published", "fieldPath": "fields", "indexes": [] },
     { "collectionGroup": "versions", "fieldPath": "fields", "indexes": [] },
