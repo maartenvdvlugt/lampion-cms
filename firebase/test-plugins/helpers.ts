@@ -6,7 +6,7 @@ import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import type { Work } from '../../packages/plugins/src/work.ts';
 
 /** Another project than the one where the functions themselves run, so they don't react to these tests. */
-const app = initializeApp({ projectId: 'demo-plugins' }, 'plugins');
+export const app = initializeApp({ projectId: 'demo-plugins' }, 'plugins');
 export const db = getFirestore(app);
 
 export async function empty(): Promise<void> {

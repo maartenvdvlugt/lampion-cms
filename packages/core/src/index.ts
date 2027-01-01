@@ -74,6 +74,10 @@ export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, uploadAddress, uploadsIn, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export {
+  askLoginEmail, EMAIL_COLOR, EMAIL_LENGTHS, EMAIL_PARTS, emailHtml, EMAILS, emailStyles, emailText, paragraphsOf, parseWords, standardWords, templateId, wordsFor,
+  type EmailLook, type EmailName, type EmailRequest, type EmailWords,
+} from './emails.ts';
+export {
   EMAIL_SERVICES, MAX_RECIPIENTS, PLUGIN_PROBLEMS, REBUILD_HOSTS, type EmailPlugin, type EmailService, type PluginProblem, type Plugins, type RebuildHost,
 } from './plugins.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';

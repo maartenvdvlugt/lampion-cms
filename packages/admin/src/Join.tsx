@@ -1,9 +1,10 @@
 /** For someone who opens an invitation: make a login, confirm the email address, and join. */
 import { FirebaseError } from 'firebase/app';
-import { createUserWithEmailAndPassword, sendEmailVerification, signOut, type Auth, type User } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signOut, type Auth, type User } from 'firebase/auth';
 import { ArrowRight, MailCheck, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Input, Label, Text, TextField } from 'react-aria-components';
+import { askToConfirm } from './emails.ts';
 import { ChooseLanguage } from './language.tsx';
 import { Login } from './Login.tsx';
 import type { InviteCode } from './route.ts';
@@ -13,17 +14,6 @@ import { Action, Brand, Loading, useTitle } from './ui.tsx';
 
 const MIN_PASSWORD = 12; // The same as in docs/set-up.md.
 const codeOf = (error: unknown) => (error instanceof FirebaseError ? error.code : '');
-
-/** The link in the email comes back to the invitation. Also when it is opened on another phone or computer. */
-async function askToConfirm(user: User): Promise<void> {
-  try {
-    await sendEmailVerification(user, { url: location.href });
-  } catch (error) {
-    // The developer forgot to add the address of the admin in Firebase. The email works without it too.
-    if (!/continue-ur[il]/.test(codeOf(error))) throw error;
-    await sendEmailVerification(user);
-  }
-}
 
 function Door({ title, children }: { title: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -43,7 +33,7 @@ function Door({ title, children }: { title: string; children: ReactNode }) {
 
 /** Nobody is logged in yet. */
 export function NewLogin({ invite }: { invite: InviteCode }) {
-  const { auth, config, t } = useSetup();
+  const { auth, config, db, language, t } = useSetup();
   const [has, setHas] = useState(false);
   const [email, setEmail] = useState(invite.email);
   const [password, setPassword] = useState('');
@@ -58,7 +48,7 @@ export function NewLogin({ invite }: { invite: InviteCode }) {
     try {
       const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
       // This screen is gone now. The next one has a button to send the email again.
-      await askToConfirm(user).catch(() => {});
+      await askToConfirm(user, db, config, language).catch(() => {});
     } catch (error) {
       const code = codeOf(error);
       setProblem(
@@ -117,7 +107,7 @@ export function Accept({ invite, user }: { invite: InviteCode; user: User }) {
 
 /** Looks again when someone comes back to this window, and every few seconds. */
 function Confirm({ user, auth, label, onConfirmed }: { user: User; auth: Auth; label: string; onConfirmed: () => void }) {
-  const { t } = useSetup();
+  const { config, db, language, t } = useSetup();
   const [said, say] = useState('');
   const [busy, setBusy] = useState(false);
   const look = async (): Promise<boolean> => {
@@ -156,7 +146,7 @@ function Confirm({ user, auth, label, onConfirmed }: { user: User; auth: Auth; l
         {t.join.done}
       </Action>
       <p role="status">{said}</p>
-      <Action kind="text" icon={Send} onPress={() => void act(() => askToConfirm(user).then(() => t.join.sentAgain))}>
+      <Action kind="text" icon={Send} onPress={() => void act(() => askToConfirm(user, db, config, language).then(() => t.join.sentAgain))}>
         {t.join.again}
       </Action>
       <Action kind="text" onPress={() => void signOut(auth)}>

@@ -7,6 +7,7 @@ import { Accessibility, ReportProvider, TipCount } from './Accessibility.tsx';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
 import { Desk } from './desk.ts';
+import { EmailScreen } from './Email.tsx';
 import { Edit } from './Edit.tsx';
 import type { Page } from './editing.ts';
 import { History } from './History.tsx';
@@ -140,7 +141,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
             {t.people.title}
             <Waiting count={waiting.length} />
           </a>
-          <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : undefined}>
+          <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : route.screen === 'email' ? 'true' : undefined}>
             <Cog className="ic" aria-hidden />
             {t.settings.title}
           </a>
@@ -177,6 +178,8 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     screen = <Accessibility />;
   } else if (route.screen === 'settings') {
     screen = <Settings project={project} forms={forms} />;
+  } else if (route.screen === 'email' && config.plugins?.email) {
+    screen = <EmailScreen key={route.name} name={route.name} />;
   } else if (route.screen === 'messages') {
     screen = <Messages settings={forms} />;
   } else if (route.screen === 'people') {

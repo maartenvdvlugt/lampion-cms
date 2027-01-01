@@ -3,7 +3,7 @@
  * itself: passwords, emails and proof of who someone is. What a visitor may see is decided by the
  * security rules. This only tells them where they stand.
  */
-import { COLLECTIONS } from '@lampion-cms/core';
+import { askLoginEmail, COLLECTIONS, type EmailRequest } from '@lampion-cms/core';
 import { FirebaseError, getApps, initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
@@ -69,6 +69,8 @@ export class Problem extends Error {
 export interface Connection {
   /** From the Firebase console: Project settings, Your apps. None of this is secret. */
   firebase: { projectId: string; apiKey: string };
+  /** The website has the plug-in for emails: `config.plugins.email`. Then it tries its own emails first. */
+  ownEmails?: boolean;
   /** Only for trying Lampion on your own computer, with Firebase's test version. */
   local?: { host: string; authPort: number; firestorePort: number } | undefined;
 }
@@ -107,7 +109,7 @@ export function connectVisitors(connection: Connection): Visitors {
   return known;
 }
 
-function connect({ firebase, local }: Connection): Visitors {
+function connect({ firebase, local, ownEmails = false }: Connection): Visitors {
   // A name of its own, so it doesn't get in the way when the website uses Firebase itself.
   const name = `lampion-${firebase.projectId}`;
   const app = getApps().find((one) => one.name === name) ?? initializeApp(firebase, name);
@@ -117,10 +119,10 @@ function connect({ firebase, local }: Connection): Visitors {
     connectAuthEmulator(auth, `http://${local.host}:${local.authPort}`, { disableWarnings: true });
     connectFirestoreEmulator(db, local.host, local.firestorePort);
   }
-  return visitorsWith(auth, db);
+  return visitorsWith(auth, db, ownEmails);
 }
 
-export function visitorsWith(auth: Auth, db: Firestore): Visitors {
+export function visitorsWith(auth: Auth, db: Firestore, ownEmails = false): Visitors {
   const listeners = new Set<(visitor: Visitor | null) => void>();
   /** `undefined` means: not known yet. */
   let now: Visitor | null | undefined;
@@ -147,6 +149,11 @@ export function visitorsWith(auth: Auth, db: Firestore): Visitors {
       void look(user).catch(() => tell(null));
     });
   };
+  /** False when Firebase has to send its standard email. */
+  const sendOwn = async (request: Parameters<typeof askLoginEmail>[0]): Promise<boolean> =>
+    ownEmails &&
+    (await askLoginEmail(request, (id, asked: EmailRequest) => setDoc(doc(db, COLLECTIONS.emails, id), { ...asked, createdAt: serverTimestamp() })));
+  const language = () => auth.languageCode ?? 'en';
   const userOf = (): User => {
     if (auth.currentUser === null) throw new Problem('wrong');
     return auth.currentUser;
@@ -183,7 +190,9 @@ export function visitorsWith(auth: Auth, db: Firestore): Visitors {
           // Firebase keeps it until the address is confirmed. Before that, nothing goes in the database.
           await updateProfile(user, { displayName: name.trim().slice(0, 100) });
           // The next screen has a button to send the email again.
-          await send((back) => sendEmailVerification(user, back), page).catch(() => {});
+          if (!(await sendOwn({ kind: 'confirm', uid: user.uid, language: language(), page }))) {
+            await send((back) => sendEmailVerification(user, back), page).catch(() => {});
+          }
         } finally {
           isBusy = false;
         }
@@ -205,11 +214,12 @@ export function visitorsWith(auth: Auth, db: Firestore): Visitors {
     confirm: (page) => explained(() => send((back) => sendEmailVerification(userOf(), back), page)),
 
     forgot: (email, page) =>
-      explained(() =>
-        send((back) => sendPasswordResetEmail(auth, email.trim(), back), page).catch((error: unknown) => {
+      explained(async () => {
+        if (await sendOwn({ kind: 'password', email: email.trim(), language: language(), page })) return;
+        await send((back) => sendPasswordResetEmail(auth, email.trim(), back), page).catch((error: unknown) => {
           if (!/user-(not-found|disabled)/.test(codeOf(error))) throw error;
-        }),
-      ),
+        });
+      }),
 
     deleteAccount: (password) =>
       explained(async () => {

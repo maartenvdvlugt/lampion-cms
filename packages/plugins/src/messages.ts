@@ -26,7 +26,7 @@ interface Person {
   language: string;
 }
 /** Someone on the team who has this right now, and not when the setting was made. Otherwise null. */
-async function personWith({ db, auth, config }: EmailWork, uid: unknown, right: Right): Promise<Person | null> {
+export async function personWith({ db, auth, config }: EmailWork, uid: unknown, right: Right): Promise<Person | null> {
   if (typeof uid !== 'string' || !/^[^/]{1,128}$/.test(uid)) return null;
   const member = (await db.collection(COLLECTIONS.team).doc(uid).get()).data();
   const role = member?.role as unknown;
@@ -63,7 +63,7 @@ export async function emailMessage(work: EmailWork, event: string, message: unkn
         ...(replyTo ? [t.message.answer] : []),
         t.message.careful,
         ...(admin ? [`${t.message.open} ${admin.replace(/\/$/, '')}/#/messages`] : []),
-        ...(turn.isLast ? [t.message.last] : []),
+        ...(turn.fullUntil !== null ? [t.message.last] : []),
       ].join('\n\n');
       await send(work, { to, subject: t.message.subject(label), text, replyTo, key: `${event}-${sent}` });
       sent++;
@@ -95,5 +95,8 @@ export async function emailTest(work: EmailWork, event: string, asked: Record<st
   const owner = await personWith(work, asked?.by, 'settings.manage');
   if (owner === null || (await takeTurn(work.db, 'email-test', event, TEST_LIMIT)) === null) return false;
   const { subject, text } = textsIn(owner.language).test(work.config.site.name);
-  return report(work, 'email', () => send(work, { to: owner.email, subject, text, key: event }));
+  const isSent = await report(work, 'email', () => send(work, { to: owner.email, subject, text, key: event }));
+  // The owner sees that it works again, so the website's own emails can go out again too.
+  if (isSent) await work.db.collection(COLLECTIONS.plugins).doc('email').update({ brokenUntil: null });
+  return isSent;
 }

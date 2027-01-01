@@ -901,6 +901,9 @@ test('an owner switches uploading on, adds a photo and a PDF on a phone, and del
   await Promise.all([page, owner, visitor].map((one) => one.context().close()));
 });
 
+const DATABASE = `http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents`;
+const AS_SERVER = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' };
+
 /** The plug-ins themselves are in firebase/test-plugins. Here the test answers in their place. */
 async function answerAs(plugin: string, problem: string | null): Promise<void> {
   const fields = {
@@ -908,10 +911,7 @@ async function answerAs(plugin: string, problem: string | null): Promise<void> {
     [problem === null ? 'workedAt' : 'failedAt']: { timestampValue: new Date().toISOString() },
   };
   const mask = Object.keys(fields).map((name) => `updateMask.fieldPaths=${name}`).join('&');
-  const address = `http://${LOCAL.host}:${LOCAL.firestorePort}/v1/projects/${DEMO.projectId}/databases/(default)/documents/plugins/${plugin}?${mask}`;
-  const saved = await fetch(address, {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }),
-  });
+  const saved = await fetch(`${DATABASE}/plugins/${plugin}?${mask}`, { method: 'PATCH', headers: AS_SERVER, body: JSON.stringify({ fields }) });
   assert.equal(saved.status, 200);
 }
 
@@ -962,6 +962,95 @@ test('an owner tests the emails, and then chooses who gets one for a new message
   await who.waitFor();
   await who.getByRole('checkbox', { name: 'Daan', checked: true }).waitFor({ state: 'attached' });
   assert.ok(!(await who.getByRole('checkbox', { name: 'Noor' }).isChecked()));
+  await page.context().close();
+});
+
+/** Answers the newest request for an email, as the plug-in does. Gives back what was asked. */
+async function answerEmail(problem: string | null): Promise<Record<string, { stringValue?: string }>> {
+  const emails = `${DATABASE}/emails`;
+  for (let tries = 0; tries < 50; tries++) {
+    const { documents = [] } = (await (await fetch(emails, { headers: AS_SERVER })).json()) as { documents?: { name: string; fields: Record<string, { stringValue?: string }> }[] };
+    const asked = documents.find(({ fields }) => fields.kind);
+    if (asked) {
+      const fields = { uid: asked.fields.uid, problem: problem === null ? { nullValue: null } : { stringValue: problem } };
+      const saved = await fetch(`${emails}/${asked.name.split('/').at(-1)}`, { method: 'PATCH', headers: AS_SERVER, body: JSON.stringify({ fields }) });
+      assert.equal(saved.status, 200);
+      return asked.fields;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Nobody asked for an email.');
+}
+
+test('an owner writes the words of an email, sees them, and sends an invitation with them', async () => {
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.noor.email);
+  await heading(page, 'Pages');
+  await page.goto(`${ADMIN}/#/settings`);
+  await page.getByRole('radio', { name: /Blaze/ }).click({ force: true });
+  await page.getByRole('button', { name: 'Send me a test email' }).click();
+  await page.getByText('Waiting for an answer…').waitFor();
+  await answerAs('email', null);
+  const own = page.getByRole('checkbox', { name: 'Own login emails and invitations' });
+  await own.waitFor({ state: 'attached' });
+  await page.getByText('Own login emails and invitations').first().click();
+  await page.getByRole('checkbox', { name: 'Own login emails and invitations', checked: true }).waitFor({ state: 'attached' });
+
+  await page.getByRole('link', { name: 'Invitation for the team' }).click();
+  await heading(page, 'Invitation for the team');
+  const look = page.getByRole('region', { name: 'What people get' });
+  await look.getByText('You are invited to help with our website.', { exact: false }).waitFor();
+  await page.getByLabel('Subject').fill('Help us <b>write</b>');
+  // What someone types is never HTML.
+  await look.getByText('Help us <b>write</b>').waitFor();
+  await checkAccessibility(page);
+  // Looking at another language first doesn't lose it.
+  await page.getByLabel('Language of the email').selectOption('nl');
+  await look.getByText('Je bent uitgenodigd', { exact: false }).waitFor();
+  await page.getByLabel('Language of the email').selectOption('en');
+  await look.getByText('Help us <b>write</b>').waitFor();
+  await page.getByRole('button', { name: 'Use this text' }).click();
+  await page.getByText('From now on, people get this text.').waitFor();
+  await page.getByRole('button', { name: 'Send me a test' }).click();
+  assert.equal((await answerEmail(null)).name?.stringValue, 'invite');
+  await page.getByText('Sent to the address you log in with.').waitFor();
+  await page.reload();
+  await look.getByText('Help us <b>write</b>').waitFor();
+  await page.getByRole('button', { name: 'Back to the standard text' }).click();
+  await look.getByText('You can help with our website').waitFor();
+  await checkAccessibility(page);
+
+  await page.goto(`${ADMIN}/#/people`);
+  await page.getByRole('button', { name: 'Invite someone' }).click();
+  await page.getByLabel('Email address').fill('sam@example.com');
+  await page.getByRole('button', { name: 'Make invitation' }).click();
+  const send = page.getByRole('button', { name: 'Send by email' });
+  await send.click();
+  await answerEmail('unavailable');
+  await page.getByText('The email didn’t go out. Share the link yourself.').waitFor();
+  await send.click();
+  assert.equal((await answerEmail(null)).kind?.stringValue, 'invite');
+  await page.getByText('The invitation is on its way to sam@example.com.').waitFor();
+  await checkAccessibility(page);
+
+  // A new password: first in our own words, and the second time from Firebase.
+  const stranger = await open();
+  await stranger.getByLabel('Email address').fill(PEOPLE.daan.email);
+  await stranger.getByRole('button', { name: 'Forgot your password?' }).click();
+  await stranger.getByRole('button', { name: 'Send me a link' }).click();
+  await heading(stranger, 'Check your email');
+  const asked = await answerEmail(null);
+  assert.equal(asked.kind?.stringValue, 'password');
+  assert.equal(asked.email?.stringValue, PEOPLE.daan.email);
+  await stranger.context().close();
+
+  // Without server functions nobody would get them, so the free plan switches them off.
+  await page.goto(`${ADMIN}/#/settings`);
+  await page.getByRole('radio', { name: /Spark/ }).click({ force: true });
+  await page.getByRole('radio', { name: /Spark/, checked: true }).waitFor({ state: 'attached' });
+  await page.waitForTimeout(500);
+  const settings = (await (await fetch(`${DATABASE}/settings/emails`, { headers: AS_SERVER })).json()) as { fields: { own: { booleanValue: boolean } } };
+  assert.equal(settings.fields.own.booleanValue, false);
   await page.context().close();
 });
 
@@ -1041,7 +1130,7 @@ for (const [name, width, height] of [['a small phone', 320, 560], ['a computer a
     const page = await open({ viewport: { width, height } });
     await logIn(page, PEOPLE.noor.email);
     await heading(page, 'Pages');
-    const screens = ['', 'pages/repairs', 'pages/about', 'pages/about/in/nl', 'pages/home/check', 'pages/home/history', 'lists/news', 'lists/bikes', 'media', 'messages', 'people', 'settings', 'menu', 'accessibility'];
+    const screens = ['', 'pages/repairs', 'pages/about', 'pages/about/in/nl', 'pages/home/check', 'pages/home/history', 'lists/news', 'lists/bikes', 'media', 'messages', 'people', 'settings', 'settings/password', 'menu', 'accessibility'];
     for (const screen of screens) {
       await page.goto(`${ADMIN}/#/${screen}`);
       await page.getByRole('heading', { level: 1 }).waitFor();

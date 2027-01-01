@@ -65,6 +65,7 @@ Only for a website where [visitors log in](nextjs.md#pages-for-members).
 Only for a website with [plug-ins](plug-ins.md).
 
 - [ ] Each one works in **Settings**. A test email arrived, and not in the spam folder.
+- [ ] With your own login emails: you chose a new password yourself with the link in one, as a team member and as a visitor.
 - [ ] No key is in the code, in a `.env` file or in a chat.
 - [ ] The account at the service belongs to your client, and asks for more than a password.
 

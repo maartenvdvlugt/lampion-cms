@@ -33,7 +33,9 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | `settings/project` | The team | Owners |
 | `settings/forms` | Everyone | Owners |
 | `settings/rebuild` | Nobody | Owners. It only holds the time, and starts a build of the website |
-| `settings/emails` | Owners | Owners. Who gets an email for each message, at most five |
+| `settings/emails` | Owners | Owners. Who gets an email for each message, at most five, and whether login emails are in our own words. That only after an email really went out |
+| `templates` | Owners | Owners. The words of those emails, as plain text with a maximum |
+| `emails` | Only whether your own request worked | Nobody changes one. Everyone can ask for a new password while our own emails are on, at most 30 times an hour together. Who logged in can ask to confirm their own address, and owners can send an invitation or a test |
 | `settings/emailTest` | Nobody | Owners. It only holds the time and their own id, and sends a test to themselves |
 | `plugins` | Owners. Only whether a plug-in works | Only the plug-in |
 | `usage` | Nobody. It counts what a plug-in did | Only the plug-in |
@@ -63,6 +65,7 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 - `firebase/test/people.test.ts`: nobody raises their own role
 - `firebase/test/people.test.ts`: only owners manage the team, whatever rights a custom role has
 - `firebase/test/team.test.ts`: someone who is removed can not come back with a link that is still open
+- `firebase/test-plugins/own-emails.test.ts`: own emails: an invitation only from who is an owner now, and only to who it is for
 
 ### 2. Read what isn't meant for you
 
@@ -141,6 +144,7 @@ What stops it: logging in gives the same answer for a wrong password, an unknown
 
 - `examples/test/admin.test.ts`: a stranger stays outside
 - `examples/test-next/next.test.ts`: a forgotten password: the same answer whether someone has an account or not
+- `firebase/test-plugins/own-emails.test.ts`: own emails: a stranger learns nothing, and nobody else gets an email
 
 What stays: Firebase tells anyone who makes a login that an address is already in use. No message of ours can hide that.
 
@@ -185,6 +189,8 @@ What stays: whoever fills the 30 places of an hour keeps real visitors out until
 
 What stops it: the key is never in the code, the database, the admin or the log. A plug-in can't be called from the internet. Only publishing or an owner starts a build, and publishing a lot in a row is one build. It only sends to the address of the service in the config, and doesn't follow when that sends it on. Emails only go to the address that someone on the team logs in with, and the plug-in looks up who is on the team right then.
 
+[Login emails in our own words](plug-ins.md#login-emails-and-invitations-in-your-own-words) are different: a stranger can ask for one. So the request only has an address, a language and a page to go back to. The email only goes to the address of a login that exists, Firebase makes the link, and the page has to be on the website or the admin. What was asked is deleted right away. The words come from an owner, and never become HTML. When the service fails or a limit is reached, Firebase's standard emails take over, so nobody can keep others from a new password this way.
+
 - `firebase/test/plugins.test.ts`: only an owner can ask to build the website again, and only that
 - `firebase/test/plugins.test.ts`: only a plug-in says whether it works, and only owners read it
 - `firebase/test-plugins/rebuild.test.ts`: rebuild: a few changes in a row are one build
@@ -193,6 +199,15 @@ What stops it: the key is never in the code, the database, the admin or the log.
 - `firebase/test-plugins/email.test.ts`: email: a test only goes to the owner who asks, and not too often
 - `firebase/test-plugins/email.test.ts`: email: every service gets the key in a header, and follows nobody
 - `firebase/test-plugins/email.test.ts`: email: says what is wrong, without the key or an address
+- `firebase/test/plugins.test.ts`: own emails: only after one really went out, and only an owner switches them on
+- `firebase/test/plugins.test.ts`: own emails: anyone can ask for a new password, at most 30 an hour, and nobody can read it
+- `firebase/test/plugins.test.ts`: own emails: while they are broken or full, and when they are off, Firebase sends its own
+- `firebase/test/plugins.test.ts`: own emails: someone confirms only their own address, and only owners invite
+- `firebase/test/plugins.test.ts`: own emails: an owner writes the words, with a maximum and nothing else
+- `firebase/test-plugins/own-emails.test.ts`: own emails: a new password, in the words of the website, only to the address of the login
+- `firebase/test-plugins/own-emails.test.ts`: own emails: the button never leads to another website
+- `firebase/test-plugins/own-emails.test.ts`: own emails: one person gets at most three an hour, and when it is full Firebase takes over
+- `packages/core/test/emails.test.ts`: emails: words from an owner never become HTML, and the button never another link
 - `firebase/test-plugins/functions.test.ts`: plug-ins: no function can be called from the internet, and each has only its own secret
 
 What stays: functions in one project share the same rights, so a mistake in one can reach the key of another. And an editor whose login is stolen can publish again and again, and use up the builds of your host.

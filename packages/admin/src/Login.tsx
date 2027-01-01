@@ -1,8 +1,9 @@
 import { FirebaseError } from 'firebase/app';
-import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { LogIn, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, Label, TextField } from 'react-aria-components';
+import { forgotPassword } from './emails.ts';
 import { ChooseLanguage } from './language.tsx';
 import { useSetup } from './setup.ts';
 import type { Texts } from './texts.ts';
@@ -19,7 +20,7 @@ function explain({ problem }: Texts['logIn'], error: unknown): string {
 
 /** `onNew` is for someone with an invitation, who doesn't have a login yet. */
 export function Login({ email: start = '', onNew }: { email?: string; onNew?: () => void }) {
-  const { auth, config, t: { logIn: t, join: { newLogin } } } = useSetup();
+  const { auth, config, db, language, t: { logIn: t, join: { newLogin } } } = useSetup();
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState(start);
   const [password, setPassword] = useState('');
@@ -42,7 +43,7 @@ export function Login({ email: start = '', onNew }: { email?: string; onNew?: ()
     setProblem('');
     try {
       if (!forgot) return await signInWithEmailAndPassword(auth, email.trim(), password);
-      await sendPasswordResetEmail(auth, email.trim()).catch((error: unknown) => {
+      await forgotPassword(auth, db, config, email.trim(), language).catch((error: unknown) => {
         if (!(error instanceof FirebaseError) || !/user-(not-found|disabled)/.test(error.code)) throw error;
       });
       setSent(true);
