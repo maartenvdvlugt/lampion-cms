@@ -195,6 +195,8 @@ export function changedDraft<Time>(
     ...next,
     // From the config, so a stored draft with another one is right again after saving.
     section: sectionOf(draft.type, type),
+    // Not in a draft from before this existed.
+    searchTitle: next.searchTitle ?? '',
     ...derived(type, next.title, next.fields),
     revision: draft.revision + 1,
     updatedAt: by.now,
@@ -258,7 +260,7 @@ export function publication<Time>(
     audience: from.audience,
     slug: from.slug,
     title: from.title,
-    searchTitle: from.searchTitle,
+    searchTitle: from.searchTitle ?? '',
     description: from.description,
     fields: from.fields,
     translations,
