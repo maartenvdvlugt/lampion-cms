@@ -105,12 +105,15 @@ Does it say "Missing or insufficient permissions" or "The security rules refused
 
 ## 6. Put the website online
 
-Any host that runs Next.js works. These have a free plan:
+Choose a host that runs Next.js:
 
 | Host | Good to know |
 | --- | --- |
 | [Netlify](https://www.netlify.com) | Free for businesses too. The free plan has a monthly limit, and the website stops for the rest of the month when it is used up |
 | [Vercel](https://vercel.com) | The free plan isn't allowed for a business or a client, only for yourself |
+| [Firebase App Hosting](https://firebase.google.com/docs/app-hosting) | Everything in one Firebase project, but it needs the pay-as-you-go plan (Blaze) with a credit card. Not tested with Lampion yet |
+
+**Why not Firebase for everything?** The free Firebase Hosting only serves finished files, and this website needs a server for preview and for new content after publishing. That is fine for the admin, in step 7. App Hosting does have a server, with an amount of free use each month. But its servers each [remember pages on their own, and forget them when they restart](https://firebase.google.com/docs/app-hosting/configure-server-caching). So visitors could see old text again after you publish. In January 2027, Next.js 16 also wasn't in its [list of supported versions](https://firebase.google.com/docs/app-hosting/frameworks-tooling).
 
 With Netlify:
 
