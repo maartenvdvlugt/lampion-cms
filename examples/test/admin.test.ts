@@ -118,7 +118,15 @@ for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] 
     await page.getByText('next day').waitFor();
     assert.equal(await page.getByLabel('Friday, closes at').getAttribute('aria-invalid'), 'false');
     assert.equal(await page.getByLabel('Saturday, closes at').getAttribute('aria-invalid'), 'true');
-    await page.getByText('2 changes not published').first().waitFor();
+    // Only a country isn't an address yet, but the choice stays.
+    const street = page.getByLabel('Street and number');
+    await street.fill('');
+    await page.getByLabel('City').fill('');
+    await page.getByLabel('Country').selectOption('Belgium');
+    assert.equal(await page.getByLabel('Country').inputValue(), 'BE');
+    await street.fill(`Kade ${name.length}`);
+    await page.getByLabel('Postal code').fill('9000');
+    await page.getByText('3 changes not published').first().waitFor();
     await page.getByText('Saved', { exact: true }).waitFor();
     await checkAccessibility(page);
 
@@ -127,6 +135,11 @@ for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] 
     await heading(page, 'Check your changes to Contact');
     assert.equal(await page.getByRole('button', { name: 'Publish' }).count(), 0);
     await checkAccessibility(page);
+    await page.getByRole('link', { name: 'City is empty.' }).click();
+    await page.locator('#part-fields-address').getByText('City is empty.').waitFor();
+    assert.equal(await page.getByLabel('City').getAttribute('aria-invalid'), 'true');
+    await page.getByLabel('City').fill('Gent');
+    await page.getByRole('link', { name: 'Check and publish' }).click();
     await page.getByRole('link', { name: 'Saturday closes before it opens.' }).click();
     await page.locator('#part-fields-hours').getByText('Saturday closes before it opens.').waitFor();
     await page.getByLabel('Saturday, closes at').selectOption(name === 'phone' ? '15:00' : '14:00');
@@ -138,6 +151,9 @@ for (const [name, options] of [['computer', {}], ['phone', devices['iPhone 13'] 
 
     await page.goto(`${WEBSITE}/contact`);
     await page.getByRole('link', { name: phone }).waitFor();
+    await page.getByText(`Kade ${name.length}\n9000 Gent\nBelgium`).waitFor();
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '');
+    assert.deepEqual([data['@type'], data.name, data.address.addressCountry], ['LocalBusiness', 'Kade Cycles', 'BE']);
     await checkAccessibility(page);
     await page.context().close();
   });

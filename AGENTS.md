@@ -45,7 +45,7 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
    - paths and kinds of files: `packages/core/src/media.ts` and `storage.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
-5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content.
+5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **Storage rules can do two database lookups per check.** A custom role already uses both.
 8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.

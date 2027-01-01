@@ -42,6 +42,7 @@ test('problems: explained in words that say where it is', () => {
     'Phone number can only have numbers and + ( ) - . /',
     'Email address isn’t a complete email address.',
   ]);
+  assert.deepEqual(problemsOf('contact', { heading: 'Hi', address: { street: 'Kade 1' } }), ['City is empty.']);
   assert.deepEqual(problemsOf('repairs', { heading: ' ', prices: [{ id: 'a', name: 'Tyre', price: '1' }, { id: 'b', name: 'Chain' }] }), [
     'Heading is empty.',
     'Price list, row 2: Price is empty.',

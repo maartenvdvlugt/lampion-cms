@@ -3,6 +3,7 @@
  * The admin builds its screens from it, and the website reads content with it.
  */
 import { CURRENCY, type Fields } from './fields.ts';
+import { DESCRIBES, type Describes } from './describes.ts';
 import { LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
@@ -29,6 +30,13 @@ export interface ContentType<F extends Fields = Fields> {
   section?: string;
   /** Who may see a new item, until the editor changes it. Without it: everyone. */
   audience?: KnownAudience;
+  /** What the title of an item is called, such as "Name" or "Question". Without it: "Title". */
+  titleLabel?: string;
+  /**
+   * What the items are, for search engines and AI assistants: `'product'` or `'event'`.
+   * `structuredData` uses it. See docs/ready-made-sets.md.
+   */
+  describes?: Describes;
   /**
    * The order of a list on the website.
    *
@@ -130,8 +138,14 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     }
     if (typeof type.order === 'object') {
       const kind = Object.hasOwn(type.fields, type.order.field) ? type.fields[type.order.field]?.kind : undefined;
-      if (kind !== 'date' && kind !== 'number' && kind !== 'text') {
+      if (kind !== 'date' && kind !== 'dateTime' && kind !== 'number' && kind !== 'text') {
         mistakes.push(`${at}.order uses "${type.order.field}", but that must be a date, number or text field of this type.`);
+      }
+    }
+    for (const [field, kind] of Object.entries(type.describes === undefined ? {} : DESCRIBES[type.describes])) {
+      const own = Object.hasOwn(type.fields, field) ? type.fields[field] : undefined;
+      if (own !== undefined && own.kind !== kind) {
+        mistakes.push(`${at}.fields.${field} must be a ${kind} field, because this type describes a ${type.describes}. Give it another name, or leave out "describes".`);
       }
     }
     checkFieldNames(type.fields, `${at}.fields`, mistakes);
