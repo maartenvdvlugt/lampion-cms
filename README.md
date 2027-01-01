@@ -49,7 +49,11 @@ See the [complete example](examples/bike-shop/lampion.config.ts) and [all the ki
 
 You need [Node.js](https://nodejs.org) 24.12 or newer, and [Java](https://adoptium.net) 25 or newer. Java runs Firebase's test version on your own computer. You don't need a Firebase account, and nothing leaves your computer.
 
+Check what you have with `node -v` and `java -version`.
+
 ```sh
+git clone https://github.com/maartenvdvlugt/lampion-cms
+cd lampion-cms
 npm install
 npm start
 ```

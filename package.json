@@ -10,9 +10,9 @@
     "packages/*"
   ],
   "scripts": {
-    "start": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node examples/start.ts\"",
+    "start": "node examples/check-setup.js && firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node examples/start.ts\"",
     "typecheck": "tsc",
-    "test": "npm run typecheck && npm run test:core && npm run test:rules && npm run test:admin",
+    "test": "node examples/check-setup.js && npm run typecheck && npm run test:core && npm run test:rules && npm run test:admin",
     "test:core": "node --test \"packages/*/test/*.test.ts\"",
     "test:rules": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only firestore,storage \"node --test --test-timeout=20000 --test-concurrency=1 firebase/test/*.test.ts\"",
     "test:admin": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node --test --test-timeout=60000 examples/test/*.test.ts\""
