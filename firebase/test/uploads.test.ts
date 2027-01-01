@@ -1,0 +1,141 @@
+/** The Media screen and the bin of the admin, against the real security rules. */
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { collection, getDocs, query, updateDoc, doc, where } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
+import { DOWNLOADS, IMAGES } from '../../packages/core/src/media.ts';
+import type { Draft } from '../../packages/core/src/index.ts';
+import { checkStorage, deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, upload, usesOf, type Kind, type Ready } from '../../packages/admin/src/media.ts';
+import { deleteForGood, NotWhatWasChecked } from '../../packages/admin/src/store.ts';
+import bikeShop from '../../examples/bike-shop/lampion.config.ts';
+import { as, clearPhotos, draftBy, edited, no, now, publish, put, read, remove, see, setUp, storageAs, withoutRules, yes } from './helpers.ts';
+
+setUp();
+beforeEach(clearPhotos);
+
+const files = (who: string) => storageAs(who) as unknown as FirebaseStorage;
+const ready = (kind: Kind = 'jpg'): Ready => ({ blob: new Blob(['photo']), kind, width: 800, height: 600 });
+const words = { name: 'canal', alt: ' A bike ', decorative: false };
+const add = (who = 'editor', audience = 'public') => upload(files(who), as(who), who, audience, ready(), words);
+/** Then a query is enough to find the pages that use a file. */
+const oneLanguage = { ...bikeShop, site: { ...bikeShop.site, otherLanguages: {} } };
+const ID = 'n'.repeat(32);
+const note = (who = 'editor', wrong: object = {}) => ({
+  audience: 'public', kind: 'jpg', name: 'x', alt: 'x', decorative: false, width: 800, height: 600, size: 10, createdAt: now(), createdBy: who, ...wrong,
+});
+
+test('uploading stores the file and what is known about it', async () => {
+  const one = await add();
+  await yes(storageAs('owner').ref(pathOfUpload(one)).getMetadata());
+  const { createdAt, ...known } = await read<Record<string, unknown>>(`media/${one.id}`);
+  assert.ok(createdAt);
+  assert.deepEqual(known, {
+    audience: 'public', kind: 'jpg', name: 'canal', alt: 'A bike', decorative: false, width: 800, height: 600, size: 5, createdBy: 'editor',
+  });
+  await no(add('member'));
+  await no(add('sly'));
+});
+
+test('notes about files: the team reads them, and only people who edit content write them', async () => {
+  await yes(put(as('editor'), `media/${ID}`, note()));
+  await yes(see(as('writer'), `media/${ID}`));
+  for (const who of ['nobody', 'member', 'gold']) {
+    await no(see(as(who), `media/${ID}`));
+    await no(getDocs(collection(as(who), 'media')));
+    await no(put(as(who), `media/${'m'.repeat(32)}`, note(who)));
+  }
+  await no(put(as('sly'), `media/${'m'.repeat(32)}`, note('sly')));
+});
+
+test('notes about files: the same kinds as in the content, and nothing strange', async () => {
+  for (const [i, kind] of [...IMAGES, ...DOWNLOADS].entries()) {
+    await yes(put(as('editor'), `media/${String(i).repeat(32)}`, note('editor', { kind, width: null, height: null })));
+  }
+  const wrong = [
+    { kind: 'svg' }, { audience: '../x' }, { name: 1 }, { name: 'x'.repeat(201) }, { alt: 'x'.repeat(1001) }, { decorative: 'no' },
+    { width: 0 }, { height: '1' }, { size: 5 * 1024 * 1024 + 1 }, { createdBy: 'owner' }, { createdAt: new Date(0) }, { extra: 1 },
+  ];
+  for (const part of wrong) await no(put(as('editor'), `media/${ID}`, note('editor', part)));
+  const { alt, ...incomplete } = note();
+  await no(put(as('editor'), `media/${ID}`, incomplete));
+  await no(put(as('editor'), 'media/short', note()));
+});
+
+test('only the words of a file can change', async () => {
+  const one = await add();
+  await describeUpload(as('editor'), one.id, { alt: 'A red bike' });
+  assert.equal((await read<{ alt: string }>(`media/${one.id}`)).alt, 'A red bike');
+  for (const change of [{ audience: 'members' }, { kind: 'pdf' }, { createdBy: 'owner' }, { alt: 1 }]) {
+    await no(updateDoc(doc(as('editor'), 'media', one.id), change));
+  }
+  await no(describeUpload(as('member'), one.id, { alt: 'x' }));
+});
+
+test('a file that is used stays, in a draft and on the website', async () => {
+  const one = await add('owner');
+  const path = pathOfUpload(one);
+  const before = await read<Draft>('drafts/home');
+  await put(as('editor'), 'drafts/home', await edited('home', 'editor', { fields: { ...before.fields, photo: imageFrom(one) } }));
+  await assert.rejects(deleteUpload(files('owner'), as('owner'), oneLanguage, one), StillUsed);
+  await publish(as('editor'), 'editor', 'home');
+  await put(as('editor'), 'drafts/home', await edited('home', 'editor', { fields: { ...before.fields, photo: null } }));
+  // Gone from the draft, but visitors still see it.
+  assert.deepEqual((await usesOf(as('owner'), oneLanguage, path)).map(({ type }) => type), ['home']);
+  await assert.rejects(deleteUpload(files('owner'), as('owner'), oneLanguage, one), StillUsed);
+  await yes(storageAs('owner').ref(path).getMetadata());
+
+  await publish(as('editor'), 'editor', 'home');
+  await no(deleteUpload(files('editor'), as('editor'), oneLanguage, one));
+  await no(remove(as('editor'), `media/${one.id}`));
+  await deleteUpload(files('owner'), as('owner'), oneLanguage, one);
+  await assert.rejects(async () => storageAs('owner').ref(path).getMetadata(), { code: 'storage/object-not-found' });
+  assert.equal(await read(`media/${one.id}`), undefined);
+});
+
+test('a file that only a translation uses, stays too', async () => {
+  const one = await add('owner');
+  const path = pathOfUpload(one);
+  await withoutRules(async (db) => {
+    const draft = await read<Draft>('drafts/home');
+    await updateDoc(doc(db, 'drafts', 'home'), { translations: { nl: { ...draft, files: [path] } } });
+  });
+  assert.equal((await usesOf(as('owner'), bikeShop, path)).length, 1);
+});
+
+test('deleting works again after a try that stopped halfway', async () => {
+  const one = await add('owner');
+  await storageAs('owner').ref(pathOfUpload(one)).delete();
+  await deleteUpload(files('owner'), as('owner'), bikeShop, one);
+  assert.equal(await read(`media/${one.id}`), undefined);
+});
+
+test('Settings can tell whether Firebase stores files for the team', async () => {
+  await yes(checkStorage(files('owner')));
+  await no(checkStorage(files('nobody')));
+});
+
+test('the bin: an owner empties it for good, with the history', async () => {
+  const versions = async () => {
+    let count = 0;
+    await withoutRules(async (db) => {
+      count = (await getDocs(query(collection(db, 'versions'), where('item', '==', 'bin')))).size;
+    });
+    return count;
+  };
+  await put(as('editor'), 'drafts/bin', draftBy('editor', 'news', { title: 'Old' }));
+  await publish(as('editor'), 'editor', 'bin');
+  // On the website, so not in the bin.
+  await assert.rejects(deleteForGood(as('owner'), 'bin'), NotWhatWasChecked);
+  assert.equal(await versions(), 1);
+
+  await withoutRules(async (db) => {
+    await remove(db, 'published/bin');
+    await updateDoc(doc(db, 'drafts', 'bin'), { deletedAt: now() });
+  });
+  await no(deleteForGood(as('editor'), 'bin'));
+  assert.equal(await versions(), 1);
+  await deleteForGood(as('owner'), 'bin');
+  assert.equal(await versions(), 0);
+  assert.equal(await read('drafts/bin'), undefined);
+  assert.ok(await read('versions/first-home'));
+});

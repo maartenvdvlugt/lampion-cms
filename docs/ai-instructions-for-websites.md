@@ -12,6 +12,7 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 ### Describe content in `lampion.config.ts`
 
 - `defineConfig({ site, types })`. A type has `label`, `amount` ('one' or 'many'), `path`, `fields`, and optionally `about`, `section`, `audience` ('public' or 'members') and `order`.
+- `photos` in the config lists photos of the website that editors can choose: `{ address: '/photos/shop.jpg', alt: 'Our shop' }`. Always write the `alt`.
 - `path` is '/contact' for one page, and must end in '/:slug' for many.
 - A blog needs two types: one for the page with the list ('/blog'), and one for the items ('/blog/:slug').
 - `order` is for many: 'title', 'by hand', or { field: 'date', first: 'highest' } for the newest first.
@@ -53,6 +54,7 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Write addresses with `formatsOf(config, item.language).address(address)`, one line each, and dates with time with `.dateTime(value)`. Use `phoneLink(phone)` for the link of a phone number.
 - `dateTime` values have no time zone. To compare one with now, use `momentOf(value, config.site.timeZone)`, and never `new Date(value)`.
 - For search engines, put `structuredData(config, item)` in `<script type="application/ld+json">`. This text is made safe for a script, so here `dangerouslySetInnerHTML` is allowed. Don't write structured data yourself.
+- Without `@lampion-cms/next`, the address of a photo or file is `image.address` when `image.source` is 'address', and otherwise `uploadAddress(storageBucket, image.path)`. Give it also as `addressOfUpload` to `structuredData`.
 - Use `alt=""` when `image.decorative` is true, and otherwise `image.alt`.
 - The title of the page is the only `<h1>`. Headings in rich text start at level 2.
 - Public content belongs in the HTML, so that search engines and AI assistants can read it. Content for members loads in the browser after login, and never goes in the HTML or the sitemap.

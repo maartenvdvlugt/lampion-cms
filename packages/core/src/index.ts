@@ -51,7 +51,7 @@ export {
   pathIn,
 } from './languages.ts';
 export { safeImageAddress, safeLink } from './links.ts';
-export { audienceOfUpload, uploadAddress, type Download, type Image } from './media.ts';
+export { audienceOfUpload, uploadAddress, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export { isObject, type Parsed, type Problem, type ProblemCode } from './problems.ts';

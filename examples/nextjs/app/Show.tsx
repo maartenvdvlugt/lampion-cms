@@ -23,6 +23,9 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
           <Fact item={item} />
           {(item.type === 'home' || item.type === 'repairs' || item.type === 'bikesPage' || item.type === 'clubPage') && <p>{item.fields.text}</p>}
           {item.type === 'contact' && <Contact item={item} />}
+          {'leaflet' in item.fields && item.fields.leaflet && (
+            <p><a href={lampion.fileAddress(item.fields.leaflet) ?? undefined}>{item.fields.leaflet.label || 'Leaflet'}</a></p>
+          )}
         </div>
         {'photo' in item.fields && <Photo image={item.fields.photo} first />}
       </section>

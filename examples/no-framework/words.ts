@@ -1,6 +1,7 @@
 /** The words of the website itself. What an editor writes comes from Lampion. */
 const en = {
-  pages: { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News', clubPage: 'Club' },
+  pages: { home: 'Home', repairs: 'Repairs', about: 'About us', contact: 'Contact', bikesPage: 'Bikes', newsPage: 'News' },
+  club: 'Club',
   menu: 'Main',
   languages: 'Languages',
   missing: 'This page isn’t on the website',
@@ -9,9 +10,11 @@ const en = {
   hours: 'Opening hours',
   times: (from: string, to: string) => `${from} to ${to}`,
   closed: 'closed',
+  leaflet: 'Leaflet',
 };
 const nl: typeof en = {
-  pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws', clubPage: 'Club' },
+  pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws' },
+  club: 'Club',
   menu: 'Hoofdmenu',
   languages: 'Talen',
   missing: 'Deze pagina staat niet op de website',
@@ -20,5 +23,6 @@ const nl: typeof en = {
   hours: 'Openingstijden',
   times: (from, to) => `${from} tot ${to}`,
   closed: 'gesloten',
+  leaflet: 'Folder',
 };
 export const wordsIn = (language: string): typeof en => (language === 'nl' ? nl : en);

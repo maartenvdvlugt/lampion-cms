@@ -26,6 +26,7 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
   type Transaction,
 } from 'firebase/firestore';
@@ -152,6 +153,24 @@ export const setInBin = (db: Firestore, config: Config, item: string, uid: strin
     if (inBin && isLive) transaction.delete(live);
     return draft;
   }));
+
+/**
+ * Out of the bin and gone, with its whole history. Only owners can. The history goes first:
+ * without the item nobody would find it any more.
+ */
+export async function deleteForGood(db: Firestore, item: string): Promise<void> {
+  const place = doc(db, COLLECTIONS.drafts, item);
+  // Someone may have put it back just now. Then the history has to stay.
+  if (!((await getDoc(place)).data() as Draft | undefined)?.deletedAt) throw new NotWhatWasChecked();
+  for (;;) {
+    const some = await getDocs(query(collection(db, COLLECTIONS.versions), where('item', '==', item), limit(200)));
+    if (some.empty) break;
+    const batch = writeBatch(db);
+    for (const version of some.docs) batch.delete(version.ref);
+    await batch.commit();
+  }
+  await deleteDoc(place);
+}
 
 /** The order that an editor made by hand. Refused when someone else changed it in the meantime. */
 export const publishOrder = (db: Firestore, config: Config, type: string, ids: string[], from: string[]): Promise<void> =>

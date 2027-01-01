@@ -10,9 +10,9 @@ import { useSetup } from './setup.ts';
 import { Action, useBin } from './ui.tsx';
 
 const ICONS: Record<Block['type'], LucideIcon> = { text: AlignLeft, image: Photo, quote: Quote, button: MousePointerClick };
-/** Photos come with the Media screen. */
 const NEW = {
   text: (id: string): Block => ({ id, type: 'text', parts: [] }),
+  image: (id: string): Block => ({ id, type: 'image', image: null, caption: '' }),
   quote: (id: string): Block => ({ id, type: 'quote', text: '', source: '' }),
   button: (id: string): Block => ({ id, type: 'button', label: '', link: null }),
 };
@@ -46,7 +46,7 @@ export function Blocks({ id, labelledBy, describedBy, invalid, value, onChange }
     const block = NEW[type](crypto.randomUUID());
     // `value`, not `blocks`: an empty text at the top is of no use once there is something else.
     onChange([...value, block]);
-    focus(`[data-block="${block.id}"] :is([role="textbox"], textarea, input)`);
+    focus(`[data-block="${block.id}"] :is([role="textbox"], textarea, input, .btn)`);
   };
   const move = (from: number, step: -1 | 1) => {
     const block = blocks[from];
@@ -128,7 +128,7 @@ export function Blocks({ id, labelledBy, describedBy, invalid, value, onChange }
                   value={block.image}
                   onChange={(image) => change({ ...block, image })}
                 />
-                <Line label={t.block.caption} value={block.caption} onChange={(caption) => change({ ...block, caption })} />
+                {block.image && <Line label={t.block.caption} value={block.caption} onChange={(caption) => change({ ...block, caption })} />}
               </>
             )}
           </section>

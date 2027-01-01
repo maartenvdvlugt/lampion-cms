@@ -18,7 +18,7 @@ export default async function Layout({ params, children }: { params: Params; chi
   const pages = await Promise.all(PAGES.map(async (name) => [(await lampion.one(name, lang))?.path, words.pages[name]] as const));
   const links = pages.flatMap(([path, label]) => (path ? [[path, label] as const] : []));
   // Only members can see this page, so Lampion doesn't say here whether it exists. It is only in English.
-  if (lang === 'en') links.push(['/club', words.pages.clubPage]);
+  if (lang === 'en') links.push(['/club', words.club]);
   return (
     <html lang={lang} dir={dir}>
       <body>
