@@ -10,6 +10,11 @@ updates:
     groups:
       all:
         patterns: ["*"]
+    # Keep these types at the oldest Node.js version we support (see engines in package.json).
+    # Newer types would let us use things that don't exist there.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
