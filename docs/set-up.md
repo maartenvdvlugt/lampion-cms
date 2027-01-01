@@ -148,6 +148,7 @@ Automatic checks find only some accessibility problems. Lighthouse, in the devel
 
 - **The look:** `app/Show.tsx` and `app/website.css`. See [Lampion in a Next.js website](nextjs.md).
 - **What can be changed:** `lampion.config.ts`. See [the content model](content-model.md). Run `npm run deploy:admin` after a change, so that the admin knows it too.
+- **Pages for members:** visitors can sign up and log in. See [Pages for members](nextjs.md#pages-for-members).
 - **AI tools:** the new website has an `AGENTS.md` that explains Lampion to them.
 
 ## 10. Hand it over

@@ -27,6 +27,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content with `fetch`, for any website. Only uses `core` |
+| `packages/visitors` | Visitors who sign up and log in on the website, in their browser. Uses Firebase's login. Every word is in `texts.ts` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
@@ -54,8 +55,9 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
 5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
-7. **Storage rules can do two database lookups per check.** A custom role already uses both.
-8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+7. **What is for members never goes where others can get it**: not in HTML, a cache, the sitemap, structured data, search or the preview. The website reads it only with `forMember`, and never keeps the answer.
+8. **Storage rules can do two database lookups per check.** A custom role already uses both.
+9. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
 
 ## Languages
 

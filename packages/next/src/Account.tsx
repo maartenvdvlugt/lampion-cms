@@ -12,7 +12,7 @@ export interface AccountFormProps {
   texts: AccountTexts;
 }
 
-const MIN_PASSWORD = 10; // The same as in packages/visitors. That one is only loaded later.
+const MIN_PASSWORD = 12; // The same as in packages/visitors. That one is only loaded later.
 
 /** The page someone came from. Only on this website, so a link can't send them somewhere else. */
 function cameFrom(): string | null {

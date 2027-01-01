@@ -8,7 +8,8 @@ Every package we use can break, stop or be hijacked, and its own packages can to
 | --- | --- |
 | `packages/core` | None |
 | `packages/website` | None. It reads Firebase with `fetch`, so visitors never download the Firebase package |
-| `packages/next` | None of its own. It uses the `next` and `react` that your website already has |
+| `packages/visitors` | `firebase`, for the login. Never build login yourself. Visitors only download it on the account page, and on a page for members after they logged in |
+| `packages/next` | None of its own. It uses the `next` and `react` that your website already has, and `packages/visitors` |
 
 ## What the admin uses
 

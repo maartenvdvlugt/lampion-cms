@@ -87,6 +87,69 @@ If that message gets lost, the website looks for new content by itself every hou
 
 The address for this has no password, on purpose: a password in the admin would be readable by anyone. It only accepts the admin, but someone can pretend to be it. All they reach is that the website reads its public content again.
 
+## Pages for members
+
+Visitors can sign up and log in, and then see pages that nobody else can. Firebase does the login itself. The [security rules](security-rules.md) decide what each visitor may read.
+
+Add the address of the account page to your config. Then a type can be for members:
+
+```ts
+// lampion.config.ts
+visitors: { account: '/account' },
+types: {
+  club: { label: 'Club', amount: 'one', path: '/club', audience: 'members', fields: {} },
+},
+```
+
+`createLampion` now also needs the `apiKey` of your Firebase project. Then there are four files:
+
+| File | What it does |
+| --- | --- |
+| `app/members.tsx` | Shows a page to one member |
+| `app/[[...path]]/not-found.tsx` | Put `<lampion.MembersOnly show={showForMember}>` around what is there |
+| `app/[[...path]]/page.tsx` | Shows `<lampion.Account params={params} />` when `await lampion.isAccount(params)` is true |
+| `app/lampion/file/route.ts` | One line. For photos and files on these pages |
+
+Copy them from [the example](../examples/nextjs/app), and read `app/members.tsx`:
+
+```tsx
+'use server';
+export const showForMember: ShowForMember = async (token, path) => {
+  const member = lampion.forMember(token);
+  const item = await member.at(path);
+  return item && { title: item.title, page: <Show item={item} member={member} /> };
+};
+```
+
+`member.one` and `member.many` give what is only for members. `lampion.one` and `lampion.many` never do, so a list for everyone can't show a title that is for members.
+
+Put a link to `/account` in your header or footer. The form has no look of its own: everything is inside `.lampion-account`. To change its words, give `accountTexts: { en: { signUp: 'Join the club' } }` to `createLampion`. English and Dutch are there. For another language, give all of them.
+
+In the Firebase console, under **Authentication**, **Settings**, **Authorized domains**, add the domain of your website. Then the link in Firebase's emails brings visitors back to it. Until an owner opens it in the admin, nobody can sign up.
+
+### What is remembered, and what isn't
+
+Your website is made before anyone logs in, and every visitor gets the same HTML. So that HTML never has anything for members. It is the page for "not found", and it doesn't say whether there is a page at this address. After someone logs in, their browser asks for the page with their own login.
+
+- **Next.js and your host never keep a page for members.** Each answer is for one visitor. Don't use `'use cache'`, `unstable_cache` or `force-cache` for anything that comes from `forMember`.
+- **They aren't in** the sitemap, structured data, titles, descriptions or what social media show.
+- **Each view reads Firebase**, while a public page is remembered. On the free plan, 50,000 reads a day are free.
+- **Switching off someone's access works for the next page they open.** What is already on their screen stays there.
+- **Did a public page become members-only?** Publishing tells your website, and the page is gone at once. If that message gets lost, it stays for up to `refreshAfter`: an hour. Search engines and other websites can keep their own copy for longer.
+
+### Photos and files on these pages
+
+`<Photo>`, `<RichText>` and `<FileLink file={...} />` also work for uploads that are only for members. The browser gets them through `/lampion/file` with the login of the visitor, and nothing keeps them. So they load a bit later than other photos. In the preview you see only their description.
+
+`lampion.fileAddress` gives null for such a file, because there is no address that works on its own. These photos are **not** protected, whatever the page:
+
+- files of your website itself, such as `/photos/shop.jpg`, and photos from another website
+- an upload that was added while the page was for everyone. Upload it again after the page becomes members-only.
+
+### Your own login on the website
+
+Someone on the team can't log in on the website with the same login. Every script on your website, such as one for statistics, can use the login of who is logged in there. For a visitor that gives access to some pages, but for an owner it would give away the admin. Use another email address to look around as a visitor.
+
 ## Preview
 
 The admin opens your website in a frame and hands over the draft. Nothing is stored, and visitors never see it. `<Preview>` in the layout takes care of it. Put it around the "not found" page too, as in the example, so that a new item can be previewed.
@@ -97,7 +160,7 @@ The admin opens your website in a frame and hands over the draft. Nothing is sto
 - **The admin is a separate app, on [its own address](hosting-the-admin.md).** Not a page of this website.
 - **Old addresses use a temporary redirect.** Browsers remember a permanent one forever, and then an item that gets its old address back can't be opened.
 - **"Not found" needs JavaScript to show its text.** That is how Next.js works. Visitors see it, and search engines only need the status 404, which is there.
-- **Pages for members aren't there yet.** They stay out of the website, the lists and the sitemap.
+- **The status of a page for members is 404**, also for a member who can read it. That is right for search engines. Does your host have its own page for a 404? Then switch that off.
 
 ## Another framework
 

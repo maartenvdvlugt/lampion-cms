@@ -14,7 +14,7 @@ A type is one page, or a kind of item you have many of.
 | `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
 | `paths` | The address in other languages. See [Languages and regions](languages.md) |
 | `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
-| `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in |
+| `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in. Needs `visitors: { account: '/account' }` in the config. See [Pages for members](nextjs.md#pages-for-members) |
 | `order` | The order of a list on the website. See [Lists](#lists) |
 | `itemLabel` | What one item of a list is called, such as "post". The admin makes "New post" of it |
 | `titleLabel` | What the title of an item is called, such as "Name". Without it: "Title" |

@@ -96,7 +96,7 @@ export interface Visitors {
 }
 
 /** Firebase itself allows 6, which is easy to guess. */
-export const MIN_PASSWORD = 10;
+export const MIN_PASSWORD = 12;
 
 const all = new Map<string, Visitors>();
 /** The same one every time, because a page can have several parts that need it. */

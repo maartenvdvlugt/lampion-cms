@@ -34,12 +34,14 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 
 ### With Next.js
 
-- Everything goes through `lampion` from `lampion.ts`, made with `createLampion` from `@lampion-cms/next`. Don't read Firestore yourself, and don't add the `firebase` package to the website.
+- Everything goes through `lampion` from `lampion.ts`, made with `createLampion` from `@lampion-cms/next`. Don't read Firestore yourself, and don't add the `firebase` package to the website yourself.
 - `lampion.find(params)` in `app/[[...path]]/page.tsx` gives the item at the address. A new type of page needs no new route: give the type a `path`, and show it where the other types are shown.
 - `lampion.one('contact')` can be null. `lampion.many('news', { language, limit })` is already sorted.
 - Show rich text with `<RichText blocks>`, photos with `<Photo image>`, and add `<StructuredData item>` to each page.
 - Don't write a title, description, sitemap, canonical or hreflang yourself. `lampion.metadata(item, { title })` and `lampion.sitemap()` do it.
 - Keep `<Preview>` around the page in the layout, and keep `app/lampion/refresh/route.ts`. Without them, Preview and publishing stop working well in the admin.
+- Pages for members: set `visitors: { account: '/account' }` in the config and `audience: 'members'` on the type, and follow "Pages for members" in docs/nextjs.md of Lampion. Read them only with `lampion.forMember(token)` in `app/members.tsx`. Never cache what comes from it, and never read it in a layout, a page, `generateMetadata` or a route that is the same for everyone.
+- Don't build your own login form, and don't check in the browser who may see something. The security rules decide.
 - Don't add a secret to `refresh`, and don't use `output: 'export'`.
 
 ### Without Next.js

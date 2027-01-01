@@ -69,7 +69,7 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 7. Open **People** and invite someone. Nothing is really sent: the test version keeps the email to confirm the address, and prints its link in your terminal.
 8. Open **Settings**, choose **Blaze** and switch on uploading. Then add a photo in **Media**. Here it is free: nothing is sent to Google.
 
-The website is plain HTML. To see the same one [made with Next.js](docs/nextjs.md), use `npm run start:next` instead.
+The website is plain HTML. To see the same one [made with Next.js](docs/nextjs.md), use `npm run start:next` instead. That one also has pages for members. Open **Club** and log in as `mila@example.com`, with the same password as the owner. Sem (`sem@example.com`) is still waiting.
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
