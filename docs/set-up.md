@@ -31,11 +31,11 @@ Lampion isn't on npm yet, so you get it from GitHub:
 ```sh
 git clone https://github.com/maartenvdvlugt/lampion-cms
 cd lampion-cms
-npm install
+npm run newest
 npm run new -- ../my-website
 ```
 
-It asks for the name of the website and the Project ID. Then:
+`npm run newest` gets the newest release, and its packages. `npm run new` asks for the name of the website and the Project ID. Then:
 
 ```sh
 cd ../my-website

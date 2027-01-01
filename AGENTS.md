@@ -11,7 +11,8 @@ npm start             # example website and admin, with Firebase's test version
 npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
 npm run update        # gives a website made with "npm run new" this version
-npm run release       # a new version, in every package and in updates.json
+npm run newest        # the newest release, for who uses Lampion. Work on Lampion from main
+npm run release       # a new version. Merging it releases it, so only when asked
 npm run docs          # docs.lampion.dev on your own computer
 npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
@@ -120,5 +121,7 @@ Every text of the admin goes in `packages/admin/src/texts.ts`, also labels for s
 A button says what happens. An error says what is wrong and how to fix it. Lampion aims for WCAG 2.2 level AA, in the admin and in the HTML it makes.
 
 ## Pull requests
+
+Does someone who uses Lampion notice the change? Then add a line to `CHANGELOG.md`, under "Not released yet".
 
 Keep them small. Explain in plain language what changes for the people who use Lampion, and point out what deserves a careful look.

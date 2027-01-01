@@ -19,8 +19,8 @@ const at = (file: string) => join(folder, file);
 const manifest = existsSync(at('package.json')) ? readJson(at('package.json')) : {};
 const had = /^file:lampion\/lampion-cms-core-(.+)\.tgz$/.exec(manifest.dependencies?.['@lampion-cms/core'] ?? '')?.[1];
 if (!isVersion(had)) stop(`${folder} isn't a website made with "npm run new".`);
-if (had === VERSION) stop(`This website has version ${VERSION} already. Is there a newer one? Then run "git pull" and "npm install" here first.`);
-if (isOlder(VERSION, had)) stop(`This website has version ${had}, and this folder only ${VERSION}. Run "git pull" here first.`);
+if (had === VERSION) stop(`This website has version ${VERSION} already. Is there a newer one? Then run "npm run newest" here first.`);
+if (isOlder(VERSION, had)) stop(`This website has version ${had}, and this folder only ${VERSION}. Run "npm run newest" here first.`);
 
 console.log(`\n  Updating from ${had} to ${VERSION}. One moment.`);
 // First make everything, so a mistake leaves the website as it was.
