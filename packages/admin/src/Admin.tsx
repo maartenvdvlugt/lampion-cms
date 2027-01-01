@@ -1,6 +1,6 @@
 /** The frame around every screen: side menu on a computer, bottom menu on a phone. */
 import { signOut } from 'firebase/auth';
-import { ExternalLink, FileText, LayoutList, LifeBuoy, LogOut, Menu, Newspaper } from 'lucide-react';
+import { ExternalLink, FileText, LayoutList, LifeBuoy, LogOut, Menu, Newspaper, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
@@ -9,6 +9,7 @@ import { Edit } from './Edit.tsx';
 import type { Page } from './editing.ts';
 import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
+import { People } from './People.tsx';
 import { Pages } from './Pages.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
@@ -19,12 +20,13 @@ import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
 type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' };
 
-export function Admin({ uid }: { uid: string }) {
+export function Admin({ uid, role }: { uid: string; role: string }) {
+  const isOwner = role === 'owner';
   const { auth, config, db, t, tellWebsite } = useSetup();
   const desk = useMemo(() => new Desk(db, config, uid, tellWebsite), [config, db, uid, tellWebsite]);
   const { pages, lists } = desk;
   const hash = useHash();
-  const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type));
+  const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type), isOwner);
   const open = 'place' in route ? desk.page(route.place) : undefined;
   const list = desk.list('place' in route ? route.place.type : route.screen === 'list' ? route.list : '');
   /** What just happened to a page or item, until the editor goes somewhere else. */
@@ -83,6 +85,14 @@ export function Admin({ uid }: { uid: string }) {
     </>
   );
 
+  /** Apart from the content. The security rules decide who can really do this. */
+  const manageLinks = isOwner && (
+    <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
+      <Users className="ic" aria-hidden />
+      {t.people.title}
+    </a>
+  );
+
   const chooseLanguage = (
     // Without a connection it still changes here, and Firebase saves it later.
     <ChooseLanguage onChoose={(language) => void saveLanguage(db, uid, language).catch(() => {})} />
@@ -96,6 +106,8 @@ export function Admin({ uid }: { uid: string }) {
     screen = <History key={open.id} page={open} />;
   } else if (list && route.screen === 'list') {
     screen = <ListScreen key={list.type} list={list} news={news?.page.type === list.type ? news : undefined} onNews={setNews} />;
+  } else if (route.screen === 'people') {
+    screen = <People uid={uid} />;
   } else if (route.screen === 'menu') {
     screen = (
       <>
@@ -105,6 +117,11 @@ export function Admin({ uid }: { uid: string }) {
         {lists.length > 0 && (
           <nav className="menu" aria-label={t.menu.content}>
             {listLinks}
+          </nav>
+        )}
+        {manageLinks && (
+          <nav className="menu manage" aria-label={t.menu.manage}>
+            {manageLinks}
           </nav>
         )}
         <Help />
@@ -147,6 +164,7 @@ export function Admin({ uid }: { uid: string }) {
           {listLinks}
         </nav>
         <div className="side low">
+          {manageLinks && <nav aria-label={t.menu.manage}>{manageLinks}</nav>}
           <Help />
           {chooseLanguage}
           <Action className="out" icon={LogOut} onPress={() => void logOut()}>
