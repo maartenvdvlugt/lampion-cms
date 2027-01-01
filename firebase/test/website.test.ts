@@ -54,8 +54,9 @@ test('a page, in each language that it is in', async () => {
   assert.equal(await website.one('visit', 'ar'), null);
   assert.equal(await website.one('start'), null);
   assert.equal((await website.at('/contact/'))?.item?.language, 'nl');
+  assert.equal((await website.at(`/contact${'/'.repeat(100_000)}`))?.item?.id, 'visit');
   assert.equal((await website.at('/de/kontakt'))?.item?.title, 'Kontakt');
-  for (const path of ['/kontakt', '/de/contact', '/ar/contact', '/nl/contact', '/', '//', '/%', '/contact/more']) {
+  for (const path of ['/kontakt', '/de/contact', '/ar/contact', '/nl/contact', '/', '//', `/${'/'.repeat(100_000)}a`, '/%', '/contact/more']) {
     assert.equal(await website.at(path), null, path);
   }
 });

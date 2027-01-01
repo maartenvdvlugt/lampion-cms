@@ -188,7 +188,11 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
 /** An address without %-codes and without a slash at the end. Null when it can't be read. */
 function plain(address: string): string | null {
   try {
-    return decodeURI(address).normalize('NFC').replace(/(.)\/+$/, '$1');
+    const path = decodeURI(address).normalize('NFC');
+    // Not with a regular expression: those are slow on an address with a great many slashes.
+    let end = path.length;
+    while (end > 1 && path[end - 1] === '/') end--;
+    return path.slice(0, end);
   } catch {
     return null;
   }
