@@ -1,13 +1,13 @@
 /** What an owner decides for the whole website. */
 import { Bell, CircleCheck, Coins, CreditCard } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Checkbox, Label, Radio, RadioGroup } from 'react-aria-components';
 import { KEEP, keepsShorter, saveFormSettings, type FormSettings } from './messages.ts';
 import { checkStorage, saveProject, type Project } from './media.ts';
 import { saveEmailSettings } from './emails.ts';
 import { Emails, Rebuild } from './Plugins.tsx';
 import { useSetup } from './setup.ts';
-import { Ask, Explain, Go, Loading, Title } from './ui.tsx';
+import { Ask, Explain, Go, Loading, More, Title } from './ui.tsx';
 import { saveSignUp, SIGN_UPS, watchSignUp, type SignUp } from './visitors.ts';
 
 const LINKS = {
@@ -114,6 +114,18 @@ export function Settings({ project, forms }: { project: Project | undefined; for
                 </Radio>
               ))}
             </RadioGroup>
+            {project.plan === 'spark' && (
+              <More icon={<CreditCard className="ic" aria-hidden />} title={t.toBlaze}>
+                <ol>
+                  {t.toBlazeSteps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <Go href={LINKS.console} kind="text" outside>
+                  {t.console}
+                </Go>
+              </More>
+            )}
           </section>
           {project.plan === 'blaze' && (
             <section>
@@ -144,20 +156,6 @@ export function Settings({ project, forms }: { project: Project | undefined; for
                 </Go>{' '}
                 <Go href={LINKS.budget} kind="text" outside>
                   {t.googleHelp}
-                </Go>
-              </More>
-            </section>
-          )}
-          {project.plan === 'spark' && (
-            <section>
-              <More icon={<CreditCard className="ic" aria-hidden />} title={t.toBlaze}>
-                <ol>
-                  {t.toBlazeSteps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-                <Go href={LINKS.console} kind="text" outside>
-                  {t.console}
                 </Go>
               </More>
             </section>
@@ -199,13 +197,3 @@ function WhoCanJoin({ isDisabled, onChange }: { isDisabled: boolean; onChange: (
     </section>
   );
 }
-
-const More = ({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) => (
-  <details className="more">
-    <summary>
-      {icon}
-      {title}
-    </summary>
-    <div>{children}</div>
-  </details>
-);

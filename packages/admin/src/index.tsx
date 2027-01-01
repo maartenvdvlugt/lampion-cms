@@ -17,7 +17,7 @@ export interface AdminOptions {
   config: Config;
   /** From the Firebase console: Project settings, Your apps. This isn't a secret. */
   firebase: FirebaseOptions;
-  /** Who the editor can ask for help. Shown in the menu. */
+  /** Who the editor can ask for help. On the Help screen. */
   help?: { name: string; phone?: string; email?: string };
   /**
    * True when your website is made with `@lampion-cms/next`. Publishing then tells the website to

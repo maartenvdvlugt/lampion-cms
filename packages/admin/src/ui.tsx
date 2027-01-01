@@ -190,3 +190,14 @@ export function Ask({ title, children, yes, isOpen, onYes, onClose }: AskProps) 
     </ModalOverlay>
   );
 }
+
+/** What not everyone needs, closed until someone asks. */
+export const More = ({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) => (
+  <details className="more">
+    <summary>
+      {icon}
+      {title}
+    </summary>
+    <div>{children}</div>
+  </details>
+);
