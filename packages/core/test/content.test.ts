@@ -414,6 +414,9 @@ test('items: an item that pretends to be another page is refused', () => {
   };
   assert.ok(parseItem(bikeShop, 'contact', contact).item);
   assert.equal(reason('contact2', contact), 'id: wrong-id');
+  // An item of a list in the place of a page.
+  assert.equal(reason('contact', newDraft(bikeShop, 'news', by, { title: 'Hi' })), 'id: wrong-id');
+  assert.equal(changedDraft(bikeShop, { ...contact, section: 'news' }, {}, by).section, 'pages');
   assert.equal(reason('contact', { ...contact, section: 'news' }), 'section: wrong-section');
   assert.equal(reason('contact', { ...contact, type: 'constructor' }), 'type: unknown-type');
   assert.equal(reason('contact', { ...contact, audience: 1 }), 'audience: wrong-kind');
@@ -432,10 +435,10 @@ test('items: a photo that readers may not see is reported', () => {
   assert.deepEqual(problems('members', 'public'), []);
 });
 
-test('rights: a right can be limited to a section, but only for content', () => {
+test('rights: a right can be limited to one type, but only for content', () => {
   assert.ok(can(['content.edit'], 'content.edit', 'news'));
   assert.ok(can(['content.edit:news'], 'content.edit', 'news'));
-  assert.ok(!can(['content.edit:news'], 'content.edit', 'pages'));
+  assert.ok(!can(['content.edit:news'], 'content.edit', 'home'));
   assert.ok(!can(['content.edit:news'], 'content.edit'));
   assert.ok(!can(['content.edit:news'], 'content.publish', 'news'));
 });

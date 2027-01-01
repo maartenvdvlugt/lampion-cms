@@ -408,7 +408,10 @@ export const nl: Texts = {
       waiting: 'Geen verbinding. Nog niet opgeslagen',
       refused: 'Niet opgeslagen. Log opnieuw in',
       conflict: 'Niet opgeslagen. Kies hierboven',
+      deleted: 'Definitief verwijderd',
     },
+    deleted: 'Dit is definitief verwijderd',
+    deletedMeans: 'Een eigenaar deed dat terwijl het hier open stond. Wat je daarna typte, is niet opgeslagen.',
   },
 
   field: {

@@ -18,7 +18,7 @@ test('a login alone opens nothing', async () => {
     for (const name of ['team', 'invites', 'roles', 'settings', 'visitors', 'drafts', 'published', 'versions', 'orders', 'messages', 'media', 'anything']) {
       await no(getDocs(collection(db, name)));
     }
-    await no(put(db, 'drafts/x', draftBy('nobody', 'news')));
+    await no(put(db, 'drafts/x-1', draftBy('nobody', 'news')));
     await no(put(db, 'settings/project', { plan: 'blaze', uploads: true }));
     await no(put(db, 'anything/else', { a: 1 }));
   }
@@ -144,7 +144,7 @@ test('removing someone works at once for everything they do next', async () => {
   await yes(manage(as('owner'), 'owner', 'editor', null));
   await no(see(db, 'drafts/home'));
   await no(getDocs(collection(db, 'drafts')));
-  await no(put(db, 'drafts/x', draftBy('editor', 'news')));
+  await no(put(db, 'drafts/x-1', draftBy('editor', 'news')));
 });
 
 test('one owner always remains when two remove each other at the same time', async () => {

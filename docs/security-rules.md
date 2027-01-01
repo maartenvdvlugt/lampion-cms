@@ -27,7 +27,7 @@ Everything is closed, unless a rule opens it.
 
 **Rules ask for a right, not a role.** They ask "may this person publish in News?", not "is this an editor?". One function, `rightsOf`, turns a role into rights. New roles can be added later without changing the other rules. Until then, nobody can create one.
 
-**The whole team can read all drafts.** Also those in a section where someone may not edit. A role limits what you can change, not what you can read.
+**The whole team can read all drafts.** Also those of a type that someone may not edit. A role limits what you can change, not what you can read.
 
 **Managing people is not a right.** Only an owner can do it. Otherwise, someone with a custom role could use it to make themselves owner.
 
@@ -53,7 +53,7 @@ Only the saved draft can go on the website, exactly as it is. In the same step, 
 
 Each language can go on the website on its own. A language is then either the one in the draft, or the one that was on the website already. When only a translation is published, the draft must still have the same audience, so a text for members can't become public that way.
 
-The rules look at the section of the draft as well, so a later editor for News can't take over the Contact page.
+A role can later be limited to one type, such as News. The rules look at the type, which never changes, and not at the section: they can't see the config, so they don't know which section is right. A fixed page has the name of its type as id, and nothing else can get that id. So an editor for News can't take the place of the Contact page, also not before that page was ever saved.
 
 ### Saving
 

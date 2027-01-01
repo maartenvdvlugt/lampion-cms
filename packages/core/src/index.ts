@@ -82,7 +82,7 @@ export {
 } from './plugins.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export { isObject, type Parsed, type Problem, type ProblemCode } from './problems.ts';
-export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';
+export { can, RIGHTS, ROLES, type Right, type RightForType } from './rights.ts';
 export { sets } from './sets.ts';
 export { structuredData, websiteData, type StructuredDataOptions } from './structured-data.ts';
 export {

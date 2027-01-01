@@ -168,7 +168,7 @@ const DATABASE: Record<string, Row> = {
   'drafts': {
     get: [TEAM, (db) => see(db, 'drafts/secret')],
     list: [TEAM, list('drafts')],
-    create: [[...NEWS, 'writer'], (db, who) => put(db, 'drafts/new', draftBy(who, 'news', { title: 'New' }))],
+    create: [[...NEWS, 'writer'], (db, who) => put(db, 'drafts/new-1', draftBy(who, 'news', { title: 'New' }))],
     update: [[...NEWS, 'writer'], async (db, who) => put(db, 'drafts/post', await edited('post', who, { title: 'Changed' }))],
     delete: [['owner'], (db) => remove(db, 'drafts/inBin')],
   },

@@ -7,7 +7,7 @@ import { Desk } from '../../packages/admin/src/desk.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, publishOrder, saveEdits } from '../../packages/admin/src/store.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
-import { as, draftBy, edited, manage, no, publish, put, read, remove, setUp } from './helpers.ts';
+import { as, draftBy, edited, manage, no, publish, put, read, remove, setUp, withoutRules } from './helpers.ts';
 
 setUp();
 
@@ -146,13 +146,13 @@ test('something that was off the website does not come back with an older text',
 test('back on the website after it was taken off: old addresses still work', async () => {
   const db = as('editor');
   const fields = { date: '2027-01-01', text: [{ id: 'a', type: 'quote', text: 'Hi', source: '' }] };
-  await put(db, 'drafts/trip', draftBy('editor', 'news', { title: 'Old name', fields }));
-  await publish(db, 'editor', 'trip');
-  await remove(db, 'published/trip');
-  const draft = await read<Draft>('drafts/trip');
-  await put(db, 'drafts/trip', { ...draftBy('editor', 'news', { title: 'New name', fields }), createdAt: draft.createdAt, revision: 2 });
-  await publishDraft(db, bikeShop, 'trip', 'editor', { revision: 2, isOnWebsite: false });
-  assert.deepEqual((await read<Published>('published/trip')).slugs, ['new-name', 'old-name']);
+  await put(db, 'drafts/trip-1', draftBy('editor', 'news', { title: 'Old name', fields }));
+  await publish(db, 'editor', 'trip-1');
+  await remove(db, 'published/trip-1');
+  const draft = await read<Draft>('drafts/trip-1');
+  await put(db, 'drafts/trip-1', { ...draftBy('editor', 'news', { title: 'New name', fields }), createdAt: draft.createdAt, revision: 2 });
+  await publishDraft(db, bikeShop, 'trip-1', 'editor', { revision: 2, isOnWebsite: false });
+  assert.deepEqual((await read<Published>('published/trip-1')).slugs, ['new-name', 'old-name']);
 });
 
 test('someone without access can not save, and keeps their text', async (t) => {
@@ -303,13 +303,13 @@ test('an address that is used already is not published, also when the screen mis
     }
     return page.publish({ main: true, translations: dutch ? ['nl'] : [] });
   };
-  await assert.rejects(publishAt('second', 'post'), NotWhatWasChecked);
-  assert.equal(await read('published/second'), undefined);
-  await publishAt('third', 'third', 'derde');
-  await assert.rejects(publishAt('fourth', 'derde'), NotWhatWasChecked);
-  await assert.rejects(publishAt('fifth', 'fifth', 'derde'), NotWhatWasChecked);
+  await assert.rejects(publishAt('item-2', 'post'), NotWhatWasChecked);
+  assert.equal(await read('published/item-2'), undefined);
+  await publishAt('item-3', 'third', 'derde');
+  await assert.rejects(publishAt('item-4', 'derde'), NotWhatWasChecked);
+  await assert.rejects(publishAt('item-5', 'fifth', 'derde'), NotWhatWasChecked);
   // Its own address is no problem.
-  await publishAt('third', 'third', 'derde');
+  await publishAt('item-3', 'third', 'derde');
 });
 
 test('off the website, into the bin and back', async (t) => {
@@ -340,24 +340,49 @@ test('into the bin also takes it off the website', async (t) => {
 
 test('an order by hand is on the website after publishing it, and never over the one of someone else', async (t) => {
   const db = as('editor');
-  for (const id of ['a', 'b', 'c']) await put(db, `drafts/${id}`, draftBy('editor', 'bikes', { title: id }));
+  for (const id of ['a-1', 'b-1', 'c-1']) await put(db, `drafts/${id}`, draftBy('editor', 'bikes', { title: id }));
   const { list, titles } = await openList(t, 'editor', 'bikes');
   await until(list, () => titles().length === 3);
   // Stored: b, a. New ones come last.
-  assert.deepEqual(titles(), ['b', 'a', 'c']);
-  list.move('c', -1);
-  list.move('c', -1);
-  assert.deepEqual([titles(), list.getState().orderChanged], [['c', 'b', 'a'], true]);
-  assert.deepEqual((await read<{ ids: string[] }>('orders/bikes')).ids, ['b', 'a']);
+  assert.deepEqual(titles(), ['b-1', 'a-1', 'c-1']);
+  list.move('c-1', -1);
+  list.move('c-1', -1);
+  assert.deepEqual([titles(), list.getState().orderChanged], [['c-1', 'b-1', 'a-1'], true]);
+  assert.deepEqual((await read<{ ids: string[] }>('orders/bikes')).ids, ['b-1', 'a-1']);
   await list.publishOrder();
-  assert.deepEqual([await read('orders/bikes'), list.getState().orderChanged], [{ section: 'bikes', ids: ['c', 'b', 'a'] }, false]);
+  assert.deepEqual([await read('orders/bikes'), list.getState().orderChanged], [{ section: 'bikes', ids: ['c-1', 'b-1', 'a-1'] }, false]);
 
-  list.move('c', 1);
+  list.move('c-1', 1);
   list.undoOrder();
-  assert.deepEqual(titles(), ['c', 'b', 'a']);
-  list.move('c', 1);
+  assert.deepEqual(titles(), ['c-1', 'b-1', 'a-1']);
+  list.move('c-1', 1);
   // Someone without the newest order, because their connection is slow.
-  await assert.rejects(publishOrder(as('owner'), bikeShop, 'bikes', ['a'], ['b', 'a']), NotWhatWasChecked);
+  await assert.rejects(publishOrder(as('owner'), bikeShop, 'bikes', ['a-1'], ['b-1', 'a-1']), NotWhatWasChecked);
+});
+
+test('what was deleted for good stays away, also when someone still had it open', async (t) => {
+  // One screen hears about it. The other one has no connection, and saves later.
+  const { item } = await openList(t, 'editor', 'news');
+  const listening = await item('post');
+  const away = new Page(as('editor'), bikeShop, { id: 'post', type: 'news' }, 'editor');
+  const leave = away.watch();
+  await until(away, () => away.state.loaded);
+  leave();
+  listening.change('title', 'Typed just before');
+  away.change('title', 'Typed on the train');
+  await withoutRules(async (db) => {
+    for (const name of ['published', 'drafts']) await remove(db, `${name}/post`);
+  });
+  await until(listening, () => listening.state.saving === 'deleted');
+  await away.flush();
+  assert.equal(away.state.saving, 'deleted');
+  for (const page of [listening, away]) {
+    page.change('title', 'Typed after');
+    assert.equal(page.hasUnsaved, false);
+    await page.flush();
+    await assert.rejects(page.publish(), NotWhatWasChecked);
+  }
+  assert.equal(await read('drafts/post'), undefined);
 });
 
 test('each language is published on its own', async (t) => {
@@ -417,7 +442,7 @@ test('two people translate the same text: nobody loses text without choosing', a
 });
 
 test('the address in another language follows the title, until it is on the website', async (t) => {
-  const page = new Page(as('editor'), bikeShop, { id: 'spring', type: 'news' }, 'editor');
+  const page = new Page(as('editor'), bikeShop, { id: 'spring-1', type: 'news' }, 'editor');
   t.after(page.watch());
   await until(page, () => page.state.loaded);
   page.change('title', 'Spring ride');
@@ -425,7 +450,7 @@ test('the address in another language follows the title, until it is on the webs
   page.change('fields.text', [{ id: 'a', type: 'quote', text: 'Hi', source: '' }]);
   page.change('in/nl/title', 'Lenterit');
   await page.publish();
-  const live = await read<Published>('published/spring');
+  const live = await read<Published>('published/spring-1');
   assert.deepEqual(live.slugs, ['spring-ride', 'nl/lenterit']);
   await until(page, () => page.state.toPublish === 0);
   page.change('in/nl/title', 'Grote lenterit');
