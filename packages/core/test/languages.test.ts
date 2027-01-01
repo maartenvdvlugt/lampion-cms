@@ -26,8 +26,8 @@ const config = defineConfig({
       fields: {
         heading: field.text({ label: 'Heading', required: true }),
         brand: text('Brand', false),
-        phone: field.text({ label: 'Phone', format: 'phone' }),
-        localPhone: field.text({ label: 'Phone', format: 'phone', localized: true }),
+        phone: field.phone({ label: 'Phone' }),
+        localPhone: field.phone({ label: 'Phone', localized: true }),
         hours: field.openingHours({ label: 'Hours' }),
         localHours: field.openingHours({ label: 'Hours', localized: true }),
         photo: field.image({ label: 'Photo' }),
@@ -99,7 +99,7 @@ test('languages: an item is only in a language when its title is translated', ()
   assert.deepEqual([item.language, item.path, item.title, item.fields.heading], ['de', '/de/kontakt', 'Kontakt', 'Komm vorbei']);
   // Facts come from the main language, and nothing says that they need a translation.
   assert.deepEqual([item.fields.brand, item.fields.phone, item.fields.hours.monday.length, item.fields.localHours.monday.length], ['Kade', '020 123', 1, 1]);
-  assert.deepEqual(item.untranslated, ['description', 'fields.localPhone', 'fields.photo.alt', 'fields.localPhoto']);
+  assert.deepEqual(item.untranslated, ['description', 'fields.photo.alt', 'fields.localPhoto']);
 });
 
 test('languages: a region only needs what is different there', () => {
@@ -145,7 +145,7 @@ test('lists: a translation belongs to a row, also when rows move', () => {
 test('translating: what is missing, out of date or done', () => {
   const german = translate(contact, 'de', { values: { title: 'Kontakt', 'fields.heading': 'Komm vorbei', description: '' } });
   assert.deepEqual(states(german, 'de'), {
-    title: 'done', description: 'done', 'fields.heading': 'done', 'fields.localPhone': 'missing', 'fields.localHours': 'same',
+    title: 'done', description: 'done', 'fields.heading': 'done', 'fields.localPhone': 'same', 'fields.localHours': 'same',
     'fields.photo.alt': 'missing', 'fields.localPhoto': 'missing',
   });
   const changed = changedDraft(plain, german, { fields: { ...german.fields, heading: 'Kom gauw langs' } }, by);

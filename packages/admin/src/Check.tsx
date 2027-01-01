@@ -1,5 +1,5 @@
 /** The moment between editing and the website: what is different, and is it right? */
-import { DAYS, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
+import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
 import { CircleAlert, CircleCheck, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { difference, explain, labelOf, partOf, wordsOf, same, type Part } from './content.ts';
@@ -9,7 +9,7 @@ import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { NotWhatWasChecked } from './store.ts';
-import { clock, weekday, type Texts } from './texts.ts';
+import { clock, countryName, dateAndTime, weekday, type Texts } from './texts.ts';
 import { Action, Go, Soft, Title, usePage, WhenLoaded } from './ui.tsx';
 
 interface CheckProps {
@@ -178,7 +178,26 @@ export function compare(t: Texts, { field }: Part, before: unknown, after: unkno
   switch (field.kind) {
     case 'text':
     case 'longText':
+    case 'email':
+    case 'phone':
       return isNew ? [null, String(after)] : texts(t, String(before), String(after));
+    case 'dateTime': {
+      const show = (value: unknown) => (typeof value === 'string' ? dateAndTime(t, value) : <Soft>{t.check.empty}</Soft>);
+      return [show(before), show(after)];
+    }
+    case 'address': {
+      const show = (value: Address | null | undefined) =>
+        value ? (
+          <Lines
+            lines={[...value.street.split('\n'), value.postalCode, value.city, value.region, value.country && countryName(t, value.country)].filter(
+              (line) => line.trim() !== '',
+            )}
+          />
+        ) : (
+          <Soft>{t.check.empty}</Soft>
+        );
+      return [show(before as Address | null), show(after as Address | null)];
+    }
     case 'richText': {
       const [a, b] = [wordsOf((before ?? []) as Block[]), wordsOf(after as Block[])];
       if (isNew) return [null, b];

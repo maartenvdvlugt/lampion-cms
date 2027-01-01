@@ -27,7 +27,7 @@ export default defineConfig({
       fields: {
         heading: field.text({ label: 'Heading', required: true }),
         hours: field.openingHours({ label: 'Opening hours' }),
-        phone: field.text({ label: 'Phone number', format: 'phone' }),
+        phone: field.phone({ label: 'Phone number' }),
       },
     },
   },
@@ -85,6 +85,7 @@ The first run downloads the rest of the test version, about 190 MB in total. To 
 | --- | --- |
 | [How Lampion is built](docs/architecture.md) | Which part goes where, and why |
 | [The content model](docs/content-model.md) | Types, fields, and how content is stored |
+| [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |

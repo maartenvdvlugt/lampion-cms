@@ -1,9 +1,10 @@
 /** The input for each kind of field. */
-import { DAYS, parseFields, type Block, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
-import { AlignLeft, Clock, FileQuestion, Image as Photo, List, Mail, Phone, Plus, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { DAYS, parseFields, type Address, type Block, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
+import { AlignLeft, CalendarClock, Clock, FileQuestion, Image as Photo, List, Mail, MapPin, Phone, Plus, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
 import { Blocks } from './Blocks.tsx';
+import { AddressInput, ContactInput, DateTimeInput } from './ContactFields.tsx';
 import { MAX_DESCRIPTION } from './content.ts';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
@@ -12,7 +13,15 @@ import { Action, Explain, useBin } from './ui.tsx';
 export function iconOf(field: Field): LucideIcon {
   switch (field.kind) {
     case 'text':
-      return field.format === 'email' ? Mail : field.format === 'phone' ? Phone : Type;
+      return Type;
+    case 'email':
+      return Mail;
+    case 'phone':
+      return Phone;
+    case 'address':
+      return MapPin;
+    case 'dateTime':
+      return CalendarClock;
     case 'longText':
       return AlignLeft;
     case 'image':
@@ -46,6 +55,13 @@ export function FieldInput(props: InputProps) {
     case 'text':
     case 'longText':
       return <Words {...(props as Of<'text' | 'longText', string>)} />;
+    case 'email':
+    case 'phone':
+      return <ContactInput kind={props.field.kind} {...(props as InputProps<Field, string>)} />;
+    case 'address':
+      return <AddressInput {...(props as InputProps<Field, Address | null>)} />;
+    case 'dateTime':
+      return <DateTimeInput {...(props as InputProps<Field, string | null>)} />;
     case 'richText':
       return <Blocks {...(props as Of<'richText', Block[]>)} />;
     case 'image':
@@ -60,7 +76,6 @@ export function FieldInput(props: InputProps) {
 }
 
 function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }: Of<'text' | 'longText', string>) {
-  const format = field.kind === 'text' ? field.format : undefined;
   return (
     <TextField
       id={id}
@@ -69,7 +84,6 @@ function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }:
       isInvalid={invalid}
       value={value}
       onChange={onChange}
-      {...(format && { inputMode: format === 'phone' ? 'tel' : 'email' })}
       {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
     >
       {field.kind === 'longText' ? <TextArea className="in" dir="auto" rows={3} /> : <Input className="in" dir="auto" enterKeyHint="done" />}

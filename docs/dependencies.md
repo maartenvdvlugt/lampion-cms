@@ -39,7 +39,7 @@ These never end up in a website.
 | `axe-core` | Finds common accessibility problems on every screen | – |
 | `@types/react`, `@types/react-dom` | Let TypeScript understand React | – |
 
-Left out: a test runner (Node.js has one), a router and a form package (small jobs here), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it).
+Left out: a test runner (Node.js has one), a router and a form package (small jobs here), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it), and a list of every country's phone numbers and addresses such as `libphonenumber-js` (large, changes often, and a shop owner knows their own number; names of countries come from the browser).
 
 ## How we keep them safe
 

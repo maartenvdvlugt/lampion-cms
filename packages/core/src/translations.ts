@@ -44,7 +44,6 @@ function differs(field: Field): 'all' | 'words' | 'nothing' {
   if (field.localized !== undefined) return field.localized ? 'all' : 'nothing';
   switch (field.kind) {
     case 'text':
-      return field.format === undefined ? 'all' : 'nothing';
     case 'longText':
     case 'richText':
     case 'link':
@@ -59,7 +58,7 @@ function differs(field: Field): 'all' | 'words' | 'nothing' {
 }
 
 /** Facts look the same in every language, so visitors don't notice where they come from. */
-const FACTS = new Set<Field['kind']>(['number', 'yesNo', 'date', 'choice', 'openingHours', 'price']);
+const FACTS = new Set<Field['kind']>(['number', 'yesNo', 'date', 'dateTime', 'email', 'phone', 'address', 'choice', 'openingHours', 'price']);
 const isFact = ({ field, only }: Piece) => field !== null && only === null && FACTS.has(field.kind);
 
 const isEmpty = (value: unknown): boolean =>

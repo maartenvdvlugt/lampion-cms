@@ -81,6 +81,7 @@ export function explain(t: Texts, parts: Part[], problem: Problem): string {
     const inner = second === undefined ? undefined : part.field.fields[second];
     return t.problem.inRow(part.field.label, Number(first) + 1, say(inner?.label ?? t.problem.thisRow));
   }
+  if (part.field.kind === 'address' && (first === 'city' || first === 'country')) return say(t.field.address[first]);
   if (part.field.kind === 'richText' && first && second) {
     const names: Record<string, string> = { text: t.block.quote, label: t.block.label };
     const problemText = second === 'link' ? t.problem.noLink(t.block.link) : say(names[second] ?? t.problem.thisPart);
