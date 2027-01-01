@@ -37,10 +37,7 @@ const UPLOAD_PATH = new RegExp(
 export const audienceOfUpload = (path: string): string | null =>
   UPLOAD_PATH.exec(path)?.[1] ?? null;
 
-/**
- * The address of an uploaded file that everyone may see. `server` is for Firebase's test version.
- * For a file in another audience this answers "no permission".
- */
+/** Where a browser finds an uploaded file. `server` is only for Firebase's test version. */
 export const uploadAddress = (bucket: string, path: string, server = 'https://firebasestorage.googleapis.com'): string =>
   `${server}/v0/b/${bucket}/o/${encodeURIComponent(path)}?alt=media`;
 

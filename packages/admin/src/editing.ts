@@ -5,6 +5,7 @@
 import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version, type What } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
 import { changesOf, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
+import type { TellWebsite } from './tell-website.ts';
 import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
 import { canPublish, inLanguage, splitPath } from './translating.ts';
 
@@ -50,6 +51,7 @@ export class Page {
   readonly #uid: string;
   /** True when something else on the website has this address. */
   readonly #isTaken: (slug: string) => boolean;
+  readonly #tellWebsite: TellWebsite;
 
   // `undefined` means: not loaded yet.
   #draft: Draft | null | undefined;
@@ -63,11 +65,12 @@ export class Page {
   #listeners = new Set<() => void>();
   #state: PageState;
 
-  constructor(db: Firestore, config: Config, place: Place, uid: string, isTaken: (slug: string) => boolean = () => false) {
+  constructor(db: Firestore, config: Config, place: Place, uid: string, isTaken: (slug: string) => boolean = () => false, tellWebsite: TellWebsite = async () => {}) {
     this.id = place.id;
     this.type = place.type;
     this.parts = partsOf(config, place.type);
     this.#isTaken = isTaken;
+    this.#tellWebsite = tellWebsite;
     this.#db = db;
     this.#config = config;
     this.#uid = uid;
@@ -183,10 +186,12 @@ export class Page {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
-    return publishDraft(this.#db, this.#config, this.id, this.#uid, {
+    const version = await publishDraft(this.#db, this.#config, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     }, what);
+    await this.#tellWebsite(this.type);
+    return version;
   }
 
   /** What the website shows in a preview: the draft, also what isn't saved yet. */
@@ -197,14 +202,16 @@ export class Page {
 
   // ---------- Only for an item of a list ----------
 
-  takeOff(): Promise<void> {
-    return takeOff(this.#db, this.id);
+  async takeOff(): Promise<void> {
+    await takeOff(this.#db, this.id);
+    await this.#tellWebsite(this.type);
   }
   async setInBin(inBin: boolean): Promise<void> {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     this.#draft = await setInBin(this.#db, this.#config, this.id, this.#uid, inBin);
     this.#changed();
+    if (inBin) await this.#tellWebsite(this.type);
   }
 
   // ---------- History ----------
@@ -227,8 +234,9 @@ export class Page {
     const [, before] = await this.history(2);
     return before !== undefined && !!this.#published && wasReplaced(before.version, this.#published);
   }
-  undoPublishing(version: string): Promise<void> {
-    return undoPublishing(this.#db, this.#config, this.id, this.#uid, version);
+  async undoPublishing(version: string): Promise<void> {
+    await undoPublishing(this.#db, this.#config, this.id, this.#uid, version);
+    await this.#tellWebsite(this.type);
   }
 
   // ---------- Inside ----------

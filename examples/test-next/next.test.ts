@@ -1,0 +1,182 @@
+/** Uses the example website made with Next.js the way visitors, search engines and editors do. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+import { LOCAL } from '../local.ts';
+import { PASSWORD, PEOPLE } from '../seed.ts';
+import { buildNext, start } from '../start.ts';
+
+const ADMIN = `http://localhost:${LOCAL.adminPort}`;
+const WEBSITE = `http://localhost:${LOCAL.websitePort}`;
+const axe = readFileSync(new URL(import.meta.resolve('axe-core/axe.min.js')), 'utf8');
+
+let browser: Browser;
+let stop: () => Promise<void>;
+before(async () => {
+  // Like a new project: first built without content. Nothing of that may stay in the next build.
+  await buildNext();
+  stop = await start('next built');
+  const installed = process.env.CHROMIUM;
+  browser = await chromium.launch(installed ? { executablePath: installed } : {});
+});
+after(async () => {
+  await browser?.close();
+  await stop?.();
+});
+
+/** What someone without JavaScript gets, such as a search engine or an AI assistant. */
+const get = (path: string) => fetch(WEBSITE + path, { redirect: 'manual' });
+const htmlOf = async (path: string) => (await get(path)).text();
+
+async function open(address: string): Promise<Page> {
+  const context = await browser.newContext({ locale: 'en-GB' });
+  context.setDefaultTimeout(15_000);
+  const page = await context.newPage();
+  page.on('pageerror', (error) => assert.fail(error));
+  await page.goto(address);
+  return page;
+}
+async function openAdmin(): Promise<Page> {
+  const page = await open(ADMIN);
+  await page.getByLabel('Email address').fill(PEOPLE.daan.email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Pages' }).waitFor();
+  return page;
+}
+async function publish(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  const told = page.waitForResponse((answer) => answer.url() === `${WEBSITE}/lampion/refresh` && answer.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Publish' }).click();
+  assert.equal((await told).status(), 204);
+}
+
+test('the text is in the HTML, with what search engines need', async () => {
+  const home = await htmlOf('/');
+  assert.match(home, /<html lang="en" dir="ltr">/);
+  assert.match(home, /<title>Kade Cycles<\/title>/);
+  assert.match(home, /Bring it in by ten, ride it home by five/);
+  assert.match(home, /"@type":"WebSite"/);
+
+  const contact = await htmlOf('/contact');
+  assert.match(contact, /<title>Contact \| Kade Cycles<\/title>/);
+  assert.match(contact, /<meta name="description" content="Opening hours, address/);
+  assert.match(contact, /<link rel="canonical" href="https:\/\/kadecycles\.example\/contact"/);
+  assert.match(contact, /<script type="application\/ld\+json">[^<]*openingHours/);
+  assert.match(await htmlOf('/news'), /<title>News \| Kade Cycles<\/title>/);
+});
+
+test('the sitemap has every public page, and nothing else', async () => {
+  const sitemap = await htmlOf('/sitemap.xml');
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/kadecycles\.example(.*?)<\/loc>/g)].map(([, path]) => path);
+  for (const path of ['/', '/contact', '/news', '/news/winter-check-for-twenty-euros']) assert.ok(paths.includes(path), path);
+  assert.ok(!paths.some((path) => path?.startsWith('/club')));
+  for (const path of paths) assert.equal((await get(path!)).status, 200, path);
+  assert.match(await htmlOf('/robots.txt'), /Sitemap: https:\/\/kadecycles\.example\/sitemap\.xml/);
+});
+
+test('an address without a page is "not found", also for strange addresses', async () => {
+  for (const path of ['/nope', '/news/nope', '/news/%22%3Cscript%3E', '/club/anything', '/news/a/b']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+  const page = await open(`${WEBSITE}/nope`);
+  await page.getByRole('heading', { name: 'This page isn’t on the website' }).waitFor();
+  await page.context().close();
+});
+
+test('every kind of page is accessible, on a computer and a phone', async () => {
+  const page = await open(WEBSITE);
+  for (const path of ['/', '/repairs', '/contact', '/about', '/news', '/bikes', '/news/winter-check-for-twenty-euros', '/bikes/city-bike-blue']) {
+    for (const width of [1200, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.equal((await page.goto(WEBSITE + path))?.status(), 200, path);
+      await page.evaluate(axe);
+      const problems = await page.evaluate(async () => {
+        const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
+        const { violations } = await checker.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
+        return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
+      });
+      assert.deepEqual(problems, [], path);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${path} is too wide`);
+    }
+  }
+  await page.context().close();
+});
+
+test('only the admin can show the website inside itself, and only the admin can ask for a refresh', async () => {
+  assert.equal((await get('/')).headers.get('content-security-policy'), `frame-ancestors 'self' ${ADMIN}`);
+  const refresh = (headers: Record<string, string>, body = 'contact') => fetch(`${WEBSITE}/lampion/refresh`, { method: 'POST', headers, body });
+  assert.equal((await refresh({ Origin: ADMIN })).status, 204);
+  assert.equal((await refresh({ Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await refresh({})).status, 403);
+  for (const type of ['nope', '__proto__', '']) assert.equal((await refresh({ Origin: ADMIN }, type)).status, 400, type);
+});
+
+test('preview shows the change, and after publishing visitors see it right away', async () => {
+  const page = await openAdmin();
+  await page.locator('a.row', { hasText: 'Contact' }).click();
+  await page.getByLabel('Heading', { exact: true }).fill('Ring the bell twice');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await page.frameLocator('iframe').getByRole('heading', { level: 1, name: 'Ring the bell twice' }).waitFor();
+  assert.match(await htmlOf('/contact'), /Come by the workshop/);
+
+  await publish(page);
+  const html = await htmlOf('/contact');
+  assert.match(html, /Ring the bell twice/);
+  assert.doesNotMatch(html, /Come by the workshop/);
+  await page.context().close();
+});
+
+test('a new post: preview before it is online, publish, change its address and take it off', async () => {
+  const page = await openAdmin();
+  await page.getByRole('link', { name: 'News', exact: true }).first().click();
+  await page.getByRole('link', { name: 'New post' }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Éclairs on Friday');
+  await page.getByRole('button', { name: 'Today' }).click();
+  await page.getByLabel('Topic').selectOption('Workshop');
+  await page.getByRole('textbox', { name: 'Text' }).click();
+  await page.keyboard.type('Come and taste them.');
+  await page.getByText('In Google', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Description in Google' }).fill('Something sweet in the shop.');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await page.frameLocator('iframe').getByText('Come and taste them.').waitFor();
+  assert.equal((await get('/news/eclairs-on-friday')).status, 404);
+
+  await publish(page);
+  assert.match(await htmlOf('/news'), /Éclairs on Friday/);
+  assert.match(await htmlOf('/news/eclairs-on-friday'), /Come and taste them\./);
+  assert.match(await htmlOf('/sitemap.xml'), /eclairs-on-friday/);
+
+  const rename = async (slug: string) => {
+    await page.locator('a.row', { hasText: 'Éclairs' }).click();
+    await page.getByText('In Google', { exact: true }).click();
+    await page.getByLabel('Address', { exact: true }).fill(slug);
+    await page.keyboard.press('Tab');
+    await publish(page);
+  };
+  // In one browser, because browsers remember permanent redirects.
+  const visitor = await open(`${WEBSITE}/news/eclairs-on-friday`);
+  const arrivesAt = async (path: string) => {
+    await visitor.goto(WEBSITE + path);
+    await visitor.getByText('Come and taste them.').waitFor();
+    return new URL(visitor.url()).pathname;
+  };
+  await rename('friday-treats');
+  assert.equal((await get('/news/eclairs-on-friday')).status, 307);
+  assert.equal(await arrivesAt('/news/eclairs-on-friday'), '/news/friday-treats');
+  await rename('eclairs-on-friday');
+  assert.equal(await arrivesAt('/news/friday-treats'), '/news/eclairs-on-friday');
+
+  await page.locator('a.row', { hasText: 'Éclairs' }).click();
+  const told = page.waitForResponse(`${WEBSITE}/lampion/refresh`);
+  await page.getByRole('button', { name: 'Take off website' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Take off website' }).click();
+  await told;
+  assert.equal((await get('/news/eclairs-on-friday')).status, 404);
+  assert.doesNotMatch(await htmlOf('/news'), /Éclairs/);
+  await page.context().close();
+  await visitor.context().close();
+});

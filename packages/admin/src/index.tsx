@@ -10,6 +10,7 @@ import './admin.css';
 import { Gate } from './Gate.tsx';
 import { stayClosed, whyClosed } from './closed.ts';
 import { InLanguage, firstLanguage } from './language.tsx';
+import { tellWebsiteAt } from './tell-website.ts';
 import { TEXTS } from './texts.ts';
 
 export interface AdminOptions {
@@ -18,11 +19,16 @@ export interface AdminOptions {
   firebase: FirebaseOptions;
   /** Who the editor can ask for help. Shown in the menu. */
   help?: { name: string; phone?: string; email?: string };
+  /**
+   * True when your website is made with `@lampion-cms/next`. Publishing then tells the website to
+   * show the change right away. Don't forget its address in `connect-src`, see docs/hosting-the-admin.md.
+   */
+  refresh?: boolean;
   /** Only for trying Lampion on your own computer: Firebase's test version, and your local website. */
   local?: { host: string; authPort: number; firestorePort: number; storagePort: number; website: string };
 }
 
-export function startAdmin(element: HTMLElement, { config, firebase, help, local }: AdminOptions): void {
+export function startAdmin(element: HTMLElement, { config, firebase, help, refresh = false, local }: AdminOptions): void {
   const website = local?.website ?? config.site.url;
   // Before anything else, so nobody is logged in yet.
   const reason = whyClosed(window, website);
@@ -43,9 +49,10 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, local
     connectFirestoreEmulator(db, local.host, local.firestorePort);
     if (storage) connectStorageEmulator(storage, local.host, local.storagePort);
   }
+  const tellWebsite = refresh ? tellWebsiteAt(website) : async () => {};
   createRoot(element).render(
     <StrictMode>
-      <InLanguage {...{ config, auth, db, storage, help, website }} storageServer={local && `http://${local.host}:${local.storagePort}`}>
+      <InLanguage {...{ config, auth, db, storage, help, website, tellWebsite }} storageServer={local && `http://${local.host}:${local.storagePort}`}>
         <Gate />
       </InLanguage>
     </StrictMode>,

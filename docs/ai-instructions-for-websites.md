@@ -3,7 +3,7 @@
 AI coding tools work better when they know how Lampion works. Copy the text below into `AGENTS.md` in the folder of your website. For Claude Code, also make a `CLAUDE.md` with one line: `@AGENTS.md`.
 
 > [!NOTE]
-> Lampion can't be installed yet. These instructions cover what exists today: the config and reading content. They grow with each step.
+> Lampion can't be installed yet. These instructions cover what exists today: the config, reading content, and a website with Next.js. They grow with each step.
 
 ---
 
@@ -35,7 +35,17 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Never redirect by browser language or country. Show a menu with `item.languages`.
 - Use logical CSS, such as `margin-inline-start`, so right-to-left languages work.
 
-### Show content
+### With Next.js
+
+- Everything goes through `lampion` from `lampion.ts`, made with `createLampion` from `@lampion-cms/next`. Don't read Firestore yourself, and don't add the `firebase` package to the website.
+- `lampion.find(params)` in `app/[[...path]]/page.tsx` gives the item at the address. A new type of page needs no new route: give the type a `path`, and show it where the other types are shown.
+- `lampion.one('contact')` can be null. `lampion.many('news', { language, limit })` is already sorted.
+- Show rich text with `<RichText blocks>`, photos with `<Photo image>`, and add `<StructuredData item>` to each page.
+- Don't write a title, description, sitemap, canonical or hreflang yourself. `lampion.metadata(item, { title })` and `lampion.sitemap()` do it.
+- Keep `<Preview>` around the page in the layout, and keep `app/lampion/refresh/route.ts`. Without them, Preview and publishing stop working well in the admin.
+- Don't add a secret to `refresh`, and don't use `output: 'export'`.
+
+### Without Next.js
 
 - Always use `parseItem(config, id, data)`, and show nothing when `item` is null. Never put raw Firestore data on a page.
 - For previews in the admin: `const preview = await askForPreview(adminAddress)` in the browser. When `preview?.id === id`, give `preview.data` to `parseItem` instead of the published document. It is null for visitors. Never skip the address or accept such messages yourself.
@@ -47,7 +57,7 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Write addresses with `formatsOf(config, item.language).address(address)`, one line each, and dates with time with `.dateTime(value)`. Use `phoneLink(phone)` for the link of a phone number.
 - `dateTime` values have no time zone. To compare one with now, use `momentOf(value, config.site.timeZone)`, and never `new Date(value)`.
 - For search engines, put `structuredData(config, item)` in `<script type="application/ld+json">`. This text is made safe for a script, so here `dangerouslySetInnerHTML` is allowed. Don't write structured data yourself.
-- The address of a photo or file is `image.address` when `image.source` is 'address', and otherwise `uploadAddress(storageBucket, image.path)`. Give it also as `addressOfUpload` to `structuredData`.
+- Without `@lampion-cms/next`, the address of a photo or file is `image.address` when `image.source` is 'address', and otherwise `uploadAddress(storageBucket, image.path)`. Give it also as `addressOfUpload` to `structuredData`.
 - Use `alt=""` when `image.decorative` is true, and otherwise `image.alt`.
 - The title of the page is the only `<h1>`. Headings in rich text start at level 2.
 - Public content belongs in the HTML, so that search engines and AI assistants can read it. Content for members loads in the browser after login, and never goes in the HTML or the sitemap.

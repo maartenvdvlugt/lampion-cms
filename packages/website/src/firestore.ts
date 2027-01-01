@@ -1,0 +1,134 @@
+/**
+ * Reads published content straight from Firestore's own web address, with `fetch`.
+ *
+ * There is no login and no key. So Firebase treats the website as any visitor, and the security
+ * rules keep everything back that isn't public. Without the Firebase package, a framework such as
+ * Next.js can remember each answer and knows when to ask again.
+ */
+import { COLLECTIONS, isObject } from '@lampion-cms/core';
+
+/** One stored document, still unchecked. Read `data` with `parseItem`. */
+export interface Stored {
+  id: string;
+  data: Record<string, unknown>;
+}
+
+/** `type` is the type of content that the answer depends on. Start from `headers` when you add one. */
+export type RequestOptions = (type: string, headers: Record<string, string>) => RequestInit;
+
+export interface Database {
+  projectId: string;
+  /** Only for Firebase's test version, such as "http://127.0.0.1:8080". */
+  server: string | undefined;
+  /** More options for each `fetch`. */
+  request: RequestOptions;
+}
+
+type Filter = { fieldFilter: { field: { fieldPath: string }; op: string; value: Value } };
+/** How Firestore writes a value: `{ stringValue: 'Hello' }`. */
+type Value = Record<string, unknown>;
+
+export interface Question {
+  type: string;
+  /** Any of these, in `slugs`. */
+  slugs?: readonly string[];
+  /** Only these parts, when a whole document isn't needed. */
+  only?: readonly string[];
+  sort?: 'ASCENDING' | 'DESCENDING';
+  limit?: number;
+  after?: Stored;
+}
+
+const text = (value: string): Value => ({ stringValue: value });
+const list = (values: readonly string[]): Value => ({ arrayValue: { values: values.map(text) } });
+
+const documents = ({ projectId }: Database) => `projects/${projectId}/databases/(default)/documents`;
+const addressOf = (database: Database) =>
+  `${database.server ?? 'https://firestore.googleapis.com'}/v1/${documents(database)}`;
+
+/** Finds published items that everyone may see. */
+export async function findPublished(database: Database, question: Question): Promise<Stored[]> {
+  const { type, slugs, only, sort, limit, after } = question;
+  const nameOf = (one: string): Value => ({ referenceValue: `${documents(database)}/${COLLECTIONS.published}/${one}` });
+  const is = (fieldPath: string, value: Value, op = 'EQUAL'): Filter => ({ fieldFilter: { field: { fieldPath }, op, value } });
+  const query = {
+    from: [{ collectionId: COLLECTIONS.published }],
+    where: {
+      compositeFilter: {
+        op: 'AND',
+        filters: [
+          // The rules refuse every question without this.
+          is('audience', text('public')),
+          is('type', text(type)),
+          ...(slugs === undefined ? [] : [is('slugs', list(slugs), 'ARRAY_CONTAINS_ANY')]),
+        ],
+      },
+    },
+    ...(only && { select: { fields: only.map((fieldPath) => ({ fieldPath })) } }),
+    ...(sort && { orderBy: ['sort', '__name__'].map((fieldPath) => ({ field: { fieldPath }, direction: sort })) }),
+    ...(limit !== undefined && { limit }),
+    ...(after && { startAt: { values: [write(after.data.sort), nameOf(after.id)], before: false } }),
+  };
+  const answer = await ask(database, type, ':runQuery', JSON.stringify({ structuredQuery: query }));
+  const rows: unknown = await answer.json();
+  return (Array.isArray(rows) ? rows : []).flatMap((row: unknown) => {
+    const found = isObject(row) ? row.document : undefined;
+    return isObject(found) && typeof found.name === 'string'
+      ? [{ id: found.name.slice(found.name.lastIndexOf('/') + 1), data: readMap(found.fields) }]
+      : [];
+  });
+}
+
+/** The order that an editor made by hand, or null. */
+export async function findOrder(database: Database, type: string): Promise<Record<string, unknown> | null> {
+  const answer = await ask(database, type, `/${COLLECTIONS.orders}/${type}`, null, [404]);
+  if (answer.status === 404) return null;
+  const found: unknown = await answer.json();
+  return isObject(found) ? readMap(found.fields) : null;
+}
+
+async function ask(database: Database, type: string, path: string, body: string | null, fine: number[] = []): Promise<Response> {
+  const headers: Record<string, string> = body === null ? {} : { 'Content-Type': 'application/json' };
+  const answer = await fetch(addressOf(database) + path, {
+    method: body === null ? 'GET' : 'POST',
+    headers,
+    body,
+    ...database.request(type, headers),
+  });
+  if (answer.ok || fine.includes(answer.status)) return answer;
+  const why =
+    answer.status === 403 ? 'The security rules refused it. Did you put them in this Firebase project? See "Set up Firebase" in the docs of Lampion.'
+    : answer.status === 404 ? `There is no Firestore database in the project "${database.projectId}". Check the projectId, and that you created the database.`
+    : answer.status === 429 ? 'The free use of Firestore for today may be finished.'
+    // Firestore says in its own words which index is missing, with a link to make it.
+    : (await answer.text()).slice(0, 600);
+  throw new Error(`Lampion couldn't read "${type}" from Firestore (${answer.status}). ${why}`);
+}
+
+/** From how Firestore writes a value to an ordinary one. A time becomes text, such as "2027-01-31T09:00:00Z". */
+function readValue(raw: unknown): unknown {
+  if (!isObject(raw)) return null;
+  const [kind, value] = Object.entries(raw)[0] ?? [];
+  switch (kind) {
+    case 'stringValue':
+    case 'booleanValue':
+    case 'timestampValue':
+      return value;
+    case 'integerValue':
+    case 'doubleValue':
+      return Number(value);
+    case 'arrayValue':
+      return isObject(value) && Array.isArray(value.values) ? value.values.map(readValue) : [];
+    case 'mapValue':
+      return readMap(isObject(value) ? value.fields : undefined);
+    default:
+      // Nothing, or a kind that Lampion never stores.
+      return null;
+  }
+}
+const readMap = (fields: unknown): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(isObject(fields) ? fields : {}).map(([name, value]) => [name, readValue(value)]));
+
+/** Only for what a list is sorted by: text, a number or nothing. */
+const write = (value: unknown): Value =>
+  typeof value === 'string' ? text(value) : typeof value === 'number' ? { doubleValue: value } : { nullValue: null };

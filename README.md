@@ -69,6 +69,8 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 7. Open **People** and invite someone. Nothing is really sent: the test version keeps the email to confirm the address, and prints its link in your terminal.
 8. Open **Settings**, choose **Blaze** and switch on uploading. Then add a photo in **Media**. Here it is free: nothing is sent to Google.
 
+The website is plain HTML. To see the same one [made with Next.js](docs/nextjs.md), use `npm run start:next` instead.
+
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
 
 ## Work on Lampion
@@ -80,13 +82,14 @@ npx playwright install chromium
 npm test
 ```
 
-The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules` or `npm run test:admin`.
+The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules`, `npm run test:admin` or `npm run test:next`.
 
 | Read this | To learn |
 | --- | --- |
 | [How Lampion is built](docs/architecture.md) | Which part goes where, and why |
 | [The content model](docs/content-model.md) | Types, fields, and how content is stored |
 | [Ready-made sets](docs/ready-made-sets.md) | Products, events, a blog and more, to start from |
+| [Lampion in a Next.js website](docs/nextjs.md) | Pages, lists, preview, and being easy to find |
 | [Languages and regions](docs/languages.md) | More languages, and prices per country |
 | [The security rules](docs/security-rules.md) | Who can do what, in plain language |
 | [Hosting the admin](docs/hosting-the-admin.md) | Its own address, and the headers that protect it |

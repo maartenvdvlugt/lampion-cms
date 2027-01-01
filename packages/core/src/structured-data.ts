@@ -44,8 +44,15 @@ export function structuredData(config: Config, item: Item, options: StructuredDa
   if (type?.describes === undefined || item.audience !== 'public') return null;
   const data = describe(config, type.describes, type, item, options);
   if (data === null) return null;
-  return JSON.stringify({ '@context': 'https://schema.org', ...filled(data) }).replace(/</g, '\\u003c');
+  return inScript(data);
 }
+
+/** For the home page: the name that Google shows above the address in its results. */
+export const websiteData = ({ site }: Config): string =>
+  inScript({ '@type': 'WebSite', name: site.name, url: new URL('/', site.url).href });
+
+const inScript = (data: Data): string =>
+  JSON.stringify({ '@context': 'https://schema.org', ...filled(data) }).replace(/</g, '\\u003c');
 
 function describe(
   config: Config,

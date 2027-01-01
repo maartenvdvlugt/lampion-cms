@@ -53,10 +53,10 @@ export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, uploadAddress, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
-export type { Parsed, Problem, ProblemCode } from './problems.ts';
+export { isObject, type Parsed, type Problem, type ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';
 export { sets } from './sets.ts';
-export { structuredData, type StructuredDataOptions } from './structured-data.ts';
+export { structuredData, websiteData, type StructuredDataOptions } from './structured-data.ts';
 export {
   isIn,
   isSame,

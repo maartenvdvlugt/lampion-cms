@@ -8,3 +8,6 @@ dist/
 *service-account*.json
 *serviceAccount*.json
 *-firebase-adminsdk-*.json
+.next/
+next-env.d.ts
+*.tsbuildinfo

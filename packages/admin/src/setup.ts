@@ -3,6 +3,7 @@ import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import type { FirebaseStorage } from 'firebase/storage';
 import { createContext, useContext } from 'react';
+import type { TellWebsite } from './tell-website.ts';
 import type { Language, Texts } from './texts.ts';
 
 /** What every screen can use. */
@@ -20,6 +21,7 @@ export interface SetupValue {
   storageServer: string | undefined;
   /** The address of the website. */
   website: string;
+  tellWebsite: TellWebsite;
   help: { name: string; phone?: string; email?: string } | undefined;
 }
 /** What the person who is logged in can use. Only hides what won't work: the security rules decide. */
