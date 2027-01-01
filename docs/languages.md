@@ -118,3 +118,9 @@ A row in a list is found by its `id`, so a translation stays with its row when r
 The history keeps all languages together: each version is exactly what was on the website. Putting an old version back therefore brings back its translations too.
 
 One document can hold 1 MB, for all languages together. That is about a hundred long pages of text.
+
+## The admin itself
+
+The admin is in English and Dutch. Everyone chooses their own language, at the login or in the menu. It goes along to their other computers and phone. The languages of the website have nothing to do with this.
+
+To add a language to the admin, copy `packages/admin/src/texts.nl.ts`, translate the texts and add it to `TEXTS` in `texts.ts`. TypeScript shows which texts are still missing.

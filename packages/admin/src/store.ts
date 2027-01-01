@@ -22,6 +22,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  updateDoc,
   where,
   type Firestore,
   type Transaction,
@@ -84,6 +85,10 @@ export const saveEdits = (
     transaction.set(place, draft);
     return draft;
   }));
+
+/** The language of the admin, for this person on every computer and phone. */
+export const saveLanguage = (db: Firestore, uid: string, language: string): Promise<void> =>
+  updateDoc(doc(db, COLLECTIONS.team, uid), { language });
 
 /**
  * Puts the saved draft on the website, and adds it to the history. Checks the draft itself again:
