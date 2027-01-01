@@ -2,6 +2,7 @@
 import {
   changedDraft,
   COLLECTIONS,
+  isSame,
   newDraft,
   publication,
   restoredDraft,
@@ -10,6 +11,7 @@ import {
   type Draft,
   type Published,
   type Version,
+  type What,
 } from '@lampion-cms/core';
 import {
   collection,
@@ -27,7 +29,7 @@ import {
   type Firestore,
   type Transaction,
 } from 'firebase/firestore';
-import { problemsIn, same, valuesOf, withEdits, type Place, type Values } from './content.ts';
+import { problemsIn, same, valuesOf, withAllEdits, type Place, type Values } from './content.ts';
 
 /** Someone else changed the same parts in the meantime. */
 export class Conflict extends Error {
@@ -78,7 +80,7 @@ export const saveEdits = (
     if (conflicts.length > 0) throw new Conflict(conflicts);
 
     const by = { uid, now: serverTimestamp() as unknown };
-    const content = withEdits(stored, edits);
+    const content = withAllEdits(config, page.type, stored, edits);
     const draft = stored
       ? changedDraft(config, stored, content, by)
       : newDraft(config, page.type, by, content);
@@ -100,6 +102,8 @@ export async function publishDraft(
   page: string,
   uid: string,
   checked: { revision: number; isOnWebsite: boolean },
+  /** Which languages. The others stay as they are on the website. */
+  what: Required<What> = { main: true, translations: [] },
 ): Promise<string> {
   const versions = collection(db, COLLECTIONS.versions);
   // The history remembers old addresses of something that was taken off the website.
@@ -111,24 +115,21 @@ export async function publishDraft(
     const publishedPlace = doc(db, COLLECTIONS.published, page);
     const draft = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
-    if (draft?.revision !== checked.revision || problemsIn(config, page, draft).length > 0) throw new NotWhatWasChecked();
+    if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
 
-    putOnWebsite(db, transaction, draft, published ?? newest?.version ?? null, { item: page, version: place.id }, uid);
+    const copies = publication<unknown>(draft, published ?? newest?.version ?? null, { item: page, version: place.id }, { uid, now: serverTimestamp() }, what);
+    for (const language of [...(what.main ? [config.site.language] : []), ...what.translations]) {
+      // Someone can also take a page out of a language. Then there is nothing to check.
+      if (problemsIn(config, page, copies.published, language).some(({ code }) => code !== 'not-in-language')) throw new NotWhatWasChecked();
+    }
+    putOnWebsite(db, transaction, copies);
   }));
   return place.id;
 }
 
-function putOnWebsite(
-  db: Firestore,
-  transaction: Transaction,
-  draft: Draft,
-  last: Published | Version | null,
-  ids: { item: string; version: string },
-  uid: string,
-): void {
-  const copies = publication<unknown>(draft, last, ids, { uid, now: serverTimestamp() });
-  transaction.set(doc(db, COLLECTIONS.published, ids.item), copies.published);
-  transaction.set(doc(db, COLLECTIONS.versions, ids.version), copies.version);
+function putOnWebsite(db: Firestore, transaction: Transaction, { published, version }: ReturnType<typeof publication<unknown>>): void {
+  transaction.set(doc(db, COLLECTIONS.published, version.item), published);
+  transaction.set(doc(db, COLLECTIONS.versions, published.version), version);
 }
 
 // ---------- Lists ----------
@@ -209,9 +210,13 @@ export const restoreVersion = (
 
 const time = (timestamp: unknown): number => (timestamp as { toMillis(): number }).toMillis();
 
-/** False when it was off the website in between: then visitors didn't see the version before this one. */
-export const wasReplaced = (before: Version, live: Pick<Published, 'firstPublishedAt'>): boolean =>
-  time(before.publishedAt) >= time(live.firstPublishedAt);
+/**
+ * False when it was off the website in between: then visitors didn't see the version before this
+ * one. Also false when a language is new, because putting the old version back would leave it there.
+ */
+export const wasReplaced = (before: Version, live: Pick<Published, 'firstPublishedAt' | 'translations'>): boolean =>
+  time(before.publishedAt) >= time(live.firstPublishedAt) &&
+  Object.keys(live.translations).every((language) => Object.hasOwn(before.translations, language));
 
 /**
  * Right after publishing: puts the version before it back on the website, in one step.
@@ -233,9 +238,12 @@ export async function undoPublishing(
     const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const live = (await transaction.get(doc(db, COLLECTIONS.published, page))).data() as Published | undefined;
     if (!stored || live?.version !== published || live.revision !== stored.revision || !wasReplaced(before.version, live)) throw new NotWhatWasChecked();
+    const languages = Object.keys(live.translations);
+    if (!languages.every((language) => isSame(live.translations[language], stored.translations[language]))) throw new NotWhatWasChecked();
 
     const draft = restoredDraft(config, stored, before.version, { uid, now: serverTimestamp() as unknown });
     transaction.set(draftPlace, draft);
-    putOnWebsite(db, transaction, draft, live, { item: page, version: place.id }, uid);
+    const translations = Object.keys(before.version.translations);
+    putOnWebsite(db, transaction, publication<unknown>(draft, live, { item: page, version: place.id }, { uid, now: serverTimestamp() }, { translations }));
   }));
 }

@@ -2,13 +2,14 @@
 import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDot, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { changedParts, inWords, partsOf, valuesOf } from './content.ts';
+import { changesOf, inWords, valuesOf } from './content.ts';
 import type { ItemList, Row } from './desk.ts';
 import type { Page } from './editing.ts';
 import { Published, Status } from './Pages.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
+import { ToTranslate } from './Translate.tsx';
 import { Action, Go, Loading, Title, useName } from './ui.tsx';
 
 /** What just happened to an item, until the editor goes somewhere else. */
@@ -135,9 +136,7 @@ function Item({ list, row, name }: { list: ItemList; row: Row; name: string }) {
   const { config, t } = useSetup();
   const type = config.types[list.type];
   const place = { id: row.id, type: list.type };
-  const changes = row.hasChanges
-    ? changedParts(partsOf(config, list.type), valuesOf(config, list.type, row.live), valuesOf(config, list.type, row.draft))
-    : [];
+  const { languages, toPublish } = changesOf(config, place, row.draft, row.live);
   // What the list is sorted by, or else the first short fact, such as a price.
   const sortedBy = typeof type?.order === 'object' ? type.order.field : undefined;
   const fact = sortedBy ?? Object.keys(type?.fields ?? {}).find((key) => ['date', 'dateTime', 'price', 'number'].includes(type?.fields[key]?.kind ?? ''));
@@ -150,7 +149,7 @@ function Item({ list, row, name }: { list: ItemList; row: Row; name: string }) {
           <h2>{name}</h2>
           {about && <p>{about}</p>}
         </div>
-        <Status live={row.live} changes={changes} />
+        <Status live={row.live} toPublish={toPublish}><ToTranslate languages={languages} /></Status>
         {row.live && (
           <span className="when">
             <span className="hide">{t.pages.lastPublished}: </span>
@@ -158,7 +157,7 @@ function Item({ list, row, name }: { list: ItemList; row: Row; name: string }) {
           </span>
         )}
       </a>
-      {(row.live === null || changes.length > 0) && (
+      {(row.live === null || toPublish > 0) && (
         <Go href={to.check(place)} icon={Send} about={name}>
           {t.check.checkAndPublish}
         </Go>

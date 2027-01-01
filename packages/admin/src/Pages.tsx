@@ -1,10 +1,11 @@
 import { CircleAlert, CircleCheck, CircleDot, ExternalLink, EyeOff, History, Send } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pathOf } from './content.ts';
 import type { Page } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
+import { ToTranslate } from './Translate.tsx';
 import { Action, Go, Title, useName, usePage } from './ui.tsx';
 
 export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
@@ -42,7 +43,7 @@ function Row({ page }: { page: Page }) {
           <h2>{type?.label}</h2>
           {type?.about && <p>{type.about}</p>}
         </div>
-        {state.loaded ? <Status {...state} /> : <span className="stat">{t.loading}</span>}
+        {state.loaded ? <Status {...state}><ToTranslate languages={state.languages} /></Status> : <span className="stat">{t.loading}</span>}
         {state.publishedAt && (
           <span className="when">
             <span className="hide">{t.pages.lastPublished}: </span>
@@ -50,7 +51,7 @@ function Row({ page }: { page: Page }) {
           </span>
         )}
       </a>
-      {state.loaded && state.changes.length > 0 && (
+      {state.loaded && state.toPublish > 0 && (
         <Go href={to.check(page)} icon={Send} about={type?.label ?? ''}>
           {t.check.checkAndPublish}
         </Go>
@@ -59,19 +60,20 @@ function Row({ page }: { page: Page }) {
   );
 }
 
-export function Status({ live, changes }: { live: unknown; changes: readonly unknown[] }) {
+export function Status({ live, toPublish, children }: { live: unknown; toPublish: number; children?: ReactNode }) {
   const { t } = useSetup();
   const [Icon, text] = !live
     ? [EyeOff, t.status.off]
-    : changes.length > 0
-      ? [CircleDot, t.status.changes(changes.length)]
+    : toPublish > 0
+      ? [CircleDot, t.status.changes(toPublish)]
       : [CircleCheck, t.status.on];
-  return (
-    <span className={`stat ${live && changes.length === 0 ? '' : 'new'}`}>
+  const status = (
+    <span className={`stat ${live && toPublish === 0 ? '' : 'new'}`}>
       <Icon className="ic" aria-hidden />
       {text}
     </span>
   );
+  return children ? <span className="stats">{status}{children}</span> : status;
 }
 
 /** What just went on the website. At the top of the list that it is in. */
@@ -94,7 +96,7 @@ export function Published({ page, version }: { page: Page; version: string }) {
     setUndo('busy');
     await page.undoPublishing(version).then(() => setUndo('done'), () => setUndo('failed'));
   };
-  const canUndo = hasOlder && (undo === 'no' || undo === 'busy') && state.version === version && state.changes.length === 0;
+  const canUndo = hasOlder && (undo === 'no' || undo === 'busy') && state.version === version && state.toPublish === 0;
   const Icon = undo === 'failed' ? CircleAlert : undo === 'done' ? History : CircleCheck;
   return (
     <section className="msg">

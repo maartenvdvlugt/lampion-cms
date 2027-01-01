@@ -7,7 +7,9 @@ export type Route =
   | { screen: 'list'; list: string }
   /** `at` is the part to go to, such as "fields.hours". */
   | { screen: 'edit'; place: Place; at?: string }
-  | { screen: 'check' | 'preview' | 'history'; place: Place }
+  | { screen: 'translate'; place: Place; language: string }
+  | { screen: 'preview'; place: Place; language?: string }
+  | { screen: 'check' | 'history'; place: Place }
   | { screen: 'version'; place: Place; version: string };
 
 const at = (place: Place) => (isFixed(place) ? `#/pages/${place.id}` : `#/lists/${place.type}/${place.id}`);
@@ -20,7 +22,8 @@ export const to = {
   overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
   edit: (place: Place, part?: string) => `${at(place)}${part ? `/at/${part}` : ''}`,
   check: (place: Place) => `${at(place)}/check`,
-  preview: (place: Place) => `${at(place)}/preview`,
+  translate: (place: Place, language: string) => `${at(place)}/in/${language}`,
+  preview: (place: Place, language?: string) => `${at(place)}/preview${language ? `/${language}` : ''}`,
   history: (place: Place) => `${at(place)}/history`,
   version: (place: Place, version: string) => `${at(place)}/version/${version}`,
 };
@@ -43,7 +46,9 @@ export function readRoute(hash: string, pages: string[], lists: string[], isOwne
 }
 
 function inside(place: Place, [next, value]: string[]): Route {
-  if (next === 'check' || next === 'preview' || next === 'history') return { screen: next, place };
+  if (next === 'check' || next === 'history') return { screen: next, place };
+  if (next === 'preview') return value ? { screen: next, place, language: value } : { screen: next, place };
+  if (next === 'in' && value) return { screen: 'translate', place, language: value };
   if (next === 'version' && value) return { screen: 'version', place, version: value };
   return next === 'at' && value ? { screen: 'edit', place, at: value } : { screen: 'edit', place };
 }
