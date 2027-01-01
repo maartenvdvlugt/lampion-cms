@@ -17,7 +17,7 @@ You build a website for someone, and they change the text, photos and prices the
 - You need some experience with a terminal and GitHub. Experience with Firebase isn't needed.
 - Lampion works with any website, and has the easiest start with [Next.js](nextjs.md).
 - It is for new websites. There is no way yet to bring over content from another CMS.
-- You can start for free, without a credit card. Only [uploading photos](set-up.md#uploading-photos-and-what-that-can-cost) needs a paid plan of Firebase.
+- You can start for free, without a credit card. Only [uploading photos](set-up.md#uploading-photos-and-what-that-can-cost) and [plug-ins](plug-ins.md) need a paid plan of Firebase.
 - Do you use an AI tool to write code? Give it [these instructions](ai-instructions-for-websites.md).
 
 ## Need help?

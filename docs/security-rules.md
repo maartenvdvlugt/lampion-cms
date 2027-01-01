@@ -98,7 +98,7 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **A page that is open already.** When an owner switches off someone's access, the next page they ask for is refused. What is on their screen stays there.
 - **Finding out who has an account.** Logging in and a forgotten password give the same answer for every address. Signing up doesn't: Firebase says that an address already has a login. Firebase also slows down someone who tries many.
 - **Scripts on your website.** They can use the login of the visitor who is there, and read what that visitor can read. So [the website refuses logins of the team](nextjs.md#your-own-login-on-the-website). The rules can't do that.
-- **Server functions.** They go around these rules, so every plugin has to check rights itself.
+- **Plug-ins.** They run on a server and go around these rules. The rules decide who can set them to work, and [the plug-in checks the rest itself](plug-ins.md#how-they-stay-safe).
 - **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
 - **Spam.** A message that fits the limits is accepted, whatever it says. Someone can also fill the 30 places of an hour, and then real visitors have to wait. The rules can't tell people apart.
 - **The name of a form.** The rules don't know which forms there are in the config. A message with a made-up form is shown as plain text.

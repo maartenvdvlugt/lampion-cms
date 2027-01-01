@@ -66,7 +66,8 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     timeAtFirebase(auth.currentUser).then((now) => deleteOld(db, keepDays, now)).catch(() => {});
   }, [auth, db, keepDays]);
   const uploads = project?.uploads === true && storage !== null;
-  const me = useMemo(() => ({ uid, isOwner, uploads }), [uid, isOwner, uploads]);
+  const blaze = project?.plan === 'blaze';
+  const me = useMemo(() => ({ uid, isOwner, uploads, blaze }), [uid, isOwner, uploads, blaze]);
 
   useEffect(() => {
     desk.watch(...pages);

@@ -8,6 +8,7 @@ import { checkForms, type Forms } from './forms.ts';
 import { safeImageAddress } from './links.ts';
 import type { WebsitePhoto } from './media.ts';
 import { accountPath, LANGUAGE, languagesOf, pathIn, prefixOf } from './languages.ts';
+import { checkPlugins, type Plugins } from './plugins.ts';
 
 /** In version 1 content is for everyone, or for visitors who are logged in. */
 export type KnownAudience = 'public' | 'members';
@@ -94,6 +95,8 @@ export interface Config<T extends ContentTypes = ContentTypes> {
   types: T;
   /** What visitors can send you, such as a contact form. Messages arrive in the admin. */
   forms?: Forms;
+  /** Extras with a server function. They need Firebase's Blaze plan. See docs/plug-ins.md. */
+  plugins?: Plugins;
 }
 
 /** Type names and sections are stored with the content and used in the security rules. */
@@ -189,6 +192,7 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
     checkFieldNames(form.fields, `forms.${name}.fields`, mistakes);
   }
   checkForms(sound, mistakes);
+  checkPlugins(sound, mistakes);
   if (mistakes.length > 0) {
     throw new Error(`lampion.config.ts has ${mistakes.length === 1 ? 'a mistake' : 'mistakes'}:\n- ${mistakes.join('\n- ')}`);
   }

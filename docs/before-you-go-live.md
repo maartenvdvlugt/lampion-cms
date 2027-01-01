@@ -60,6 +60,14 @@ Only for a website where [visitors log in](nextjs.md#pages-for-members).
 - [ ] Photos for members were uploaded after the page became members-only. Others stay public.
 - [ ] The privacy notice says that you keep the name and email address of members, and why.
 
+## The plug-ins work
+
+Only for a website with [plug-ins](plug-ins.md).
+
+- [ ] Each one says **Works** in **Settings**.
+- [ ] No key is in the code, in a `.env` file or in a chat.
+- [ ] The account at the service belongs to your client, and asks for more than a password.
+
 ## Your client can take over
 
 - [ ] Your client is an owner in Lampion, and [an owner of the Firebase project](set-up.md#10-hand-it-over).

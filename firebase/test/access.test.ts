@@ -81,6 +81,28 @@ const DATABASE: Record<string, Row> = {
     update: [['owner'], (db) => updateDoc(doc(db, 'settings/forms'), { keepDays: 30 })],
     delete: [[], (db) => remove(db, 'settings/forms')],
   },
+  'settings/rebuild': {
+    get: [[], (db) => see(db, 'settings/rebuild')],
+    list: [[], list('settings')],
+    create: [['owner'], (db) => put(db, 'settings/rebuild', { askedAt: now() })],
+    update: [['owner'], (db) => put(db, 'settings/rebuild', { askedAt: now() })],
+    delete: [[], (db) => remove(db, 'settings/rebuild')],
+  },
+  // Only server functions write these two, and they go around the rules.
+  'plugins': {
+    get: [['owner'], (db) => see(db, 'plugins/rebuild')],
+    list: [[], list('plugins')],
+    create: [[], (db) => put(db, 'plugins/new', { problem: null })],
+    update: [[], (db) => put(db, 'plugins/rebuild', { problem: null })],
+    delete: [[], (db) => remove(db, 'plugins/rebuild')],
+  },
+  'usage': {
+    get: [[], (db) => see(db, 'usage/rebuild')],
+    list: [[], list('usage')],
+    create: [[], (db) => put(db, 'usage/new', { last: null })],
+    update: [[], (db) => put(db, 'usage/rebuild', { last: null })],
+    delete: [[], (db) => remove(db, 'usage/rebuild')],
+  },
   // The only place where a stranger can write.
   'messages': {
     get: [['owner', 'editor'], (db) => see(db, `messages/${SENT}`)],
@@ -148,7 +170,7 @@ const DATABASE: Record<string, Row> = {
 };
 
 /** What has to be gone first, because writing to something that exists is an update. */
-const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms'];
+const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms', 'settings/rebuild'];
 
 const photo = (audience: string, letter = 'a') => `media/${audience}/${letter.repeat(20)}.jpg`;
 type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>) => Promise<unknown>];
@@ -194,6 +216,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
     await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
     await setDoc(doc(db, `messages/${SENT}`), aMessage());
+    for (const path of ['settings/rebuild', 'plugins/rebuild', 'usage/rebuild']) await setDoc(doc(db, path), {});
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {
@@ -233,7 +256,7 @@ for (const [path, row] of Object.entries(STORAGE)) {
 
 test('what the rules don’t name is closed for everyone', async () => {
   for (const who of EVERYONE) {
-    for (const path of ['plugins/one', 'team/owner/notes/one', 'drafts/home/parts/one']) {
+    for (const path of ['keys/one', 'team/owner/notes/one', 'drafts/home/parts/one']) {
       await no(see(person(who), path));
       await no(put(person(who), path, { a: 1 }));
     }

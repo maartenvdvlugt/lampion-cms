@@ -45,6 +45,7 @@ json('.firebaserc', { projects: { default: project } });
 json('firebase.json', {
   firestore: { rules: 'firebase/firestore.rules', indexes: 'firebase/firestore.indexes.json' },
   storage: { rules: 'firebase/storage.rules' },
+  functions: { source: 'plugins', ignore: ['node_modules', '*.ts', '*.log', '.*'] },
   hosting: JSON.parse(JSON.stringify(hosting.hosting).replaceAll('https://kadecycles.example', 'https://my-website.example').replace('"dist"', '"admin/dist"')) as unknown,
 });
 // In quotes in the code, so a name with a quote stays one text.
@@ -67,6 +68,7 @@ json('package.json', {
     typecheck: 'tsc',
     'deploy:rules': `npx firebase-tools@${versions['firebase-tools']} deploy --only firestore`,
     'deploy:storage': `npx firebase-tools@${versions['firebase-tools']} deploy --only storage`,
+    'deploy:plugins': `npm install --prefix plugins && vite build plugins && npx firebase-tools@${versions['firebase-tools']} deploy --only functions`,
     'deploy:admin': `vite build admin && npx firebase-tools@${versions['firebase-tools']} deploy --only hosting`,
   },
   dependencies: {
@@ -75,6 +77,15 @@ json('package.json', {
   },
   devDependencies: pick(versions, '@types/node', '@types/react', '@types/react-dom', 'typescript', 'vite'),
 });
+// Google only gets the folder `plugins`, and installs these itself. The website doesn't need them.
+json('plugins/package.json', {
+  private: true,
+  type: 'module',
+  main: 'dist/index.js',
+  engines: { node: '24' },
+  dependencies: pick(versions, 'firebase-admin', 'firebase-functions'),
+});
+cpSync(join(folder, '.npmrc'), join(folder, 'plugins/.npmrc'));
 // npm leaves a file with this name out of a package, so it has another name in the starter.
 change('AGENTS.md', () => /```md\n([\s\S]*)\n```/.exec(readFileSync(join(root, 'docs/ai-instructions-for-websites.md'), 'utf8'))![1] + '\n');
 
