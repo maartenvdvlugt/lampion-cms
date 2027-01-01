@@ -122,6 +122,7 @@ export const DAYS = [
 ] as const;
 export type Day = (typeof DAYS)[number];
 /** Times as "09:00". No times means closed. Two pairs means a break in between. */
+/** When `to` is earlier than `from`, it closes the next day: 17:00 to 01:00. */
 export type OpeningHours = Record<Day, { from: string; to: string }[]>;
 
 /** The value your website gets for a field. */
@@ -264,7 +265,9 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
               problem('bad-time', at);
               return [];
             }
-            if (time.from >= time.to) problem('closes-before-opening', at);
+            // A bar can close after midnight. Later than 6:00 is more likely a typing mistake.
+            const nextDay = time.to < time.from && time.to <= '06:00';
+            if (time.from >= time.to && !nextDay) problem('closes-before-opening', at);
             return [{ from: time.from, to: time.to }];
           });
           return [day, times];

@@ -193,6 +193,17 @@ test('fields: mistakes an editor can make are reported, and their text is kept',
   assert.equal(value.email, 'noor at example.com');
 });
 
+test('fields: opening hours can go past midnight', () => {
+  const problemsFor = (from: string, to: string) =>
+    codes(parseFields(everyKind, { hours: { friday: [{ from, to }] } }).problems);
+  for (const [from, to] of [['17:00', '01:00'], ['17:00', '00:00'], ['22:00', '06:00']] as const) {
+    assert.deepEqual(problemsFor(from, to), []);
+  }
+  for (const [from, to] of [['22:00', '06:01'], ['05:00', '05:00'], ['17:00', '09:00']] as const) {
+    assert.deepEqual(problemsFor(from, to), ['fields.hours.friday.0: closes-before-opening']);
+  }
+});
+
 test('fields: empty required fields are reported for every kind', () => {
   const required = Object.fromEntries(
     Object.entries(everyKind).map(([name, definition]) => [name, { ...definition, required: true }]),

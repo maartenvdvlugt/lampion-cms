@@ -57,7 +57,7 @@ Every field has a `label`, and can have a `hint` and `required`. A page can't be
 | `field.date` | A day | `'2027-01-31'` or `null` |
 | `field.choice` | One of a few `options` | The name of the option, or `null` |
 | `field.link` | A link with its text | `{ label, href }` or `null` |
-| `field.openingHours` | Times per day, with breaks | `{ monday: [{ from, to }], … }` |
+| `field.openingHours` | Times per day, with breaks. Closing can be up to 6:00 the next day, so `to` can be earlier than `from` | `{ monday: [{ from, to }], … }` |
 | `field.list` | Rows, such as a price list. Has its own `fields` | A list of rows, each with an `id` |
 
 An empty field is never `undefined`. You get `''`, `[]`, `false` or `null`.

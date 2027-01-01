@@ -27,6 +27,7 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 - Always use `parseItem(config, id, data)`, and show nothing when `item` is null. Never put raw Firestore data on a page.
 - Check `item.type` first. Then TypeScript knows the fields.
 - Empty fields are '', [], false or null. Handle each of them, for example by leaving out the heading above an empty list.
+- Opening hours can go past midnight. When `to` is earlier than `from`, it closes the next day.
 - Sort lists on the `sort` field of the stored document. For an order by hand, use `inOrder(config, type, items, order)` with the document `orders/<type>`.
 - Rich text is a list of blocks, not HTML. Never use `dangerouslySetInnerHTML` or `innerHTML`.
 - Use `alt=""` when `image.decorative` is true, and otherwise `image.alt`.
