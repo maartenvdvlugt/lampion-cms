@@ -1324,6 +1324,25 @@ test('an owner hears about a new version, and an editor does not', async () => {
   await editor.context().close();
 });
 
+test('publishing also works when the browser sends it twice', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.noor.email);
+  await openPage(page, 'Home page');
+  await page.getByLabel('Heading', { exact: true }).fill('Sent twice');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  // It arrived, but the answer got lost. Then a browser tries again by itself.
+  let sent = 0;
+  await page.route(/documents:commit/, async (route) => {
+    if (sent++ === 0) await route.fetch();
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'Home page is published' }).waitFor();
+  assert.ok(sent > 0);
+  await page.context().close();
+});
+
 test('the admin can go on the home screen of a phone', async () => {
   const page = await open();
   const address = await page.locator('link[rel=manifest]').getAttribute('href');

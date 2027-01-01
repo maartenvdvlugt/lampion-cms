@@ -50,6 +50,9 @@ export class NotWhatWasChecked extends Error {}
  * When two people save at the same moment, the rules refuse the second one because its
  * revision is taken. That looks the same as not being allowed. Trying again with the newest
  * data tells them apart.
+ *
+ * It also looks the same when the first try worked and only its answer got lost: then the browser
+ * sends it again by itself. So what can't be done twice first looks whether it is done already.
  */
 export async function withRetry<T>(attempt: () => Promise<T>, tries = 3): Promise<T> {
   try {
@@ -123,6 +126,7 @@ export async function publishDraft(
     const publishedPlace = doc(db, COLLECTIONS.published, page);
     const draft = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
+    if (published?.version === place.id) return;
     if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
     // Before looking at the addresses: see `/turns` in firestore.rules.
     const turn = doc(db, COLLECTIONS.turns, draft.type);
@@ -189,11 +193,13 @@ export const setInBin = (db: Firestore, config: Config, item: string, uid: strin
  */
 export async function deleteForGood(db: Firestore, item: string, uid: string): Promise<void> {
   const place = doc(db, COLLECTIONS.drafts, item);
+  const note = doc(db, COLLECTIONS.purged, item);
   await withRetry(() => runTransaction(db, async (transaction) => {
+    if ((await transaction.get(note)).exists()) return;
     // Someone may have put it back just now.
     if (!((await transaction.get(place)).data() as Draft | undefined)?.deletedAt) throw new NotWhatWasChecked();
     transaction.delete(place);
-    transaction.set(doc(db, COLLECTIONS.purged, item), { purgedAt: serverTimestamp(), purgedBy: uid, done: false });
+    transaction.set(note, { purgedAt: serverTimestamp(), purgedBy: uid, done: false });
   }));
   await deleteHistory(db, item);
 }
@@ -302,6 +308,7 @@ export async function undoPublishing(
     const draftPlace = doc(db, COLLECTIONS.drafts, page);
     const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const live = (await transaction.get(doc(db, COLLECTIONS.published, page))).data() as Published | undefined;
+    if (live?.version === place.id) return;
     if (!stored || live?.version !== published || live.revision !== stored.revision || !wasReplaced(before.version, live)) throw new NotWhatWasChecked();
     const languages = Object.keys(live.translations);
     if (!languages.every((language) => isSame(live.translations[language], stored.translations[language]))) throw new NotWhatWasChecked();
