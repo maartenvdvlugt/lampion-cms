@@ -742,7 +742,10 @@ test('an owner switches uploading on, adds a photo and a PDF on a phone, and del
   await owner.getByRole('link', { name: 'Settings' }).click();
   await heading(owner, 'Settings');
   await checkAccessibility(owner);
-  await owner.getByRole('radio', { name: /Blaze/ }).check({ force: true });
+  // Not "check": the choice only moves once the database has it.
+  await owner.getByRole('radio', { name: /Blaze/ }).click({ force: true });
+  await owner.getByText('Saved', { exact: true }).waitFor();
+  assert.ok(await owner.getByRole('radio', { name: /Blaze/ }).isChecked());
   await owner.getByText('What does it cost?').click();
   await owner.getByText('Get an email when costs go up').click();
   await owner.getByText('This only warns you.').waitFor();

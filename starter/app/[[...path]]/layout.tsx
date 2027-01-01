@@ -6,18 +6,23 @@ import { lampion } from '../../lampion.ts';
 import config from '../../lampion.config.ts';
 import { adminAddress } from '../../project.ts';
 import { Menu } from '../Menu.tsx';
+import { Search } from '../Search.tsx';
 import { show } from '../preview.tsx';
 import '../website.css';
 
 const MENU = [['/', 'Home'], ['/about', 'About us'], ['/news', 'News'], ['/contact', 'Contact']] as const;
 
+const SEARCH = { label: 'Search', none: 'Nothing found. Try another word.', failed: 'Searching doesn’t work right now.', count: { one: 'page found', other: 'pages found' } };
+
 export default async function Layout({ params, children }: { params: Params; children: ReactNode }) {
+  const { lang, dir } = await lampion.language(params);
   return (
-    <html {...(await lampion.language(params))}>
+    <html lang={lang} dir={dir}>
       <body>
         <header>
           <Link href="/"><b>{config.site.name}</b></Link>
           <Menu links={MENU} />
+          <Search language={lang} words={SEARCH} />
         </header>
         <main>
           <Preview admin={adminAddress} show={show}>{children}</Preview>
