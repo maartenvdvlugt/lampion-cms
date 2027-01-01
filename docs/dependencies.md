@@ -8,6 +8,7 @@ Every package we use can break, stop or be hijacked, and its own packages can to
 | --- | --- |
 | `packages/core` | None |
 | `packages/website` | None. It reads Firebase with `fetch`, so visitors never download the Firebase package |
+| `packages/search` | None. Finding words in a few hundred pages is a small job. Not chosen: a search service such as Algolia (costs, an extra account, and it sees what visitors look for), Firestore's own text search (only in another edition of the database), and Pagefind (needs a website of finished files) |
 | `packages/next` | None of its own. It uses the `next` and `react` that your website already has |
 
 ## What the admin uses
