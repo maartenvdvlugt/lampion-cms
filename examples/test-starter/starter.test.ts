@@ -57,7 +57,7 @@ test('the new website has no mistakes, and its admin can be built', () => {
 
 test('from an empty Firebase project to the first page on the website', async () => {
   // Instead of a real Firebase project.
-  change('lampion.ts', 'admin: adminAddress', `admin: adminAddress, local: ${JSON.stringify(LOCAL)}`);
+  change('lampion.ts', 'admin: adminAddress,', `admin: adminAddress, local: ${JSON.stringify(LOCAL)},`);
   change('admin/main.ts', 'refresh: true,', `refresh: true, local: ${JSON.stringify({ ...LOCAL, website: WEBSITE })},`);
   begin('next/dist/bin/next', ['dev']);
   begin('vite/bin/vite.js', ['admin']);
@@ -97,5 +97,8 @@ test('from an empty Firebase project to the first page on the website', async ()
 
   const html = await (await fetch(WEBSITE)).text();
   assert.match(html, /<h1>Bikes, fixed today<\/h1>/);
+  await page.goto(WEBSITE);
+  await page.getByRole('searchbox').fill('fixed');
+  await page.getByRole('search').getByRole('link', { name: 'Home' }).waitFor();
   assert.match(html, /<title>Anna’s &quot;Bikes&quot;<\/title>/);
 });

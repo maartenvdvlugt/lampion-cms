@@ -9,6 +9,7 @@ const en = {
   hours: 'Opening hours',
   times: (from: string, to: string) => `${from} to ${to}`,
   closed: 'closed',
+  search: { label: 'Search', none: 'Nothing found. Try another word.', failed: 'Searching doesn’t work right now.', count: { one: 'page found', other: 'pages found' } },
   leaflet: 'Leaflet',
 };
 const nl: typeof en = {
@@ -21,6 +22,7 @@ const nl: typeof en = {
   hours: 'Openingstijden',
   times: (from, to) => `${from} tot ${to}`,
   closed: 'gesloten',
+  search: { label: 'Zoeken', none: 'Niets gevonden. Probeer een ander woord.', failed: 'Zoeken lukt nu even niet.', count: { one: 'pagina gevonden', other: 'pagina’s gevonden' } },
   leaflet: 'Folder',
 };
 export const wordsIn = (language: string): typeof en => (language === 'nl' ? nl : en);
