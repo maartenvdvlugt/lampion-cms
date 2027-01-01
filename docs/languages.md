@@ -98,7 +98,7 @@ const { item } = parseItem(config, id, data, language);               // null wh
 | A list from A to Z | `inTitleOrder(items, language)` |
 | `lang` on a text that isn't translated yet | `item.untranslated`, with places such as `fields.text` |
 
-To find an item at an address, look for `slugKeys(config, language, slug)` in `slugs` with `array-contains-any`. Use the item where `path` is the address. If there is none, it is an old address: send the visitor to the `path` of the item you found.
+To find an item at an address, look for `slugKeys(config, language, slug)` in `slugs` with `array-contains-any`, and always only among the items of that `type`. Use the item where `path` is the address. If there is none, it is an old address: send the visitor to the `path` of the item you found.
 
 ## How it is stored
 

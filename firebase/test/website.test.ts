@@ -84,6 +84,18 @@ test('an old address says where the page is now', async () => {
   assert.equal((await website.at('/nieuws/korting'))?.movedTo, null);
 });
 
+test('an item never gets the address of another type, now or from before', async () => {
+  await publish(
+    { type: 'products', id: 'bike-1', title: 'Fiets', slug: 'stadsfiets', before: { title: 'Fiets', slug: 'oude-fiets' } },
+    { type: 'blog', id: 'post-1', title: 'Nieuws', slug: 'nieuws' },
+  );
+  // The rules don't check this list, so someone could claim any address.
+  await withoutRules((db) => updateDoc(doc(db, 'published/post-1'), { slugs: ['nieuws', 'oude-fiets', 'stadsfiets', 'weg', 'de/weg'] }));
+  assert.deepEqual(await website.at('/fietsen/oude-fiets'), { item: null, movedTo: '/fietsen/stadsfiets' });
+  assert.equal((await website.at('/fietsen/stadsfiets'))?.item?.id, 'bike-1');
+  for (const path of ['/fietsen/weg', '/de/fietsen/weg', '/club/weg']) assert.equal(await website.at(path), null, path);
+});
+
 test('lists: every item, in order, and the newest few in one language', async () => {
   const day = (n: number) => `2026-${String(1 + Math.floor(n / 28)).padStart(2, '0')}-${String(1 + (n % 28)).padStart(2, '0')}`;
   // More than one answer of Firestore holds, and some on the same day.

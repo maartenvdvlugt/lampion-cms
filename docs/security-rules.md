@@ -51,7 +51,7 @@ Nobody can change their own role or remove themselves. Two owners could still re
 
 Only the saved draft can go on the website, exactly as it is. In the same step, a copy with the name of the person goes into the history. Without that copy, publishing is refused. Nobody can change the history, and only owners can delete from it. Putting an old version back works the same way: it becomes the draft, and then it is published.
 
-Each language can go on the website on its own. A language is then either the one in the draft, or the one that was on the website already. When only a translation is published, the draft must still have the same audience, so a text for members can't become public that way.
+Each language can go on the website on its own. A language is then either the one in the draft, or the one that was on the website already. It only leaves the website when it is gone from the draft too. When only a translation is published, the draft must still have the same audience, so a text for members can't become public that way.
 
 A role can later be limited to one type, such as News. The rules look at the type, which never changes, and not at the section: they can't see the config, so they don't know which section is right. A fixed page has the name of its type as id, and nothing else can get that id. So an editor for News can't take the place of the Contact page, also not before that page was ever saved.
 
@@ -91,6 +91,7 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **Strange content.** The rules check the wrapper around an item and not what is in the fields or translations. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
 - **What is really in a file.** Firebase only knows what the uploader says it is. Because it is always sent as a photo or PDF, a browser doesn't run it as a web page.
 - **Publishing something that isn't finished.** The admin checks a draft right before it publishes, but the rules can't look inside the fields. Someone on the team who goes around the admin can publish a page with an empty heading, or with the address of another page. Their name is in the history.
+- **The list of old addresses.** The rules don't check `slugs`. Someone on the team who goes around the admin can add an address there. It only works within the types they may publish, because a website looks for an address [within one type](languages.md).
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. The admin makes such a link to show a members' photo to someone on the team. It is never stored in the content. On your website, don't use `getDownloadURL` for protected photos. To break a link that got out, delete the photo, or revoke its token in the Firebase console.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
 - **A login that someone else made with your email address.** Anyone can do that, but without the link and your mailbox it opens nothing. When you find that your address already has a login, choose a new password. That logs the other person out, which can take up to an hour. So do it before you accept the invitation.

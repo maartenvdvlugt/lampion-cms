@@ -420,6 +420,9 @@ service cloud.firestore {
             || (resource != null && sameContent(data, resource.data) && data.audience == draft.audience))
           && !languagesNotIn(draft, data)
             .hasAny(languagesNotIn(resource == null ? { 'translations': {} } : resource.data, data))
+          // A language only leaves the website when it is gone from the draft too.
+          && (resource == null
+            || !data.translations.diff(resource.data.translations).removedKeys().hasAny(draft.translations.keys()))
           && data.keys().hasOnly(contentKeys().concat(['slugs', 'version', 'firstPublishedAt', 'publishedAt']))
           && data.slugs is list && data.slugs.size() <= 200
           && data.publishedAt == request.time

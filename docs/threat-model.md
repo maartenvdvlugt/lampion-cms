@@ -103,6 +103,8 @@ Publish outside your part of the website, take the place of another page, publis
 What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
 
 - `firebase/test/content.test.ts`: only the saved draft can go on the website
+- `firebase/test/content.test.ts`: every language can be published on its own, and only as it was saved
+- `firebase/test/website.test.ts`: an item never gets the address of another type, now or from before
 - `firebase/test/content.test.ts`: the history is complete, honest and can not be changed
 - `firebase/test/content.test.ts`: later: an editor of one type can not take over another page
 - `firebase/test/content.test.ts`: nobody puts something in the place of another page
