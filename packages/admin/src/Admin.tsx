@@ -14,7 +14,7 @@ import { useSetup } from './setup.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
 export function Admin({ uid }: { uid: string }) {
-  const { auth, config, db } = useSetup();
+  const { auth, config, db, t } = useSetup();
   const pages = useMemo(
     () => pagesOf(config).map((name) => new Page(db, config, name, uid)),
     [config, db, uid],
@@ -50,7 +50,7 @@ export function Admin({ uid }: { uid: string }) {
   const logOut = async () => {
     await Promise.all(pages.map((page) => page.flush()));
     const unsaved = pages.some((page) => page.hasUnsaved);
-    if (unsaved && !confirm('Some changes aren’t saved and will be lost. Log out anyway?')) return;
+    if (unsaved && !confirm(t.menu.logOutUnsaved)) return;
     await signOut(auth);
     location.hash = to.pages;
   };
@@ -75,11 +75,11 @@ export function Admin({ uid }: { uid: string }) {
     screen = (
       <>
         <div className="head">
-          <Title>Menu</Title>
+          <Title>{t.menu.title}</Title>
         </div>
         <Help />
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
-          Log out
+          {t.menu.logOut}
         </Action>
       </>
     );
@@ -94,17 +94,17 @@ export function Admin({ uid }: { uid: string }) {
   return (
     <div className={`admin is-${route.screen}`}>
       <a className="skip" href="#main" onClick={skip}>
-        Skip to content
+        {t.skip}
       </a>
       <header className="top">
         <a href={to.pages} className="home">
           <Brand />
         </a>
         <ViewWebsite />
-        <nav className="side" aria-label="Content">
+        <nav className="side" aria-label={t.menu.content}>
           <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
             <FileText className="ic" aria-hidden />
-            Pages
+            {t.menu.pages}
           </a>
           <ul>
             {pages.map((page) => (
@@ -117,22 +117,22 @@ export function Admin({ uid }: { uid: string }) {
         <div className="side low">
           <Help />
           <Action className="out" icon={LogOut} onPress={() => void logOut()}>
-            Log out
+            {t.menu.logOut}
           </Action>
         </div>
-        <nav className="tabs" aria-label="Main">
+        <nav className="tabs" aria-label={t.menu.main}>
           <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
             <FileText className="ic" aria-hidden />
-            Pages
+            {t.menu.pages}
           </a>
           <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
             <Menu className="ic" aria-hidden />
-            Menu
+            {t.menu.title}
           </a>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        {pages.length > 0 ? screen : <p className="loading">There are no pages in lampion.config.ts yet.</p>}
+        {pages.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
       </main>
     </div>
   );
@@ -145,14 +145,14 @@ const skip = (event: MouseEvent) => {
 };
 
 function PageLink({ page, current }: { page: Page; current: boolean }) {
-  const { config } = useSetup();
+  const { config, t } = useSetup();
   const { loaded, live, changes } = usePage(page);
   return (
     <a href={to.edit(page.name)} aria-current={current ? 'page' : undefined}>
       {config.types[page.name]?.label}
       {loaded && live && changes.length > 0 && (
         <span className="dot">
-          <span className="hide">, changes not published</span>
+          <span className="hide">, {t.pages.notPublished}</span>
         </span>
       )}
     </a>
@@ -160,24 +160,24 @@ function PageLink({ page, current }: { page: Page; current: boolean }) {
 }
 
 function ViewWebsite() {
-  const { website } = useSetup();
+  const { website, t } = useSetup();
   return (
     <Go href={website} kind="web" icon={ExternalLink} outside>
-      View website
+      {t.menu.viewWebsite}
     </Go>
   );
 }
 
 function Help() {
-  const { help } = useSetup();
+  const { help, t } = useSetup();
   if (!help) return null;
   return (
     <details className="help">
       <summary>
         <LifeBuoy className="ic" aria-hidden />
-        Help
+        {t.menu.help}
       </summary>
-      <p>{help.name} made your website.</p>
+      <p>{t.menu.madeBy(help.name)}</p>
       {help.phone && (
         <p>
           <a href={`tel:${help.phone.replace(/[^+\d]/g, '')}`}>{help.phone}</a>

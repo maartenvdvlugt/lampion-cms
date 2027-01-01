@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { newDraft } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits } from '../src/content.ts';
+import { TEXTS, clock, weekday } from '../src/texts.ts';
 import { readRoute } from '../src/route.ts';
 
 const problemsOf = (page: string, fields: Record<string, unknown>) => {
   const draft = newDraft(bikeShop, page, { uid: 'a', now: 0 }, { fields });
-  return problemsIn(bikeShop, page, draft).map((problem) => explain(partsOf(bikeShop, page), problem));
+  return problemsIn(bikeShop, page, draft).map((problem) => explain(TEXTS.en, partsOf(bikeShop, page), problem));
 };
 
 test('pages: only fixed pages, in the order of the config', () => {
@@ -37,7 +39,7 @@ test('problems: explained in words that say where it is', () => {
   const late = [{ from: '18:00', to: '09:00' }];
   assert.deepEqual(problemsOf('contact', { heading: 'Hi', email: 'me@', phone: 'call me', hours: { monday: late } }), [
     'Monday closes before it opens.',
-    'Phone number can only have numbers and + ( ) - . /.',
+    'Phone number can only have numbers and + ( ) - . /',
     'Email address isn’t a complete email address.',
   ]);
   assert.deepEqual(problemsOf('repairs', { heading: ' ', prices: [{ id: 'a', name: 'Tyre', price: '1' }, { id: 'b', name: 'Chain' }] }), [
@@ -64,4 +66,25 @@ test('addresses: an unknown page opens the list', () => {
   assert.deepEqual(read('#/pages/home'), { screen: 'edit', page: 'home' });
   assert.deepEqual(read('#/pages/home/at/fields.hours'), { screen: 'edit', page: 'home', at: 'fields.hours' });
   assert.deepEqual(read('#/pages/home/check'), { screen: 'check', page: 'home' });
+});
+
+test('texts: dates, times and plurals follow the language', () => {
+  assert.equal(TEXTS.en.status.changes(1), '1 change not published');
+  assert.equal(TEXTS.en.status.changes(1200), '1,200 changes not published');
+  const german = { ...TEXTS.en, locale: 'de-DE' };
+  const american = { ...TEXTS.en, locale: 'en-US' };
+  assert.deepEqual([weekday(german, 'monday'), weekday(german, 'sunday', 'short')], ['Montag', 'So']);
+  assert.match(clock(american, '17:30'), /^5:30\sPM$/);
+  assert.equal(clock(TEXTS.en, '17:30'), '17:30');
+});
+
+test('structure: screens hold no texts of their own', () => {
+  const folder = new URL('../src/', import.meta.url);
+  for (const file of readdirSync(folder).filter((name) => name.endsWith('.tsx'))) {
+    const source = readFileSync(new URL(file, folder), 'utf8').replace(/\{?\/\*[\s\S]*?\*\/\}?|^\s*\/\/.*$/gm, '');
+    const inTags = source.match(/>\s*[A-Za-z][\w’,.?! ]{2,}\s*<\//g) ?? [];
+    const inStrings = source.match(/(?:aria-label|title|alt|about|says|placeholder)="[^"]+"/g) ?? [];
+    const sentences = source.match(/'[A-Z][a-z’]+ [^']*'/g) ?? [];
+    assert.deepEqual([...inTags, ...inStrings, ...sentences], [], `${file} has texts that belong in texts.ts.`);
+  }
 });
