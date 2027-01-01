@@ -235,7 +235,7 @@ test('a long text with a heading, a list, a link, a quote and a button', async (
   // The cursor goes there a moment after the click. Typing sooner loses letters on a slow computer.
   await page.locator('input:focus').waitFor();
   await page.keyboard.type('Call us');
-  assert.equal(await page.getByLabel('Words on the button').inputValue(), 'Call us');
+  assert.equal(await page.getByLabel('Words on the button').last().inputValue(), 'Call us');
   await page.getByLabel('Link', { exact: true }).last().fill('tel:5550142');
   await page.getByText('Saved', { exact: true }).waitFor();
   await checkAccessibility(page);
