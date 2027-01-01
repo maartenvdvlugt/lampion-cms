@@ -533,6 +533,46 @@ test('two people change the same text: each version is shown, and someone choose
   await Promise.all(people.map((page) => page.context().close()));
 });
 
+for (const [name, options] of [['computer', {}], ['phone', PHONE]] as const) {
+  test(`on a ${name}: translate a page and publish one language`, async () => {
+    const page = await open(options);
+    await logIn(page, PEOPLE.noor.email);
+    const title = name === 'phone' ? 'Alles over ons' : 'Over ons';
+    await openPage(page, 'About us');
+    const languages = page.getByRole('navigation', { name: 'Languages of this page' });
+    await languages.getByRole('link', { name: 'Dutch' }).click();
+    await heading(page, 'About us in Dutch');
+    await checkAccessibility(page);
+
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
+    await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(`${title}: twee broers`);
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.goto(`${ADMIN}/#/pages/about/preview/nl`);
+    const website = page.frameLocator('iframe');
+    await website.getByRole('heading', { level: 1, name: `${title}: twee broers` }).waitFor();
+
+    // Also something in English, to leave for later.
+    await page.goto(`${ADMIN}/#/pages/about`);
+    await page.getByLabel('Heading', { exact: true }).fill(`Not ready ${name}`);
+    await page.getByRole('link', { name: 'Check and publish' }).click();
+    await page.getByRole('group', { name: 'Publish in' }).getByText('English').click();
+    await page.getByText('Visitors see English where the translation is missing').waitFor();
+    await checkAccessibility(page);
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('heading', { name: 'About us is published' }).waitFor();
+    await checkAccessibility(page);
+
+    await page.goto(`${WEBSITE}/nl/about`);
+    await heading(page, `${title}: twee broers`);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'nl');
+    await checkAccessibility(page);
+    await page.getByRole('navigation', { name: 'Talen' }).getByRole('link', { name: 'English' }).click();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    assert.notEqual(await page.getByRole('heading', { level: 1 }).textContent(), `Not ready ${name}`);
+    await page.context().close();
+  });
+}
+
 test('logging out closes the admin', async () => {
   const page = await open();
   await logIn(page, PEOPLE.daan.email);

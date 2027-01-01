@@ -130,3 +130,55 @@ export const items: Record<string, (Changes & { id: string; draft?: true })[]> =
 };
 /** Orders made by hand. */
 export const orders: Record<string, string[]> = { bikes: ['tourer', 'city-bike', 'kids-bike'] };
+
+/**
+ * In Dutch, by the place where it belongs. Not everything is translated, so the admin has
+ * something to show: the photo on the contact page isn't, and "About us" isn't at all.
+ */
+export const dutch: Record<string, { slug?: string; values: Record<string, unknown> }> = {
+  home: {
+    values: {
+      title: 'Home',
+      description: 'Fietsreparaties aan de Molenkade. De meeste fietsen zijn dezelfde dag klaar, en je hebt geen afspraak nodig.',
+      'fields.heading': 'Voor tienen gebracht, om vijf uur weer op de fiets',
+      'fields.text': 'Lekke band, losse ketting of piepende remmen? De meeste fietsen maken we dezelfde dag.\n\nEen afspraak is niet nodig. Loop gewoon binnen.',
+      'fields.photo.alt': 'Een rode fiets langs de gracht bij zonsondergang',
+    },
+  },
+  repairs: {
+    values: {
+      title: 'Reparaties',
+      description: 'Bekijk wat een fietsreparatie kost bij Kade Cycles, van een lekke band tot een grote beurt.',
+      'fields.heading': 'Reparaties en prijzen',
+      'fields.text': 'We noemen de prijs voordat we beginnen. Vinden we nog iets anders, dan bellen we je eerst.',
+      'fields.prices.tyre.name': 'Lekke band plakken',
+      'fields.prices.tyre.price': '€ 16',
+      'fields.prices.brakes.name': 'Remmen afstellen',
+      'fields.prices.brakes.price': '€ 20',
+      'fields.prices.chain.name': 'Nieuwe ketting',
+      'fields.prices.chain.price': '€ 38',
+      'fields.prices.check.name': 'Grote beurt',
+      'fields.prices.check.price': '€ 65',
+      'fields.photo.alt': 'Een fiets op de werkbank met gereedschap erachter',
+    },
+  },
+  contact: {
+    values: {
+      title: 'Contact',
+      description: 'Openingstijden, adres en telefoonnummer van Kade Cycles in Oudewaard.',
+      'fields.heading': 'Kom langs in de werkplaats',
+    },
+  },
+  newsPage: {
+    values: { title: 'Nieuws', description: 'Nieuws uit de werkplaats van Kade Cycles.', 'fields.heading': 'Uit de werkplaats' },
+  },
+  'sunday-ride': {
+    slug: 'eerste-zondagsrit-van-het-jaar',
+    values: {
+      title: 'Eerste zondagsrit van het jaar',
+      description: 'Fiets op 10 januari met ons mee langs het kanaal. Iedereen kan mee.',
+      'fields.text': text('Op 10 januari fietsen we 30 kilometer langs het kanaal. We vertrekken om tien uur bij de winkel.'),
+      'fields.photo.alt': 'Een rode fiets langs de gracht bij zonsondergang',
+    },
+  },
+};

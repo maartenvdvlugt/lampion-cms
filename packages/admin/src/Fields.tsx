@@ -1,5 +1,5 @@
 /** The input for each kind of field. */
-import { DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
+import { currencyOf, DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
 import { AlignLeft, Calendar, CalendarClock, Clock, Hash, Image as Photo, Link2, List, ListChecks, Mail, MapPin, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, NumberField, TextArea, TextField } from 'react-aria-components';
@@ -57,6 +57,8 @@ interface InputProps<F = Field, V = unknown> {
   field: F;
   value: V;
   onChange: (value: V) => void;
+  /** Another language of the website. Without it: the main one. */
+  language?: string;
 }
 type Of<K extends Field['kind'], V> = InputProps<Extract<Field, { kind: K }>, V>;
 
@@ -128,14 +130,16 @@ const Amount = ({ id, labelledBy, describedBy, invalid, value, currency, onChang
 const NumberInput = ({ field: _, ...props }: Of<'number', number | null>) => <Amount {...props} />;
 
 /** A price keeps the currency it was written in, also when the config changes. */
-function PriceInput({ field: _, value, onChange, ...props }: Of<'price', Price | null>) {
+function PriceInput({ field: _, value, onChange, language, ...props }: Of<'price', Price | null>) {
   const { config } = useSetup();
-  const currency = value?.currency ?? config.site.currency ?? 'EUR';
+  // Another country can have its own currency. Then the old amount means nothing.
+  const wanted = language && currencyOf(config, language);
+  const currency = wanted ?? value?.currency ?? config.site.currency ?? 'EUR';
   return (
     <Amount
       {...props}
       currency={currency}
-      value={value?.amount ?? null}
+      value={value?.currency === currency ? value.amount : null}
       onChange={(amount) => onChange(amount === null ? null : { amount, currency })}
     />
   );
@@ -221,8 +225,9 @@ function FileInput({ value, onChange }: Of<'file', Download | null>) {
 }
 
 /** The last part of the address. Only letters, numbers and dashes, so it always works in a link. */
-export function SlugInput({ id, labelledBy, describedBy, invalid, value, onChange }: Of<'text', string>) {
+export function SlugInput({ id, labelledBy, describedBy, invalid, value, onChange, language: other }: Of<'text', string>) {
   const { config } = useSetup();
+  const language = other ?? config.site.language;
   const [typed, setTyped] = useState<string>();
   return (
     <TextField
@@ -233,7 +238,7 @@ export function SlugInput({ id, labelledBy, describedBy, invalid, value, onChang
       value={typed ?? value}
       onChange={setTyped}
       onBlur={() => {
-        if (typed !== undefined && slugFrom(typed, config.site.language) !== value) onChange(slugFrom(typed, config.site.language));
+        if (typed !== undefined && slugFrom(typed, language) !== value) onChange(slugFrom(typed, language));
         setTyped(undefined);
       }}
     >

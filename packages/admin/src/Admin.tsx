@@ -2,6 +2,7 @@
 import { signOut } from 'firebase/auth';
 import { ExternalLink, FileText, LayoutList, LifeBuoy, LogOut, Menu, Newspaper } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { languagesOf } from '@lampion-cms/core';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
 import { Desk } from './desk.ts';
@@ -10,6 +11,7 @@ import type { Page } from './editing.ts';
 import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
 import { Pages } from './Pages.tsx';
+import { Translate } from './Translate.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
 import { readRoute, to, useHash } from './route.ts';
@@ -87,9 +89,13 @@ export function Admin({ uid }: { uid: string }) {
     // Without a connection it still changes here, and Firebase saves it later.
     <ChooseLanguage onChoose={(language) => void saveLanguage(db, uid, language).catch(() => {})} />
   );
+  // An address with a language that the website doesn't have opens the page itself.
+  const language = 'language' in route && languagesOf(config).slice(1).find((one) => one === route.language);
   let screen: ReactNode;
-  if (open && route.screen === 'edit') {
-    screen = <Edit key={open.id} page={open} at={route.at} onDone={(what) => tell(open, { what })} />;
+  if (open && route.screen === 'translate' && language) {
+    screen = <Translate key={`${open.id} ${language}`} page={open} language={language} />;
+  } else if (open && (route.screen === 'edit' || route.screen === 'translate')) {
+    screen = <Edit key={open.id} page={open} at={'at' in route ? route.at : undefined} onDone={(what) => tell(open, { what })} />;
   } else if (open && route.screen === 'check') {
     screen = <Check key={open.id} page={open} onPublished={(version) => tell(open, { what: 'published', version })} />;
   } else if (open && route.screen === 'history') {
@@ -119,11 +125,11 @@ export function Admin({ uid }: { uid: string }) {
   }
 
   // These fill the whole window, like the website does.
-  if (open && route.screen === 'preview') return <Preview key={open.id} page={open} />;
+  if (open && route.screen === 'preview') return <Preview key={open.id} page={open} {...(language && { language })} />;
   if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} id={route.version} />;
 
   return (
-    <div className={`admin is-${route.screen}`}>
+    <div className={`admin is-${route.screen === 'translate' ? 'edit' : route.screen}`}>
       <a className="skip" href="#main" onClick={skip}>
         {t.skip}
       </a>
@@ -179,11 +185,11 @@ const skip = (event: MouseEvent) => {
 
 function PageLink({ page, current }: { page: Page; current: boolean }) {
   const { config, t } = useSetup();
-  const { loaded, live, changes } = usePage(page);
+  const { loaded, live, toPublish } = usePage(page);
   return (
     <a href={to.edit(page)} aria-current={current ? 'page' : undefined}>
       {config.types[page.type]?.label}
-      {loaded && live && changes.length > 0 && (
+      {loaded && live && toPublish > 0 && (
         <span className="dot">
           <span className="hide">, {t.pages.notPublished}</span>
         </span>

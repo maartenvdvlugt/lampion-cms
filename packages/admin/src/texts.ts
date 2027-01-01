@@ -207,6 +207,27 @@ const en = {
     badLink: 'This link doesn’t work. Type an address such as example.com.',
   },
 
+  /** The same page in the other languages of the website. */
+  translate: {
+    languages: 'Languages of this page',
+    title: (page: string, language: string) => `${page} in ${language}`,
+    toDo: (count: number) => many(count, { one: 'text to translate', other: 'texts to translate' }),
+    pageToDo: (languages: string) => `To translate: ${languages}`,
+    notYet: (language: string) => `Not on your website in ${language} yet. Translate the title first.`,
+    missing: 'Not translated',
+    outdated: 'Original changed',
+    stillRight: 'Translation is still right',
+    copy: 'Start with the original',
+    different: (language: string) => `Use something else in ${language}`,
+    sameAs: (language: string) => `Use the same as in ${language}`,
+    leaveOut: (language: string) => `Leave this page out in ${language}`,
+    visible: 'In this language',
+    isIn: 'On the website',
+    isOut: 'Left out',
+    publishIn: 'Publish in',
+    sees: (count: number, language: string) => `${many(count, { one: 'text isn’t', other: 'texts aren’t' })} up to date. Visitors see ${language} where the translation is missing.`,
+  },
+
   check: {
     title: (page: string) => `Check your changes to ${page}`,
     titleNew: (page: string) => `Check ${page}`,
@@ -334,3 +355,8 @@ export const dateAndTime = ({ locale }: Texts, value: string): string =>
 /** "NL" becomes "Netherlands". */
 export const countryName = ({ locale }: Texts, code: string): string =>
   new Intl.DisplayNames(locale, { type: 'region' }).of(code) ?? code;
+/** "nl-BE" becomes "Dutch (Belgium)". */
+export function languageName({ locale }: Texts, language: string): string {
+  const name = new Intl.DisplayNames(locale, { type: 'language', languageDisplay: 'standard' }).of(language) ?? language;
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+}
