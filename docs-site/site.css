@@ -111,6 +111,8 @@ code { font: .88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 :not(pre) > code { padding: 2px 5px; border-radius: 4px; background: var(--ground); overflow-wrap: anywhere; }
 .code { position: relative; margin: 0 0 18px; }
 pre { margin: 0; padding: 16px; overflow: auto; border-radius: 6px; background: var(--slate); color: #fff; }
+/* A prompt is a text to read, so its lines don't run off the screen. */
+pre[data-language='text'] { padding-inline-end: 72px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code button {
   position: absolute; top: 8px; inset-inline-end: 8px; padding: 4px 10px; min-height: 30px; font-size: 15px; cursor: pointer;
   border: 1px solid #a9b6bd; border-radius: 6px; background: var(--slate); color: #fff;

@@ -2,6 +2,8 @@
 
 AI coding tools work better when they know how Lampion works. A [new website](set-up.md) gets the text below in `AGENTS.md`. For an older one, copy it there yourself. For Claude Code, also make a `CLAUDE.md` with one line: `@AGENTS.md`.
 
+Looking for prompts to copy? See [Build with an AI assistant](ai-assistants.md).
+
 ---
 
 ```md
@@ -15,6 +17,7 @@ Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of 
 
 - `defineConfig({ site, types })`. A type has `label`, `amount` ('one' or 'many'), `path`, `fields`, and optionally `about`, `section`, `audience` ('public' or 'members') and `order`.
 - `photos` in the config lists photos of the website that editors can choose: `{ address: '/photos/shop.jpg', alt: 'Our shop' }`. Always write the `alt`.
+- Did this website replace an older one? Redirect its old addresses in `next.config.ts`: `withLampion({ admin }, { async redirects() { return [{ source: '/about-us.html', destination: '/about', permanent: true }]; } })`.
 - `path` is '/contact' for one page, and must end in '/:slug' for many.
 - A blog needs two types: one for the page with the list ('/blog'), and one for the items ('/blog/:slug').
 - `order` is for many: 'title', 'by hand', or { field: 'date', first: 'highest' } for the newest first.

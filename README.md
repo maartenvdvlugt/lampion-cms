@@ -90,6 +90,7 @@ The docs are also a website with search: [docs.lampion.dev](https://docs.lampion
 | [Hosting the admin](docs/hosting-the-admin.md) | Its own address, and the headers that protect it |
 | [Dependencies](docs/dependencies.md) | What we build and what we borrow |
 | [AGENTS.md](AGENTS.md) | Instructions for AI coding tools in this repository |
+| [Build with an AI assistant](docs/ai-assistants.md) | Prompts to start, and to convert an existing website |
 | [Lampion for AI tools](docs/ai-instructions-for-websites.md) | Instructions for AI coding tools in your website |
 
 Found a security problem? Please [report it privately](SECURITY.md).
