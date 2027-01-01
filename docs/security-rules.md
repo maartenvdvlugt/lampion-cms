@@ -79,7 +79,7 @@ Reading messages is a right of its own, because they hold personal data. Owners 
 
 ### Photos and files
 
-Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has to fit the name: a `.jpg` can't say that it is a PDF. SVG files can contain scripts, so they are refused. The admin makes photos smaller before it stores them, which also removes hidden information such as the place where a photo was taken. A GIF or PDF is stored as it is. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
+Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB, and the kind has to fit the name: a `.jpg` can't say that it is a PDF. SVG files can contain scripts, so they are refused. The admin makes photos smaller before it stores them, which also removes hidden information such as the place where a photo was taken. A GIF or PDF is stored as it is, and the admin checks that a PDF really starts like one. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
 
 What we know about a file, such as its description, is in `media` in the database. Only the team can read that. An editor can change the words, and only an owner can delete a file. The admin first checks that no page uses it. The rules can't check that.
 
@@ -90,7 +90,7 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **People with access to the Firebase project.** They can do everything, whatever their role in Lampion. Check that list when you hand over a website.
 - **Strange content.** The rules check the wrapper around an item and not what is in the fields or translations. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
 - **What is really in a file.** Firebase only knows what the uploader says it is. Because it is always sent as a photo or PDF, a browser doesn't run it as a web page.
-- **Publishing something that isn't finished.** The admin checks a draft right before it publishes, but the rules can't look inside the fields. Someone on the team who goes around the admin can publish a page with an empty heading. Their name is in the history.
+- **Publishing something that isn't finished.** The admin checks a draft right before it publishes, but the rules can't look inside the fields. Someone on the team who goes around the admin can publish a page with an empty heading, or with the address of another page. Their name is in the history.
 - **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. The admin makes such a link to show a members' photo to someone on the team. It is never stored in the content. On your website, don't use `getDownloadURL` for protected photos. To break a link that got out, delete the photo, or revoke its token in the Firebase console.
 - **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
 - **A login that someone else made with your email address.** Anyone can do that, but without the link and your mailbox it opens nothing. When you find that your address already has a login, choose a new password. That logs the other person out, which can take up to an hour. So do it before you accept the invitation.

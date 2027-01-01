@@ -66,7 +66,7 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. Putting back an old version never makes anything public.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again. Putting back an old version never makes anything public, also not right after publishing.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
@@ -77,6 +77,7 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
 - `firebase/test/visitors.test.ts`: an old text that was for members never becomes public by itself
+- `firebase/test/visitors.test.ts`: a page that became members-only does not become public again with one click
 - `examples/test-next/next.test.ts`: a page that becomes members-only is gone after publishing, and its photo is for members too
 - `examples/test-next/next.test.ts`: what is for members is nowhere for someone without a login
 - `examples/test-next/next.test.ts`: a member logs in, sees what is for members, and logs out
@@ -94,13 +95,14 @@ Also, to show a members' photo in the admin, Firebase makes a link that works fo
 
 Publish outside your section, publish something nobody saved, or rewrite the history.
 
-What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft again while it publishes, and not only on the screen.
+What stops it: only the saved draft can be published, together with a copy in the history that has your name. Nobody can change that copy. The admin checks the newest draft and its address again while it publishes, and not only on the screen.
 
 - `firebase/test/content.test.ts`: only the saved draft can go on the website
 - `firebase/test/content.test.ts`: the history is complete, honest and can not be changed
 - `firebase/test/content.test.ts`: later: an editor of one section can not take over a page of another
 - `firebase/test/admin.test.ts`: a draft with mistakes is not published, also when the screen missed it
 - `firebase/test/admin.test.ts`: something that was off the website does not come back with an older text
+- `firebase/test/admin.test.ts`: an address that is used already is not published, also when the screen missed it
 
 What stays: an editor whose login is stolen can publish what that editor can publish. The history shows what changed, and one click puts the old version back.
 
