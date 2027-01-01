@@ -40,7 +40,8 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 - [ ] `/sitemap.xml` on the website has every page, with that address.
 - [ ] You can reach and use everything with Tab and Enter, without a mouse.
 - [ ] On a phone, everything fits and is easy to read.
-- [ ] Every photo has a description, or is marked as decoration.
+- [ ] Every photo has a description, or is marked as decoration. **Accessibility** in the admin shows which ones don't, with more tips.
+- [ ] You checked the design too, with the list in [Accessibility](accessibility.md#what-you-check-yourself).
 
 ## The contact form works
 

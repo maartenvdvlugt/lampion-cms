@@ -3,11 +3,11 @@ import { useSyncExternalStore } from 'react';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
-  | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'people' | 'settings' }
+  | { screen: 'pages' | 'media' | 'messages' | 'menu' | 'accessibility' | 'people' | 'settings' }
   | { screen: 'list'; list: string }
-  /** `at` is the part to go to, such as "fields.hours". */
+  /** `at` is the part to go to, such as "fields.hours". With a row or a part of a text: "fields.prices.tyre". */
   | { screen: 'edit'; place: Place; at?: string }
-  | { screen: 'translate'; place: Place; language: string }
+  | { screen: 'translate'; place: Place; language: string; at?: string }
   | { screen: 'preview'; place: Place; language?: string }
   | { screen: 'check' | 'history'; place: Place }
   | { screen: 'version'; place: Place; version: string };
@@ -18,6 +18,7 @@ export const to = {
   menu: '#/menu',
   media: '#/media',
   messages: '#/messages',
+  accessibility: '#/accessibility',
   people: '#/people',
   settings: '#/settings',
   list: (type: string) => `#/lists/${type}`,
@@ -25,7 +26,7 @@ export const to = {
   overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
   edit: (place: Place, part?: string) => `${at(place)}${part ? `/at/${part}` : ''}`,
   check: (place: Place) => `${at(place)}/check`,
-  translate: (place: Place, language: string) => `${at(place)}/in/${language}`,
+  translate: (place: Place, language: string, part?: string) => `${at(place)}/in/${language}${part ? `/at/${part}` : ''}`,
   preview: (place: Place, language?: string) => `${at(place)}/preview${language ? `/${language}` : ''}`,
   history: (place: Place) => `${at(place)}/history`,
   version: (place: Place, version: string) => `${at(place)}/version/${version}`,
@@ -36,7 +37,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false, mayReadMessages = false): Route {
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
-  if (first === 'menu' || first === 'media') return { screen: first };
+  if (first === 'menu' || first === 'media' || first === 'accessibility') return { screen: first };
   if (first === 'messages' && mayReadMessages) return { screen: first };
   if ((first === 'people' || first === 'settings') && isOwner) return { screen: first };
   if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
@@ -49,10 +50,13 @@ export function readRoute(hash: string, pages: string[], lists: string[], isOwne
   return { screen: 'pages' };
 }
 
-function inside(place: Place, [next, value]: string[]): Route {
+function inside(place: Place, [next, value, ...rest]: string[]): Route {
   if (next === 'check' || next === 'history') return { screen: next, place };
   if (next === 'preview') return value ? { screen: next, place, language: value } : { screen: next, place };
-  if (next === 'in' && value) return { screen: 'translate', place, language: value };
+  if (next === 'in' && value) {
+    const part = rest[0] === 'at' ? rest[1] : undefined;
+    return { screen: 'translate', place, language: value, ...(part && { at: part }) };
+  }
   if (next === 'version' && value) return { screen: 'version', place, version: value };
   return next === 'at' && value ? { screen: 'edit', place, at: value } : { screen: 'edit', place };
 }

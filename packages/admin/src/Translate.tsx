@@ -1,10 +1,12 @@
 /** A page in another language: the original, and below it the translation. */
 import { directionOf } from '@lampion-cms/core';
 import { Copy, EyeOff, Languages, TriangleAlert, Undo2 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Checkbox } from 'react-aria-components';
+import { Tips, tipsId, useCalmTips } from './Accessibility.tsx';
 import { compare } from './Check.tsx';
 import { explain, isFixed, same } from './content.ts';
-import { Bar, Clash, idOf } from './Edit.tsx';
+import { Bar, Clash, goTo, idOf } from './Edit.tsx';
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf, SlugInput } from './Fields.tsx';
 import { AudienceProvider } from './Photos.tsx';
@@ -40,11 +42,11 @@ export function InLanguages({ page, current }: { page: Page; current?: string })
   );
 }
 
-export const Translate = ({ page, language }: { page: Page; language: string }) => (
-  <WhenLoaded page={page}>{() => <AudienceProvider value={page.audience}><Form page={page} language={language} /></AudienceProvider>}</WhenLoaded>
+export const Translate = ({ page, language, at }: { page: Page; language: string; at: string | undefined }) => (
+  <WhenLoaded page={page}>{() => <AudienceProvider value={page.audience}><Form page={page} language={language} at={at} /></AudienceProvider>}</WhenLoaded>
 );
 
-function Form({ page, language }: { page: Page; language: string }) {
+function Form({ page, language, at }: { page: Page; language: string; at: string | undefined }) {
   const { config, t } = useSetup();
   const state = usePage(page);
   const name = useName(page);
@@ -52,6 +54,10 @@ function Form({ page, language }: { page: Page; language: string }) {
   const hidden = inLanguage(language, 'hidden');
   const here = languageName(t, language);
   const slug = inLanguage(language, 'slug');
+  useEffect(() => {
+    const path = one.pieces.find((piece) => at === piece.path || at?.startsWith(`${piece.path}.`))?.path;
+    if (at && path) goTo(inLanguage(language, path), at.slice(path.length + 1));
+  }, [at, language]);
   return (
     <>
       <Bar page={page} state={state} language={language} />
@@ -122,8 +128,16 @@ function Section({ page, state, one, piece }: { page: Page; state: PageState; on
   const [, shown] = compare(t, { path, field }, original, original, true);
   const isTyped = TYPED.has(field.kind) && (piece.state !== 'same' || field.kind !== 'price');
   const nothing = asValue(field);
+  const calm = useCalmTips(state.tips.filter((tip) => tip.path === path && tip.code !== 'not-translated'));
   return (
-    <section id={id} className="part big">
+    <section
+      id={id}
+      className="part big"
+      onFocus={calm.onEnter}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) calm.onLeave();
+      }}
+    >
       <div className="lab">
         <h2 id={`${id}-label`}>
           <Icon className="ic" aria-hidden />
@@ -148,7 +162,7 @@ function Section({ page, state, one, piece }: { page: Page; state: PageState; on
             <FieldInput
               id={`${id}-in`}
               labelledBy={`${id}-label`}
-              describedBy={`${id}-original`}
+              describedBy={`${id}-original ${tipsId(id)}`}
               invalid={false}
               field={field}
               language={one.language}
@@ -158,6 +172,7 @@ function Section({ page, state, one, piece }: { page: Page; state: PageState; on
             />
           </div>
         )}
+        <Tips id={id} tips={calm.tips} />
         <div className="acts">
           {piece.state === 'outdated' && (
             <Action about={name} onPress={() => page.change(path, value)}>

@@ -1,8 +1,9 @@
 /** The frame around every screen: side menu on a computer, bottom menu on a phone. */
 import { signOut } from 'firebase/auth';
-import { ExternalLink, FileText, LayoutList, LifeBuoy, Image, LogOut, Menu, Newspaper, Settings as Cog, Users } from 'lucide-react';
+import { Accessibility as Person, ExternalLink, FileText, LayoutList, LifeBuoy, Image, LogOut, Menu, Newspaper, Settings as Cog, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { can, languagesOf, ROLES } from '@lampion-cms/core';
+import { Accessibility, ReportProvider, TipCount } from './Accessibility.tsx';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
 import { Desk } from './desk.ts';
@@ -19,6 +20,7 @@ import { Pages } from './Pages.tsx';
 import { Translate } from './Translate.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
+import { Report } from './report.ts';
 import { readRoute, to, useHash } from './route.ts';
 import { MeProvider, useSetup } from './setup.ts';
 import { Settings } from './Settings.tsx';
@@ -35,6 +37,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   const hasMessages = mayReadMessages && Object.keys(config.forms ?? {}).length > 0;
   const desk = useMemo(() => new Desk(db, config, uid, tellWebsite), [config, db, uid, tellWebsite]);
   const { pages, lists } = desk;
+  const report = useMemo(() => new Report(db, config, desk), [db, config, desk]);
   const hash = useHash();
   const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type), isOwner, hasMessages);
   const open = 'place' in route ? desk.page(route.place) : undefined;
@@ -121,15 +124,24 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   );
 
   /** Apart from the content. The security rules decide who can really do this. */
-  const manageLinks = isOwner && (
+  const manageLinks = (
     <>
-      <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
-        <Users className="ic" aria-hidden />
-        {t.people.title}
-      </a>
-      <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : undefined}>
-        <Cog className="ic" aria-hidden />
-        {t.settings.title}
+      {isOwner && (
+        <>
+          <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
+            <Users className="ic" aria-hidden />
+            {t.people.title}
+          </a>
+          <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : undefined}>
+            <Cog className="ic" aria-hidden />
+            {t.settings.title}
+          </a>
+        </>
+      )}
+      <a href={to.accessibility} aria-current={route.screen === 'accessibility' ? 'page' : undefined}>
+        <Person className="ic" aria-hidden />
+        {t.tips.title}
+        <TipCount />
       </a>
     </>
   );
@@ -142,7 +154,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   const language = 'language' in route && languagesOf(config).slice(1).find((one) => one === route.language);
   let screen: ReactNode;
   if (open && route.screen === 'translate' && language) {
-    screen = <Translate key={`${open.id} ${language}`} page={open} language={language} />;
+    screen = <Translate key={`${open.id} ${language}`} page={open} language={language} at={'at' in route ? route.at : undefined} />;
   } else if (open && (route.screen === 'edit' || route.screen === 'translate')) {
     screen = <Edit key={open.id} page={open} at={'at' in route ? route.at : undefined} onDone={(what) => tell(open, { what })} />;
   } else if (open && route.screen === 'check') {
@@ -153,6 +165,8 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     screen = <ListScreen key={list.type} list={list} news={news?.page.type === list.type ? news : undefined} onNews={setNews} />;
   } else if (route.screen === 'media') {
     screen = <Media />;
+  } else if (route.screen === 'accessibility') {
+    screen = <Accessibility />;
   } else if (route.screen === 'settings') {
     screen = <Settings project={project} forms={forms} />;
   } else if (route.screen === 'messages') {
@@ -169,11 +183,9 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
           {listLinks}
           {messagesLink}
         </nav>
-        {manageLinks && (
-          <nav className="menu manage" aria-label={t.menu.manage}>
-            {manageLinks}
-          </nav>
-        )}
+        <nav className="menu manage" aria-label={t.menu.manage}>
+          {manageLinks}
+        </nav>
         <Help />
         {chooseLanguage}
         <Action className="out" icon={LogOut} onPress={() => void logOut()}>
@@ -190,60 +202,62 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} id={route.version} />;
 
   return (
-    <div className={`admin is-${route.screen === 'translate' ? 'edit' : route.screen}`}>
-      <a className="skip" href="#main" onClick={skip}>
-        {t.skip}
-      </a>
-      <header className="top">
-        <a href={to.pages} className="home">
-          <Brand />
+    <ReportProvider value={report}>
+      <div className={`admin is-${route.screen === 'translate' ? 'edit' : route.screen}`}>
+        <a className="skip" href="#main" onClick={skip}>
+          {t.skip}
         </a>
-        <ViewWebsite />
-        <nav className="side" aria-label={t.menu.content}>
-          <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
-            <FileText className="ic" aria-hidden />
-            {t.menu.pages}
+        <header className="top">
+          <a href={to.pages} className="home">
+            <Brand />
           </a>
-          <ul>
-            {pages.map((page) => (
-              <li key={page.id}>
-                <PageLink page={page} current={page === open} />
-              </li>
-            ))}
-          </ul>
-          {listLinks}
-          {messagesLink}
-        </nav>
-        <div className="side low">
-          {manageLinks && <nav aria-label={t.menu.manage}>{manageLinks}</nav>}
-          <Help />
-          {chooseLanguage}
-          <Action className="out" icon={LogOut} onPress={() => void logOut()}>
-            {t.menu.logOut}
-          </Action>
-        </div>
-        <nav className="tabs" aria-label={t.menu.main}>
-          <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
-            <FileText className="ic" aria-hidden />
-            {t.menu.pages}
-          </a>
-          <a href={to.media} aria-current={route.screen === 'media' ? 'page' : undefined}>
-            <Image className="ic" aria-hidden />
-            {t.media.title}
-          </a>
-          {messagesLink}
-          <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
-            <Menu className="ic" aria-hidden />
-            {t.menu.title}
-          </a>
-        </nav>
-      </header>
-      <main id="main" tabIndex={-1}>
-        <MeProvider value={me}>
-          {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
-        </MeProvider>
-      </main>
-    </div>
+          <ViewWebsite />
+          <nav className="side" aria-label={t.menu.content}>
+            <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
+              <FileText className="ic" aria-hidden />
+              {t.menu.pages}
+            </a>
+            <ul>
+              {pages.map((page) => (
+                <li key={page.id}>
+                  <PageLink page={page} current={page === open} />
+                </li>
+              ))}
+            </ul>
+            {listLinks}
+            {messagesLink}
+          </nav>
+          <div className="side low">
+            <nav aria-label={t.menu.manage}>{manageLinks}</nav>
+            <Help />
+            {chooseLanguage}
+            <Action className="out" icon={LogOut} onPress={() => void logOut()}>
+              {t.menu.logOut}
+            </Action>
+          </div>
+          <nav className="tabs" aria-label={t.menu.main}>
+            <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
+              <FileText className="ic" aria-hidden />
+              {t.menu.pages}
+            </a>
+            <a href={to.media} aria-current={route.screen === 'media' ? 'page' : undefined}>
+              <Image className="ic" aria-hidden />
+              {t.media.title}
+            </a>
+            {messagesLink}
+            <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
+              <Menu className="ic" aria-hidden />
+              {t.menu.title}
+            </a>
+          </nav>
+        </header>
+        <main id="main" tabIndex={-1}>
+          <MeProvider value={me}>
+            {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+          </MeProvider>
+        </main>
+      </div>
+    </ReportProvider>
   );
 }
 
