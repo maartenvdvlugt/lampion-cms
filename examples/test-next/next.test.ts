@@ -45,6 +45,16 @@ async function openAdmin(): Promise<Page> {
   await page.getByRole('heading', { level: 1, name: 'Pages' }).waitFor();
   return page;
 }
+async function checkAccessibility(page: Page, where: string): Promise<void> {
+  await page.evaluate(axe);
+  const problems = await page.evaluate(async () => {
+    const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
+    const { violations } = await checker.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
+    return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
+  });
+  assert.deepEqual(problems, [], where);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${where} is too wide`);
+}
 async function publish(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Check and publish' }).click();
   const told = page.waitForResponse((answer) => answer.url() === `${WEBSITE}/lampion/refresh` && answer.request().method() === 'POST');
@@ -92,6 +102,45 @@ test('a page in another language, and how visitors and search engines find it', 
   await page.context().close();
 });
 
+test('visitors search with the keyboard, in their own language, and never find what is not public', async () => {
+  const pages = (await (await get('/lampion/search/en')).json()) as { path: string }[];
+  assert.ok(pages.some(({ path }) => path === '/repairs'));
+  assert.ok(!pages.some(({ path }) => path.startsWith('/club')));
+  // A draft that was never published.
+  assert.doesNotMatch(JSON.stringify(pages), /A new face in the workshop/);
+  assert.equal((await get('/lampion/search/de')).status, 404);
+
+  const page = await open(WEBSITE);
+  const loaded: string[] = [];
+  page.on('request', (request) => void (request.url().includes('/lampion/search') && loaded.push(request.url())));
+  const field = page.getByRole('searchbox', { name: 'Search' });
+  await field.click();
+  assert.deepEqual(loaded, []);
+  await page.keyboard.type('CHAIN new');
+  const found = page.getByRole('search').getByRole('link', { name: 'Repairs' });
+  await found.waitFor();
+  await page.getByRole('status').getByText(/\d+ pages? found/).waitFor();
+  assert.deepEqual(loaded, [`${WEBSITE}/lampion/search/en`]);
+  for (const width of [1200, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await checkAccessibility(page, 'search');
+  }
+  await field.press('Escape');
+  await found.waitFor({ state: 'detached' });
+  await page.keyboard.type('zzz');
+  await page.getByText('Nothing found.').waitFor();
+  await field.fill('new chain');
+  await found.waitFor();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`${WEBSITE}/repairs`);
+
+  await page.goto(`${WEBSITE}/nl`);
+  await page.getByRole('searchbox', { name: 'Zoeken' }).fill('ketting');
+  await page.getByRole('search').getByRole('link', { name: 'Reparaties' }).waitFor();
+  await page.context().close();
+});
+
 test('the sitemap has every public page, and nothing else', async () => {
   const sitemap = await htmlOf('/sitemap.xml');
   const paths = [...sitemap.matchAll(/<loc>https:\/\/kadecycles\.example(.*?)<\/loc>/g)].map(([, path]) => path);
@@ -116,14 +165,7 @@ test('every kind of page is accessible, on a computer and a phone', async () => 
     for (const width of [1200, 360]) {
       await page.setViewportSize({ width, height: 800 });
       assert.equal((await page.goto(WEBSITE + path))?.status(), 200, path);
-      await page.evaluate(axe);
-      const problems = await page.evaluate(async () => {
-        const { axe: checker } = globalThis as unknown as { axe: typeof import('axe-core') };
-        const { violations } = await checker.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
-        return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
-      });
-      assert.deepEqual(problems, [], path);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${path} is too wide`);
+      await checkAccessibility(page, path);
     }
   }
   await page.context().close();
@@ -174,6 +216,7 @@ test('a new post: preview before it is online, publish, change its address and t
   assert.match(await htmlOf('/news'), /Éclairs on Friday/);
   assert.match(await htmlOf('/news/eclairs-on-friday'), /Come and taste them\./);
   assert.match(await htmlOf('/sitemap.xml'), /eclairs-on-friday/);
+  assert.match(await htmlOf('/lampion/search/en'), /Come and taste them\./);
 
   const rename = async (slug: string) => {
     await page.locator('a.row', { hasText: 'Éclairs' }).click();
@@ -202,6 +245,7 @@ test('a new post: preview before it is online, publish, change its address and t
   await told;
   assert.equal((await get('/news/eclairs-on-friday')).status, 404);
   assert.doesNotMatch(await htmlOf('/news'), /Éclairs/);
+  assert.doesNotMatch(await htmlOf('/lampion/search/en'), /Éclairs/);
   await page.context().close();
   await visitor.context().close();
 });

@@ -138,6 +138,7 @@ It is now at `https://<Project ID>.web.app`. Commit and push `firebase.json` if 
 - [ ] Publish it. The website shows it when you load the page again.
 - [ ] Publish a news post, and change its address under **In Google**. The old address goes to the new one.
 - [ ] Open the admin in a private window. Without a login you see nothing.
+- [ ] Search for a word from the new page. The website finds it.
 - [ ] Open `/sitemap.xml` on the website. Every page is in it, with the right address.
 - [ ] Turn off your mouse: you can reach and use everything on the website with Tab and Enter.
 - [ ] On a phone, everything fits and is easy to read.

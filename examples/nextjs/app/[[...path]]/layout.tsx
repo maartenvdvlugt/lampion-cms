@@ -3,8 +3,10 @@ import type { Params } from '@lampion-cms/next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import '../../../no-framework/website.css';
+import '../search.css';
 import { wordsIn } from '../../../no-framework/words.ts';
 import { lampion, admin } from '../../lampion.ts';
+import { Search } from '../Search.tsx';
 import { show } from '../preview.tsx';
 import { Menu } from '../Menu.tsx';
 
@@ -24,6 +26,7 @@ export default async function Layout({ params, children }: { params: Params; chi
         <header>
           <Link href={home?.path ?? '/'}><b>Kade Cycles</b></Link>
           <Menu label={words.menu} links={links} />
+          <Search language={lang} words={words.search} />
         </header>
         <main>
           <Preview admin={admin} show={show}>{children}</Preview>
