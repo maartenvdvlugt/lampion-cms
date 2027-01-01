@@ -1,0 +1,238 @@
+/**
+ * Everyone who can come by, against everything that is stored: who can do what, and who is refused.
+ *
+ * The first test fails when the rules have a collection, a path or a role that isn't in this table.
+ * So add a new one here, with a request that works for the right people. Otherwise a refusal says
+ * nothing: everyone is refused when the request itself is wrong. Details are in the other tests.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { beforeEach, test } from 'node:test';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
+import { COLLECTIONS, messageId, ROLES } from '../../packages/core/src/index.ts';
+import {
+  as, clearPhotos, draftBy, edited, inDays, INVITE, ITEMS, manage, no, now, publish, put, remove, see, setUp, storageAs,
+  storageWithoutRules, stranger, withoutRules,
+} from './helpers.ts';
+
+setUp();
+
+const VISITORS = ['stranger', 'loginOnly', 'pending', 'blocked', 'expired', 'member', 'gold'];
+/** `owner` and `editor` are the roles of today. The others have roles that come later. */
+const TEAM = ['owner', 'editor', 'writer', 'newsEditor', 'sly'];
+const EVERYONE = [...VISITORS, ...TEAM];
+
+type Do = (db: Firestore, who: string) => Promise<unknown>;
+/** Who it works for, and the request itself. */
+type Access = [who: string[], request: Do];
+type Row = Record<'get' | 'list' | 'create' | 'update' | 'delete', Access>;
+
+const list = (name: string): Do => (db) => getDocs(collection(db, name));
+const listFor = (audience: string): Do => (db) => getDocs(query(collection(db, 'published'), where('audience', '==', audience)));
+const FILE = 'a'.repeat(20);
+const aboutFile = (who: string) => ({
+  audience: 'public', kind: 'jpg', name: 'bike.jpg', alt: '', decorative: false, width: 800, height: 600, size: 9, createdAt: now(), createdBy: who,
+});
+const SENT = '100000-01';
+const aMessage = () => ({ form: 'contact', language: 'en', fields: '{}', createdAt: now(), read: false });
+const NEWS = ['owner', 'editor', 'newsEditor'];
+
+const DATABASE: Record<string, Row> = {
+  'team': {
+    get: [['owner', 'editor'], (db) => see(db, 'team/editor')],
+    list: [['owner'], list('team')],
+    // Joining with an invitation is in people.test.ts. Without one, nobody can add anybody.
+    create: [[], (db, who) => put(db, `team/${TEAM.includes(who) ? 'friend' : who}`, { role: 'owner', email: `${who}@x.nl`, inviteCode: INVITE })],
+    update: [['owner'], (db, who) => manage(db, who, 'owner2', 'editor')],
+    delete: [['owner'], (db, who) => manage(db, who, 'owner2', null)],
+  },
+  'invites': {
+    get: [['owner'], (db) => see(db, `invites/${INVITE}`)],
+    list: [['owner'], list('invites')],
+    create: [['owner'], (db) => put(db, `invites/${'n'.repeat(20)}`, { email: 'friend@x.nl', role: 'owner', expiresAt: inDays(1) })],
+    update: [[], (db) => updateDoc(doc(db, `invites/${INVITE}`), { role: 'owner' })],
+    delete: [['owner'], (db) => remove(db, `invites/${INVITE}`)],
+  },
+  'roles': {
+    get: [TEAM, (db) => see(db, 'roles/writer')],
+    list: [TEAM, list('roles')],
+    create: [[], (db) => put(db, 'roles/boss', { rights: ['content.edit'] })],
+    update: [[], (db) => put(db, 'roles/writer', { rights: ['content.publish'] })],
+    delete: [[], (db) => remove(db, 'roles/writer')],
+  },
+  'settings/visitors': {
+    get: [EVERYONE, (db) => see(db, 'settings/visitors')],
+    list: [[], list('settings')],
+    create: [['owner'], async (db) => put(db, 'settings/visitors', { signup: 'open' })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'settings/visitors'), { signup: 'open' })],
+    delete: [[], (db) => remove(db, 'settings/visitors')],
+  },
+  'settings/project': {
+    get: [TEAM, (db) => see(db, 'settings/project')],
+    list: [[], list('settings')],
+    create: [['owner'], (db) => put(db, 'settings/project', { plan: 'blaze', uploads: true })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'settings/project'), { plan: 'blaze', uploads: true })],
+    delete: [[], (db) => remove(db, 'settings/project')],
+  },
+  'settings/forms': {
+    get: [EVERYONE, (db) => see(db, 'settings/forms')],
+    list: [[], list('settings')],
+    create: [['owner'], (db) => put(db, 'settings/forms', { open: true, keepDays: 30 })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'settings/forms'), { keepDays: 30 })],
+    delete: [[], (db) => remove(db, 'settings/forms')],
+  },
+  // The only place where a stranger can write.
+  'messages': {
+    get: [['owner', 'editor'], (db) => see(db, `messages/${SENT}`)],
+    list: [['owner', 'editor'], list('messages')],
+    create: [EVERYONE, (db) => put(db, `messages/${messageId(new Date(), 2)}`, aMessage())],
+    update: [['owner', 'editor'], (db) => updateDoc(doc(db, `messages/${SENT}`), { read: true })],
+    delete: [['owner', 'editor'], (db) => remove(db, `messages/${SENT}`)],
+  },
+  'media': {
+    get: [TEAM, (db) => see(db, `media/${FILE}`)],
+    list: [TEAM, list('media')],
+    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `media/${'n'.repeat(20)}`, aboutFile(who))],
+    update: [['owner', 'editor', 'writer'], (db) => updateDoc(doc(db, `media/${FILE}`), { alt: 'A red bike' })],
+    delete: [['owner'], (db) => remove(db, `media/${FILE}`)],
+  },
+  'visitors': {
+    get: [['owner', 'member'], (db) => see(db, 'visitors/member')],
+    list: [['owner'], list('visitors')],
+    // Signing up is in people.test.ts. Here someone gives themselves a pass right away.
+    create: [[], (db, who) => put(db, `visitors/${VISITORS.slice(2).includes(who) ? 'friend' : who}`, {
+      email: `${who}@x.nl`, audiences: { members: true }, blocked: false, createdAt: now(),
+    })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'visitors/pending'), { audiences: { members: true } })],
+    delete: [['owner', 'pending'], (db) => remove(db, 'visitors/pending')],
+  },
+  'drafts': {
+    get: [TEAM, (db) => see(db, 'drafts/secret')],
+    list: [TEAM, list('drafts')],
+    create: [[...NEWS, 'writer'], (db, who) => put(db, 'drafts/new', draftBy(who, 'news', { title: 'New' }))],
+    update: [[...NEWS, 'writer'], async (db, who) => put(db, 'drafts/post', await edited('post', who, { title: 'Changed' }))],
+    delete: [['owner'], (db) => remove(db, 'drafts/inBin')],
+  },
+  'published': {
+    get: [[...TEAM, 'member', 'gold', 'expired'], (db) => see(db, 'published/ride')],
+    list: [[...TEAM, 'gold'], listFor('gold')],
+    create: [NEWS, (db, who) => publish(db, who, 'secret')],
+    update: [NEWS, (db, who) => publish(db, who, 'post')],
+    delete: [NEWS, (db) => remove(db, 'published/post')],
+  },
+  'versions': {
+    get: [TEAM, (db) => see(db, 'versions/first-home')],
+    list: [TEAM, list('versions')],
+    // Only together with publishing, which is `published` above.
+    create: [[], async (db, who) => {
+      const first = await getDoc(doc(as('owner'), 'versions/first-home'));
+      return put(db, `versions/${'v'.repeat(20)}`, { ...first.data(), publishedAt: now(), publishedBy: who });
+    }],
+    update: [[], (db) => updateDoc(doc(db, 'versions/first-home'), { title: 'Never said' })],
+    delete: [['owner'], (db) => remove(db, 'versions/first-home')],
+  },
+  'orders': {
+    get: [EVERYONE, (db) => see(db, 'orders/bikes')],
+    list: [[], list('orders')],
+    create: [NEWS, (db) => put(db, 'orders/news', { section: 'news', ids: [] })],
+    update: [['owner', 'editor'], (db) => updateDoc(doc(db, 'orders/bikes'), { ids: ['a', 'b'] })],
+    delete: [[], (db) => remove(db, 'orders/bikes')],
+  },
+};
+
+/** What has to be gone first, because writing to something that exists is an update. */
+const CREATED_AGAIN = ['settings/visitors', 'settings/project', 'settings/forms'];
+
+const photo = (audience: string, letter = 'a') => `media/${audience}/${letter.repeat(20)}.jpg`;
+type OnFiles = [who: string[], request: (files: ReturnType<typeof storageAs>) => Promise<unknown>];
+const jpeg = { contentType: 'image/jpeg' };
+const STORAGE: Record<string, Record<keyof Row, OnFiles>> = {
+  'media/{audience}': {
+    get: [[...TEAM, 'member', 'gold', 'expired'], (files) => files.ref(photo('members')).getMetadata()],
+    list: [TEAM, (files) => files.ref('media/public').listAll()],
+    create: [['owner', 'editor', 'writer'], async (files) => files.ref(photo('public', 'n')).put(new Uint8Array(9), jpeg)],
+    update: [[], (files) => files.ref(photo('public')).updateMetadata({ contentType: 'text/html' })],
+    delete: [['owner'], (files) => files.ref(photo('public')).delete()],
+  },
+};
+
+const rules = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+/** "team" for `match /team/{uid}`, and "settings/visitors" for a path without a variable at the end. */
+const pathsIn = (file: string) =>
+  [...rules(file).matchAll(/^\s*match \/(?!databases|b\/|\{document=\*\*\})(\S+)/gm)].map(([, path]) => path!.replace(/\/\{\w+\}$/, ''));
+
+test('every collection, path and role in the rules is in this table', () => {
+  assert.deepEqual(pathsIn('firestore.rules').toSorted(), Object.keys(DATABASE).toSorted());
+  assert.deepEqual(pathsIn('storage.rules').toSorted(), Object.keys(STORAGE).toSorted());
+  assert.deepEqual(Object.values(COLLECTIONS).toSorted(), [...new Set(Object.keys(DATABASE).map((path) => path.split('/')[0]))].toSorted());
+  for (const role of Object.keys(ROLES)) assert.ok(TEAM.includes(role), role);
+});
+
+const person = (who: string) => (who === 'stranger' ? stranger() : as(who));
+/** True when it works, false when the rules refuse it. Any other mistake is a mistake in the table. */
+const works = async (request: Promise<unknown>): Promise<boolean> => {
+  try {
+    await request;
+    return true;
+  } catch (error) {
+    await no(Promise.reject(error));
+    return false;
+  }
+};
+
+beforeEach(async () => {
+  await withoutRules(async (db) => {
+    await setDoc(doc(db, 'visitors/blocked'), { email: 'blocked@x.nl', audiences: {}, blocked: true, createdAt: now() });
+    await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
+    await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
+    await setDoc(doc(db, `messages/${SENT}`), aMessage());
+  });
+  await clearPhotos();
+  await storageWithoutRules(async (files) => {
+    for (const audience of Object.values(ITEMS)) await files.ref(photo(audience)).put(new Uint8Array(9), jpeg);
+  });
+});
+
+for (const [path, row] of Object.entries(DATABASE)) {
+  for (const [action, [allowed, request]] of Object.entries(row)) {
+    // Refusals change nothing, so those share one database. What works gets a new one each time.
+    test(`${action} ${path}: nobody else`, async () => {
+      if (action === 'create' && CREATED_AGAIN.includes(path)) await withoutRules((db) => remove(db, path));
+      const others = EVERYONE.filter((who) => !allowed.includes(who));
+      const letIn: string[] = [];
+      for (const who of others) if (await works(request(person(who), who))) letIn.push(who);
+      assert.deepEqual(letIn, []);
+    });
+    for (const who of allowed) {
+      test(`${action} ${path}: ${who}`, async () => {
+        if (action === 'create' && CREATED_AGAIN.includes(path)) await withoutRules((db) => remove(db, path));
+        await request(person(who), who);
+      });
+    }
+  }
+}
+
+for (const [path, row] of Object.entries(STORAGE)) {
+  for (const [action, [allowed, request]] of Object.entries(row)) {
+    test(`${action} ${path}: nobody else`, async () => {
+      const others = EVERYONE.filter((who) => !allowed.includes(who));
+      const letIn = await Promise.all(others.map(async (who) => ((await works(request(storageAs(who === 'stranger' ? null : who)))) ? [who] : [])));
+      assert.deepEqual(letIn.flat(), []);
+    });
+    for (const who of allowed) test(`${action} ${path}: ${who}`, async () => void (await request(storageAs(who))));
+  }
+}
+
+test('what the rules don’t name is closed for everyone', async () => {
+  for (const who of EVERYONE) {
+    for (const path of ['plugins/one', 'team/owner/notes/one', 'drafts/home/parts/one']) {
+      await no(see(person(who), path));
+      await no(put(person(who), path, { a: 1 }));
+    }
+    const files = storageAs(who === 'stranger' ? null : who);
+    for (const path of ['one.jpg', `media/${'a'.repeat(20)}.jpg`]) {
+      await no(files.ref(path).getMetadata());
+      await no(Promise.resolve(files.ref(path).put(new Uint8Array(9), jpeg)));
+    }
+  }
+});

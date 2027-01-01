@@ -94,9 +94,11 @@ Uploading is off until an owner switches it on in Settings. That switch is for t
 - **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
 - **Spam.** A message that fits the limits is accepted, whatever it says. Someone can also fill the 30 places of an hour, and then real visitors have to wait. The rules can't tell people apart.
 - **The name of a form.** The rules don't know which forms there are in the config. A message with a made-up form is shown as plain text.
-- **High costs.** Public content can be read by anyone, as often as they like, and Firebase counts every read. A budget alert warns you, but doesn't stop it.
+- **High costs.** Public content can be read by anyone, as often as they like, and Firebase counts every read. A budget alert warns you, but doesn't stop it. See [What a website can cost](costs.md).
 
 ## How they are tested
+
+`access.test.ts` has a table with every path and every kind of person. A new path that isn't in it fails the test. [The threat model](threat-model.md) says which tests belong to what someone could try.
 
 `npm run test:rules` starts Firebase's own test database on your computer and tries to get around the rules. We also left out the conditions in the rules one at a time, to see if a test notices.
 

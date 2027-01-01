@@ -48,12 +48,15 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 
 ## Rules that always hold
 
+Before you build, read [the threat model](docs/threat-model.md) and ask: which border does this touch, what could someone try with it, and which test proves that it is stopped? Answer these in the pull request, and update the page in the same change. To look for mistakes in what exists, follow [the security review](docs/security-review.md).
+
 1. **The security rules are the only real protection.** There is no server. Hiding a button in the admin protects nothing.
 2. **Every change to a rules file needs a test that fails without it.** Test what must be refused, not only what must work. Never loosen a rule to make a feature or test pass.
 3. **The rules and the code describe the same data.** Change these together:
    - the wrapper around items: `packages/core/src/items.ts` and `validContent` in `firestore.rules`
    - languages: `packages/core/src/languages.ts` and `language()` in `firestore.rules`
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
+   - everything that is stored: the rules, the tables in `firebase/test/access.test.ts` and `docs/threat-model.md`, and `COLLECTIONS` in `items.ts`
    - messages from visitors: `packages/core/src/forms.ts` and `/messages` in `firestore.rules`
    - paths and kinds of files: `packages/core/src/media.ts`, `storage.rules` and `/media` in `firestore.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
@@ -61,7 +64,8 @@ In the admin, only `packages/admin/src/store.ts` writes content. Each save start
 5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.
 7. **Storage rules can do two database lookups per check.** A custom role already uses both.
-8. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
+8. **Never describe an open security problem in this repository.** It is public. Tell the person you work for, or see `SECURITY.md`.
+9. **Secrets never go in this repository, the database or the browser.** The Firebase web config isn't a secret. A service account key is.
 
 ## Languages
 

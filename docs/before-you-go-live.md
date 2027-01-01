@@ -31,7 +31,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 
 - [ ] You know which plan the Firebase project has. On the free plan (Spark) nobody gets a bill, but Firebase stops until the next day when the free use of a day is finished.
 - [ ] On the paid plan (Blaze) there is **no maximum**. You have set [a budget alert](set-up.md#uploading-photos-and-what-that-can-cost), and someone reads that mailbox.
-- [ ] You know that anyone can read public content as often as they like, and that [Firebase counts every read](security-rules.md#what-the-rules-dont-protect-against).
+- [ ] You know that anyone can read public content as often as they like, and that [Firebase counts every read](costs.md).
 - [ ] The free plan of your website's host may be used for a business. [Not every host allows that](set-up.md#6-put-the-website-online).
 
 ## Visitors can find and use it
