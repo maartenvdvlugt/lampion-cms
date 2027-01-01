@@ -23,13 +23,13 @@ Three choices explain most of it:
 | --- | --- | --- |
 | `packages/core` | The content model: config, fields, blocks, safe reading, rights | Here |
 | `firebase` | Security rules and their tests | Here |
-| `examples/bike-shop` | An example website. Now only its config | Started |
+| `examples/bike-shop` | An example website: its config, content and admin | Here |
 | `packages/editor` | The text editor: our own blocks and toolbar. ProseMirror only handles typing inside a text block | Next steps |
-| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Next steps |
+| `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, check and publish |
 | `packages/next` | The thin layer for Next.js: fetching content, page titles, sitemap | Next steps |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |
-| `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | With the admin |
+| `examples/no-framework` | A plain HTML website, to prove that Lampion isn't tied to Next.js | Here |
 
 ## Who may use what
 
@@ -40,8 +40,8 @@ Three choices explain most of it:
 
 ## From typing to the website
 
-1. The editor types. The admin saves a **draft**, which only the team can read.
-2. They publish. The admin checks the draft with `parseItem`. Then it copies the draft to **published** and adds a **version** to the history, in one step.
+1. The editor types. After a short pause the admin saves a **draft**, which only the team can read. It saves only the parts that changed. When someone else changed the same part, the editor sees both versions and chooses.
+2. They publish. The admin checks the draft with `parseItem`. Then it copies exactly what was checked to **published** and adds a **version** to the history, in one step.
 3. The website reads **published** without logging in, so it can only ever get public content. It shows what `parseItem` gives back.
 
 Pages for members are the exception. They load in the browser after login, and stay out of the HTML and the sitemap.

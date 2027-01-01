@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { newDraft } from '@lampion-cms/core';
+import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
+import { changedParts, difference, explain, pagesOf, partsOf, problemsIn, valuesOf, withEdits } from '../src/content.ts';
+import { readRoute } from '../src/route.ts';
+
+const problemsOf = (page: string, fields: Record<string, unknown>) => {
+  const draft = newDraft(bikeShop, page, { uid: 'a', now: 0 }, { fields });
+  return problemsIn(bikeShop, page, draft).map((problem) => explain(partsOf(bikeShop, page), problem));
+};
+
+test('pages: only fixed pages, in the order of the config', () => {
+  assert.deepEqual(pagesOf(bikeShop), ['home', 'repairs', 'contact', 'newsPage']);
+});
+
+test('changes: the order in which the database gives names back is not a change', () => {
+  const parts = partsOf(bikeShop, 'repairs');
+  const before = valuesOf(bikeShop, 'repairs', { description: '', fields: { prices: [{ id: 'a', name: 'Tyre', price: '€16' }] } });
+  const again = valuesOf(bikeShop, 'repairs', { description: '', fields: { prices: [{ price: '€16', name: 'Tyre', id: 'a' }] } });
+  assert.deepEqual(changedParts(parts, before, again), []);
+
+  const after = valuesOf(bikeShop, 'repairs', { description: 'New', fields: { heading: 'Hi', prices: [] } });
+  assert.deepEqual(changedParts(parts, before, after).map(({ path }) => path), ['fields.heading', 'fields.prices', 'description']);
+});
+
+test('edits: what this config does not know stays stored', () => {
+  const stored = { description: 'Old', fields: { heading: 'Old', fromAnOlderConfig: 1 } };
+  assert.deepEqual(withEdits(stored, { 'fields.heading': 'New' }), {
+    description: 'Old',
+    fields: { heading: 'New', fromAnOlderConfig: 1 },
+  });
+  assert.deepEqual(withEdits(null, { description: 'New' }), { description: 'New', fields: {} });
+});
+
+test('problems: explained in words that say where it is', () => {
+  const late = [{ from: '18:00', to: '09:00' }];
+  assert.deepEqual(problemsOf('contact', { heading: 'Hi', email: 'me@', phone: 'call me', hours: { monday: late } }), [
+    'Monday closes before it opens.',
+    'Phone number can only have numbers and + ( ) - . /.',
+    'Email address isn’t a complete email address.',
+  ]);
+  assert.deepEqual(problemsOf('repairs', { heading: ' ', prices: [{ id: 'a', name: 'Tyre', price: '1' }, { id: 'b', name: 'Chain' }] }), [
+    'Heading is empty.',
+    'Price list, row 2: Price is empty.',
+  ]);
+});
+
+test('difference: marks whole words and loses nothing', () => {
+  const { before, after } = difference('We fix most bikes today', 'We fix all bikes today');
+  assert.deepEqual(before, { start: 'We fix ', changed: 'most', end: ' bikes today' });
+  assert.deepEqual(after, { start: 'We fix ', changed: 'all', end: ' bikes today' });
+  for (const [a, b] of [['', 'new'], ['a a a', 'a a'], ['same', 'same'], ['a\n\nb', 'a b']] as const) {
+    const parts = difference(a, b);
+    assert.equal(Object.values(parts.before).join(''), a);
+    assert.equal(Object.values(parts.after).join(''), b);
+  }
+});
+
+test('addresses: an unknown page opens the list', () => {
+  const read = (hash: string) => readRoute(hash, ['home']);
+  assert.deepEqual(read(''), { screen: 'pages' });
+  assert.deepEqual(read('#/pages/gone'), { screen: 'pages' });
+  assert.deepEqual(read('#/pages/home'), { screen: 'edit', page: 'home' });
+  assert.deepEqual(read('#/pages/home/at/fields.hours'), { screen: 'edit', page: 'home', at: 'fields.hours' });
+  assert.deepEqual(read('#/pages/home/check'), { screen: 'check', page: 'home' });
+});

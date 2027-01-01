@@ -8,6 +8,21 @@ Every package we use can break, stop or be hijacked, and its own packages can to
 | --- | --- |
 | `packages/core` | None |
 
+## What the admin uses
+
+The admin is a separate app. Its packages never end up in the website.
+
+| Package | Why | Instead of |
+| --- | --- | --- |
+| `firebase` | Login, and reading and writing content | Never build login yourself |
+| `react`, `react-dom` | Keep a screen with many fields equal to the content. Needed by React Aria | Updating the page by hand, which is where mistakes hide |
+| `react-aria-components` | Buttons, fields, checkboxes and explanations that work with a keyboard, touch and a screen reader. Dialogs and menus later. No look of its own | Building and testing that ourselves |
+| `lucide-react` | Icons. Only the ones we use are included. Needs nothing but React | Drawing them |
+
+The font, [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), is two files in `packages/admin/src/fonts`. So it isn't a package, and no font service sees who uses the admin.
+
+Built ourselves: the screens, the forms, saving, comparing versions and the addresses of the screens.
+
 ## What we only use to build and test Lampion
 
 These never end up in a website.
@@ -18,17 +33,18 @@ These never end up in a website.
 | `@types/node` | Lets TypeScript understand Node.js | – |
 | `firebase-tools` | Firebase's own test database, the only way to test the rules without a real project. Brings by far the most packages | – |
 | `@firebase/rules-unit-testing` | Firebase's own helper to act as different people | Making login tokens ourselves |
-| `firebase` | Needed by the package above. The admin will use it too | – |
+| `vite` | Turns the admin into files a browser understands, and starts the examples | – |
+| `playwright` | Uses the admin in a real browser, on a computer and a phone size | Testing by hand before every change |
+| `axe-core` | Finds common accessibility problems on every screen | – |
+| `@types/react`, `@types/react-dom` | Let TypeScript understand React | – |
 
-Left out: a test runner (Node.js has one), a build tool (nothing to build yet), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it).
+Left out: a test runner (Node.js has one), a router and a form package (small jobs here), and a package to check data such as Zod (the content model is ours to build, and it has to repair content, not only refuse it).
 
 ## Decided for later steps
 
 | Package | For | Why not ourselves |
 | --- | --- | --- |
-| Firebase Auth | Login | Never build login yourself |
 | ProseMirror | Typing inside a text block | Browsers and phone keyboards all behave differently there |
-| React Aria | Menus, dialogs and date pickers in the admin | Keyboard and screen reader support is hard to get right |
 
 ## How we keep them safe
 

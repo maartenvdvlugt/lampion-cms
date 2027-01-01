@@ -10,16 +10,23 @@
     "packages/*"
   ],
   "scripts": {
+    "start": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node examples/start.ts\"",
     "typecheck": "tsc",
-    "test": "npm run typecheck && npm run test:core && npm run test:rules",
+    "test": "npm run typecheck && npm run test:core && npm run test:rules && npm run test:admin",
     "test:core": "node --test \"packages/*/test/*.test.ts\"",
-    "test:rules": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only firestore,storage \"node --test --test-timeout=20000 --test-concurrency=1 firebase/test/*.test.ts\""
+    "test:rules": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only firestore,storage \"node --test --test-timeout=20000 --test-concurrency=1 firebase/test/*.test.ts\"",
+    "test:admin": "firebase emulators:exec --config firebase/firebase.json --project demo-lampion --only auth,firestore \"node --test --test-timeout=60000 examples/test/*.test.ts\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
     "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
     "firebase": "13.5.1",
     "firebase-tools": "16.0.1",
-    "typescript": "7.1.2"
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }

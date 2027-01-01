@@ -16,7 +16,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,3 +33,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:core
       - run: npm run test:rules
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:admin

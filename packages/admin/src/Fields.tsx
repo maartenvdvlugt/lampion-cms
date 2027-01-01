@@ -1,0 +1,232 @@
+/** The input for each kind of field. */
+import { DAYS, type Day, type Field, type Image, type OpeningHours } from '@lampion-cms/core';
+import { AlignLeft, Clock, FileQuestion, Image as Photo, List, Mail, Phone, Plus, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Button, Checkbox, Input, TextArea, TextField } from 'react-aria-components';
+import { MAX_DESCRIPTION } from './content.ts';
+import { useSetup } from './setup.ts';
+import { Action, Explain } from './ui.tsx';
+
+export function iconOf(field: Field): LucideIcon {
+  switch (field.kind) {
+    case 'text':
+      return field.format === 'email' ? Mail : field.format === 'phone' ? Phone : Type;
+    case 'longText':
+      return AlignLeft;
+    case 'image':
+      return Photo;
+    case 'openingHours':
+      return Clock;
+    case 'list':
+      return List;
+    default:
+      return FileQuestion;
+  }
+}
+
+interface InputProps<F = Field, V = unknown> {
+  id: string;
+  labelledBy: string;
+  describedBy: string;
+  invalid: boolean;
+  field: F;
+  value: V;
+  onChange: (value: V) => void;
+}
+type Of<K extends Field['kind'], V> = InputProps<Extract<Field, { kind: K }>, V>;
+
+/** `value` comes from `valuesOf`, so it always has the right kind for the field. */
+export function FieldInput(props: InputProps) {
+  switch (props.field.kind) {
+    case 'text':
+    case 'longText':
+      return <Words {...(props as Of<'text' | 'longText', string>)} />;
+    case 'image':
+      return <PhotoInput {...(props as Of<'image', Image | null>)} />;
+    case 'openingHours':
+      return <Hours {...(props as Of<'openingHours', OpeningHours>)} />;
+    case 'list':
+      return <Rows {...(props as Of<'list', Row[]>)} />;
+    default:
+      return <p className="soft">You can’t change this here yet.</p>;
+  }
+}
+
+function Words({ id, labelledBy, describedBy, invalid, field, value, onChange }: Of<'text' | 'longText', string>) {
+  const format = field.kind === 'text' ? field.format : undefined;
+  return (
+    <TextField
+      id={id}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      isInvalid={invalid}
+      value={value}
+      onChange={onChange}
+      {...(format && { inputMode: format === 'phone' ? 'tel' : 'email' })}
+      {...(id === 'part-description-in' && { maxLength: MAX_DESCRIPTION })}
+    >
+      {field.kind === 'longText' ? <TextArea className="in" rows={3} /> : <Input className="in" enterKeyHint="done" />}
+    </TextField>
+  );
+}
+
+function PhotoInput({ id, describedBy, invalid, value, onChange }: Of<'image', Image | null>) {
+  if (value === null) return <p className="soft">No photo yet. Adding photos comes later.</p>;
+  return (
+    <div className="pic">
+      <PhotoView image={value} />
+      <div>
+        <div className="lab">
+          <label id={`${id}-label`} htmlFor={id}>
+            What is in the photo?
+          </label>
+          <Explain about="What is in the photo?">For visitors who can’t see it, and for Google.</Explain>
+        </div>
+        <TextField
+          id={id}
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedBy}
+          isInvalid={invalid}
+          value={value.alt}
+          onChange={(alt) => onChange({ ...value, alt })}
+        >
+          <TextArea className="in" rows={2} />
+        </TextField>
+      </div>
+    </div>
+  );
+}
+
+export function PhotoView({ image }: { image: Image }) {
+  const { website } = useSetup();
+  const alt = image.alt || 'Photo without a description';
+  // Uploaded photos come with the Media screen.
+  if (image.source === 'upload') return <p className="soft">{alt}</p>;
+  return <img src={new URL(image.address, website).href} alt={alt} />;
+}
+
+const nameOf = (day: Day) => `${day[0]?.toUpperCase()}${day.slice(1)}`;
+const QUARTERS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+
+function Hours({ labelledBy, describedBy, value, onChange }: Of<'openingHours', OpeningHours>) {
+  // Closing a day by mistake and opening it again brings its times back.
+  const before = useRef<Partial<OpeningHours>>({});
+  const set = (day: Day, times: OpeningHours[Day]) => onChange({ ...value, [day]: times });
+  const toggle = (day: Day, open: boolean) => {
+    if (!open) before.current[day] = value[day];
+    set(day, open ? (before.current[day] ?? [{ from: '09:00', to: '17:00' }]) : []);
+  };
+  return (
+    <div role="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+      {DAYS.map((day) => (
+        <div className="day" key={day}>
+          <b aria-hidden="true">
+            <span className="long">{nameOf(day)}</span>
+            <span className="short">{nameOf(day).slice(0, 3)}</span>
+          </b>
+          <Checkbox className="open" isSelected={value[day].length > 0} onChange={(open) => toggle(day, open)}>
+            <span className="box" aria-hidden="true" />
+            <span className="hide">{nameOf(day)}: </span>
+            <span className="word">Open</span>
+          </Checkbox>
+          <div className="times">
+            {value[day].length === 0 && <span className="soft">Closed</span>}
+            {value[day].map((time, i) => (
+              <span className="time" key={i}>
+                {(['from', 'to'] as const).map((side) => (
+                  <span key={side} className="time">
+                    {side === 'to' && <span>to</span>}
+                    <select
+                      aria-label={`${nameOf(day)}, ${side === 'from' ? 'opens' : 'closes'} at`}
+                      aria-invalid={time.from >= time.to}
+                      value={time[side]}
+                      onChange={(event) =>
+                        set(day, value[day].map((old, n) => (n === i ? { ...old, [side]: event.target.value } : old)))
+                      }
+                    >
+                      {[...new Set([...QUARTERS, time[side]])].sort().map((quarter) => (
+                        <option key={quarter}>{quarter}</option>
+                      ))}
+                    </select>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type Row = { id: string } & Record<string, unknown>;
+
+function Rows({ id, labelledBy, describedBy, field, value, onChange }: Of<'list', Row[]>) {
+  const [removed, setRemoved] = useState<{ row: Row; at: number }[]>([]);
+  const list = useRef<HTMLDivElement>(null);
+  const columns = Object.entries(field.fields);
+  const words = columns.every(([, inner]) => inner.kind === 'text');
+  if (!words) return <p className="soft">You can’t change this here yet.</p>;
+
+  /** After the change is on the screen. */
+  const focus = (selector: string) =>
+    setTimeout(() => list.current?.querySelector<HTMLElement>(selector)?.focus(), 0);
+  const nameOfRow = (row: Row) => String(row[columns[0]?.[0] ?? ''] ?? '').trim();
+
+  const add = () => {
+    const row = crypto.randomUUID();
+    onChange([...value, { id: row, ...Object.fromEntries(columns.map(([name]) => [name, ''])) }]);
+    focus(`[data-row="${row}"] input`);
+  };
+  const remove = (row: Row, at: number) => {
+    onChange(value.filter((other) => other !== row));
+    setRemoved([...removed, { row, at }]);
+    focus(`[data-back="${row.id}"]`);
+  };
+  const putBack = (gone: { row: Row; at: number }) => {
+    onChange(value.toSpliced(gone.at, 0, gone.row));
+    setRemoved(removed.filter((other) => other !== gone));
+    focus(`[data-row="${gone.row.id}"] input`);
+  };
+  const back = removed.filter(({ row }) => !value.some(({ id: other }) => other === row.id));
+
+  return (
+    <div ref={list} id={id} role="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+      {value.length > 0 && (
+        <div className="line names" aria-hidden="true">
+          {columns.map(([name, inner]) => (
+            <span key={name}>{inner.label}</span>
+          ))}
+        </div>
+      )}
+      {value.map((row, i) => (
+        <div className="line" key={row.id} data-row={row.id}>
+          {columns.map(([name, inner]) => (
+            <TextField
+              key={name}
+              aria-label={`${inner.label}, row ${i + 1}`}
+              value={String(row[name])}
+              onChange={(text) => onChange(value.map((old) => (old === row ? { ...old, [name]: text } : old)))}
+            >
+              <Input className="in" />
+            </TextField>
+          ))}
+          <Button className="i" aria-label={`Remove ${nameOfRow(row) || `row ${i + 1}`}`} onPress={() => remove(row, i)}>
+            <Trash2 className="ic" aria-hidden />
+          </Button>
+        </div>
+      ))}
+      {back.map((gone) => (
+        <div className="gone" key={gone.row.id}>
+          <span className="soft">{nameOfRow(gone.row) || 'Empty row'} removed</span>
+          <Action kind="text" icon={Undo2} about={nameOfRow(gone.row)} data-back={gone.row.id} onPress={() => putBack(gone)}>
+            Put back
+          </Action>
+        </div>
+      ))}
+      <Action icon={Plus} onPress={add}>
+        {`Add a ${field.itemLabel}`}
+      </Action>
+    </div>
+  );
+}
