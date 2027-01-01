@@ -9,6 +9,8 @@ AI coding tools work better when they know how Lampion works. A [new website](se
 
 The content of this website comes from Lampion, a CMS on Firebase. Editors without technical knowledge change it in the admin.
 
+Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of all pages as plain text. Don't guess.
+
 ### Describe content in `lampion.config.ts`
 
 - `defineConfig({ site, types })`. A type has `label`, `amount` ('one' or 'many'), `path`, `fields`, and optionally `about`, `section`, `audience` ('public' or 'members') and `order`.
