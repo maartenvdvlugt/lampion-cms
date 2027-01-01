@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { whyClosed } from '../src/closed.ts';
+import { fitted, visibleIn } from '../src/media.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
 import { inviteLink, readInviteLink, readRoute, to } from '../src/route.ts';
@@ -95,7 +96,7 @@ test('texts: every language is complete, and nothing was left in English', () =>
     : Object.entries(value as object).flatMap(([key, part]) => flat(part, `${at}.${key}`));
   const english = Object.fromEntries(flat(TEXTS.en));
   // Words that are the same in both languages.
-  const same = ['.direction', '.people.team', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link'];
+  const same = ['.direction', '.media.title', '.settings.plans.spark.name', '.settings.plans.blaze.name', '.people.team', '.menu.title', '.pages.status', '.edit.inGoogle', '.field.open', '.block.link'];
   const dutch = flat(TEXTS.nl);
   assert.deepEqual(dutch.map(([at]) => at).sort(), Object.keys(english).sort());
   assert.deepEqual(dutch.filter(([at, text]) => text === english[at]).map(([at]) => at), same);
@@ -176,6 +177,22 @@ test('the link of an invitation survives strange addresses, and people open noth
   assert.deepEqual(readInviteLink(new URL(link).hash), invite);
   assert.equal(readInviteLink(`#/join/${invite.code}/%zz`)?.email, '');
   for (const hash of ['', '#/', '#/join/short', '#/join/../../x', '#/pages/home']) assert.equal(readInviteLink(hash), null);
-  assert.equal(readRoute('#/people', [], []).screen, 'pages');
-  assert.equal(readRoute('#/people', [], [], true).screen, 'people');
+  for (const screen of ['people', 'settings']) {
+    assert.equal(readRoute(`#/${screen}`, [], []).screen, 'pages');
+    assert.equal(readRoute(`#/${screen}`, [], [], true).screen, screen);
+  }
+  assert.equal(readRoute('#/media', [], []).screen, 'media');
+});
+
+test('photos: made smaller without changing their shape, and never larger', () => {
+  assert.deepEqual(fitted(4000, 3000), { width: 2400, height: 1800 });
+  assert.deepEqual(fitted(3000, 6000), { width: 1200, height: 2400 });
+  assert.deepEqual(fitted(800, 600), { width: 800, height: 600 });
+  assert.deepEqual(fitted(20000, 1), { width: 2400, height: 1 });
+});
+
+test('photos: an editor can only choose what the readers of the page may see', () => {
+  const all = ['public', 'members', 'gold'].map((audience) => ({ audience }));
+  assert.deepEqual(all.filter(visibleIn('public')), [{ audience: 'public' }]);
+  assert.deepEqual(all.filter(visibleIn('members')), [{ audience: 'public' }, { audience: 'members' }]);
 });

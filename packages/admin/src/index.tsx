@@ -3,6 +3,7 @@ import type { Config } from '@lampion-cms/core';
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, initializeAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './admin.css';
@@ -26,7 +27,7 @@ export interface AdminOptions {
   /** The address of your website while you work on it, such as "http://localhost:3000". Without it: `site.url`. */
   website?: string;
   /** Only for trying Lampion on your own computer: Firebase's test version, and your local website. */
-  local?: { host: string; authPort: number; firestorePort: number; website: string };
+  local?: { host: string; authPort: number; firestorePort: number; storagePort: number; website: string };
 }
 
 export function startAdmin(element: HTMLElement, { config, firebase, help, refresh = false, local, ...more }: AdminOptions): void {
@@ -42,14 +43,18 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, refre
   const app = initializeApp(firebase);
   const auth = initializeAuth(app, { persistence: browserLocalPersistence });
   const db = getFirestore(app);
+  const storage = firebase.storageBucket ? getStorage(app) : null;
+  // Without this, someone waits ten minutes before they hear that it doesn't work.
+  if (storage) Object.assign(storage, { maxUploadRetryTime: 60_000, maxOperationRetryTime: 15_000 });
   if (local) {
     connectAuthEmulator(auth, `http://${local.host}:${local.authPort}`, { disableWarnings: true });
     connectFirestoreEmulator(db, local.host, local.firestorePort);
+    if (storage) connectStorageEmulator(storage, local.host, local.storagePort);
   }
   const tellWebsite = refresh ? tellWebsiteAt(website) : async () => {};
   createRoot(element).render(
     <StrictMode>
-      <InLanguage config={config} auth={auth} db={db} help={help} website={website} tellWebsite={tellWebsite}>
+      <InLanguage {...{ config, auth, db, storage, help, website, tellWebsite }} storageServer={local && `http://${local.host}:${local.storagePort}`}>
         <Gate />
       </InLanguage>
     </StrictMode>,

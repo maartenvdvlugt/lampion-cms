@@ -9,6 +9,7 @@ const en = {
   hours: 'Opening hours',
   times: (from: string, to: string) => `${from} to ${to}`,
   closed: 'closed',
+  leaflet: 'Leaflet',
 };
 const nl: typeof en = {
   pages: { home: 'Home', repairs: 'Reparaties', about: 'Over ons', contact: 'Contact', bikesPage: 'Fietsen', newsPage: 'Nieuws' },
@@ -20,5 +21,6 @@ const nl: typeof en = {
   hours: 'Openingstijden',
   times: (from, to) => `${from} tot ${to}`,
   closed: 'gesloten',
+  leaflet: 'Folder',
 };
 export const wordsIn = (language: string): typeof en => (language === 'nl' ? nl : en);
