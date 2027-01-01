@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
+import { whyClosed } from '../src/closed.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
 import { readRoute, to } from '../src/route.ts';
@@ -158,4 +159,12 @@ test('facts: written the way the language does it', () => {
   const named = { ...bikeShop, types: { ...bikeShop.types, news: { ...bikeShop.types.news, titleLabel: 'Headline' } } };
   assert.equal(labelOf(TEXTS.en, partsOf(named, 'news')[0]!), 'Headline');
   assert.equal(labelOf(TEXTS.en, partsOf(bikeShop, 'news')[0]!), 'Title');
+});
+
+test('the admin stays closed inside another website, and on the address of the website', () => {
+  const view = (top: unknown, origin = 'https://admin.example.com') => ({ self: 1, top, location: { origin } });
+  const website = 'https://example.com/shop';
+  assert.equal(whyClosed(view(1), website), null);
+  assert.equal(whyClosed(view(2), website), 'framed');
+  assert.equal(whyClosed(view(1, 'https://example.com'), website), 'sameAddress');
 });

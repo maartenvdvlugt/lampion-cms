@@ -19,6 +19,12 @@ export const nl: Texts = {
   explain: (what) => `Uitleg: ${what}`,
   cancel: 'Annuleren',
 
+  closed: {
+    framed: 'Voor je veiligheid werkt dit alleen in een eigen venster.',
+    open: 'Open in een eigen venster',
+    sameAddress: 'De admin kan niet op hetzelfde adres staan als de website. Geef hem een eigen adres, zoals admin.voorbeeld.nl.',
+  },
+
   logIn: {
     title: 'Inloggen',
     email: 'E-mailadres',
@@ -35,8 +41,7 @@ export const nl: Texts = {
     problem: {
       offline: 'Geen verbinding. Controleer je internet en probeer het opnieuw.',
       tooMany: 'Te veel pogingen. Wacht een paar minuten of kies een nieuw wachtwoord.',
-      off: 'Dit account staat uit. Vraag het aan de eigenaar van de website.',
-      wrong: 'Dit e-mailadres en wachtwoord horen niet bij elkaar.',
+      wrong: 'Je kunt niet inloggen met dit e-mailadres en wachtwoord. Controleer ze allebei, of vraag het aan de eigenaar van de website.',
       badEmail: 'Dit is geen volledig e-mailadres.',
       other: 'Inloggen is niet gelukt. Probeer het over een minuut opnieuw.',
     },

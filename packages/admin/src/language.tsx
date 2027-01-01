@@ -22,9 +22,12 @@ const remember = (language: Language) => {
   }
 };
 
+/** Until we know who it is. */
+export const firstLanguage = (): Language => chooseLanguage(remembered(), navigator.languages);
+
 /** Gives every screen its texts. Also for what comes from React Aria, for screen readers. */
 export function InLanguage({ children, ...setup }: Omit<SetupValue, 't' | 'language' | 'setLanguage'> & { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>(() => chooseLanguage(remembered(), navigator.languages));
+  const [language, setLanguage] = useState<Language>(firstLanguage);
   const t = useMemo(() => withRegion(TEXTS[language], navigator.languages), [language]);
   useLayoutEffect(() => {
     document.documentElement.lang = t.locale;

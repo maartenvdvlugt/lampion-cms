@@ -153,7 +153,10 @@ function openingHours(week: OpeningHours | undefined): Data[] | undefined {
     const times = week[day].length === 0 ? [{ from: '00:00', to: '00:00' }] : week[day];
     for (const { from, to } of times) {
       const key = `${from} ${to}`;
-      days.set(key, [...(days.get(key) ?? []), `${day[0]?.toUpperCase()}${day.slice(1)}`]);
+      const name = `${day[0]?.toUpperCase()}${day.slice(1)}`;
+      const same = days.get(key);
+      if (same) same.push(name);
+      else days.set(key, [name]);
     }
   }
   return [...days].map(([times, dayOfWeek]) => {

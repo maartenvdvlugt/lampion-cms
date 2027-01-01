@@ -13,8 +13,7 @@ function explain({ problem }: Texts['logIn'], error: unknown): string {
   const code = error instanceof FirebaseError ? error.code : '';
   if (code === 'auth/network-request-failed') return problem.offline;
   if (code === 'auth/too-many-requests') return problem.tooMany;
-  if (code === 'auth/user-disabled') return problem.off;
-  if (/invalid|wrong|not-found|missing/.test(code)) return problem.wrong;
+  if (/invalid|wrong|not-found|missing|disabled/.test(code)) return problem.wrong;
   return problem.other;
 }
 
@@ -43,7 +42,7 @@ export function Login() {
     try {
       if (!forgot) return await signInWithEmailAndPassword(auth, email.trim(), password);
       await sendPasswordResetEmail(auth, email.trim()).catch((error: unknown) => {
-        if (!(error instanceof FirebaseError) || error.code !== 'auth/user-not-found') throw error;
+        if (!(error instanceof FirebaseError) || !/user-(not-found|disabled)/.test(error.code)) throw error;
       });
       setSent(true);
     } catch (error) {

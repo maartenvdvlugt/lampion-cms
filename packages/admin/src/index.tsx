@@ -7,7 +7,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './admin.css';
 import { Gate } from './Gate.tsx';
-import { InLanguage } from './language.tsx';
+import { stayClosed, whyClosed } from './closed.ts';
+import { InLanguage, firstLanguage } from './language.tsx';
+import { TEXTS } from './texts.ts';
 
 export interface AdminOptions {
   config: Config;
@@ -20,6 +22,15 @@ export interface AdminOptions {
 }
 
 export function startAdmin(element: HTMLElement, { config, firebase, help, local }: AdminOptions): void {
+  const website = local?.website ?? config.site.url;
+  // Before anything else, so nobody is logged in yet.
+  const reason = whyClosed(window, website);
+  if (reason !== null) {
+    const language = firstLanguage();
+    document.documentElement.lang = language;
+    return stayClosed(element, reason, TEXTS[language].closed);
+  }
+
   const app = initializeApp(firebase);
   const auth = initializeAuth(app, { persistence: browserLocalPersistence });
   const db = getFirestore(app);
@@ -29,7 +40,7 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, local
   }
   createRoot(element).render(
     <StrictMode>
-      <InLanguage config={config} auth={auth} db={db} help={help} website={local?.website ?? config.site.url}>
+      <InLanguage config={config} auth={auth} db={db} help={help} website={website}>
         <Gate />
       </InLanguage>
     </StrictMode>,

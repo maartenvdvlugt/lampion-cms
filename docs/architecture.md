@@ -14,7 +14,7 @@ your website                     the admin
 Three choices explain most of it:
 
 - **There is no server of our own.** The website and the admin talk to Firebase directly. That works on Firebase's free plan, and there is nothing for you to keep running. It also means the [security rules](security-rules.md) are the real protection.
-- **The admin is a separate app.** It doesn't care how the website is made. On its own address, such as `admin.example.com`, scripts on the website can't reach its login.
+- **The admin is a separate app.** It doesn't care how the website is made. On its own address, such as `admin.example.com`, scripts on the website can't reach its login. It refuses to open on the address of the website, or inside another website. See [Hosting the admin](hosting-the-admin.md).
 - **The framework is a thin layer.** Everything about content is in `packages/core`, which knows nothing about Next.js, React or Firebase. Support for another framework only needs another thin layer.
 
 ## Where each part goes

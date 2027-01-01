@@ -9,7 +9,7 @@ import { sectionOf, type Config, type ContentType, type ContentTypes } from './c
 import { parseFields, type ValuesOf } from './fields.ts';
 import { languagesOf, pathIn, sameLanguage } from './languages.ts';
 import { audienceOfUpload, uploadsIn } from './media.ts';
-import { isObject, type Problem } from './problems.ts';
+import { addAll, isObject, type Problem } from './problems.ts';
 import { contentIn, isIn, isSame, slugIn, type Translations } from './translations.ts';
 
 /** The version of the wrapper. Goes up when stored content has to be converted. */
@@ -97,6 +97,8 @@ export const isSlug = (value: unknown): value is string =>
 /** "Où est le café?" becomes "ou-est-le-cafe". Other scripts stay as they are. */
 export function slugFrom(title: string, language = ''): string {
   return (/^de\b/.test(language) ? title.replace(/[äöü]/gi, (letter) => `${letter}e`) : title)
+    // The address is much shorter, and a very long title makes the patterns below slow.
+    .slice(0, 1000)
     .normalize('NFKD')
     // Only accents on Latin letters. In many other scripts the marks are part of the word.
     .replace(/(?<=\p{Script=Latin}\p{M}*)\p{M}/gu, '')
@@ -349,7 +351,8 @@ export function parseItem<const T extends ContentTypes>(
   const title = typeof content.title === 'string' ? content.title : '';
   if (title.trim() === '') problems.push({ path: 'title', code: 'required' });
   const { value: fields, problems: inFields } = parseFields(type.fields, content.fields);
-  problems.push(...inFields, ...hiddenFiles(fields, raw.audience));
+  addAll(problems, inFields);
+  addAll(problems, hiddenFiles(fields, raw.audience));
 
   const item = {
     id,

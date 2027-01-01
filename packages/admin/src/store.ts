@@ -27,7 +27,7 @@ import {
   type Firestore,
   type Transaction,
 } from 'firebase/firestore';
-import { same, valuesOf, withEdits, type Place, type Values } from './content.ts';
+import { problemsIn, same, valuesOf, withEdits, type Place, type Values } from './content.ts';
 
 /** Someone else changed the same parts in the meantime. */
 export class Conflict extends Error {
@@ -90,9 +90,13 @@ export const saveEdits = (
 export const saveLanguage = (db: Firestore, uid: string, language: string): Promise<void> =>
   updateDoc(doc(db, COLLECTIONS.team, uid), { language });
 
-/** Puts the saved draft on the website, and adds it to the history. */
+/**
+ * Puts the saved draft on the website, and adds it to the history. Checks the draft itself again:
+ * the screen can be behind, and the security rules don't look inside the fields.
+ */
 export async function publishDraft(
   db: Firestore,
+  config: Config,
   page: string,
   uid: string,
   checked: { revision: number; isOnWebsite: boolean },
@@ -107,7 +111,7 @@ export async function publishDraft(
     const publishedPlace = doc(db, COLLECTIONS.published, page);
     const draft = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const published = (await transaction.get(publishedPlace)).data() as Published | undefined;
-    if (draft?.revision !== checked.revision) throw new NotWhatWasChecked();
+    if (draft?.revision !== checked.revision || problemsIn(config, page, draft).length > 0) throw new NotWhatWasChecked();
 
     putOnWebsite(db, transaction, draft, published ?? newest?.version ?? null, { item: page, version: place.id }, uid);
   }));
@@ -181,7 +185,10 @@ export async function readVersion(db: Firestore, page: string, id: string): Prom
   return version?.item === page ? version : null;
 }
 
-/** An old version becomes the draft. The website stays the same until someone publishes it. */
+/**
+ * An old version becomes the draft. The website stays the same until someone publishes it.
+ * Who may see it also stays the same. Otherwise an old text could make a page for members public.
+ */
 export const restoreVersion = (
   db: Firestore,
   config: Config,
@@ -195,10 +202,16 @@ export const restoreVersion = (
     const place = doc(db, COLLECTIONS.drafts, page);
     const stored = (await transaction.get(place)).data() as Draft | undefined;
     if (!stored || stored.revision !== revision) throw new NotWhatWasChecked();
-    const draft = restoredDraft(config, stored, version, { uid, now: serverTimestamp() as unknown });
+    const draft = restoredDraft(config, stored, { ...version, audience: stored.audience }, { uid, now: serverTimestamp() as unknown });
     transaction.set(place, draft);
     return draft;
   }));
+
+const time = (timestamp: unknown): number => (timestamp as { toMillis(): number }).toMillis();
+
+/** False when it was off the website in between: then visitors didn't see the version before this one. */
+export const wasReplaced = (before: Version, live: Pick<Published, 'firstPublishedAt'>): boolean =>
+  time(before.publishedAt) >= time(live.firstPublishedAt);
 
 /**
  * Right after publishing: puts the version before it back on the website, in one step.
@@ -219,7 +232,7 @@ export async function undoPublishing(
     const draftPlace = doc(db, COLLECTIONS.drafts, page);
     const stored = (await transaction.get(draftPlace)).data() as Draft | undefined;
     const live = (await transaction.get(doc(db, COLLECTIONS.published, page))).data() as Published | undefined;
-    if (!stored || live?.version !== published || live.revision !== stored.revision) throw new NotWhatWasChecked();
+    if (!stored || live?.version !== published || live.revision !== stored.revision || !wasReplaced(before.version, live)) throw new NotWhatWasChecked();
 
     const draft = restoredDraft(config, stored, before.version, { uid, now: serverTimestamp() as unknown });
     transaction.set(draftPlace, draft);

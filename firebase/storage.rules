@@ -28,6 +28,14 @@ service firebase.storage {
       return audience in passes && (passes[audience] == true || passes[audience] > request.time);
     }
 
+    // Keep equal to the kinds in packages/core/src/media.ts.
+    function kindOf(file) {
+      return {
+        'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp', 'avif': 'image/avif', 'gif': 'image/gif',
+        'pdf': 'application/pdf'
+      }[file.split('[.]')[1]];
+    }
+
     match /media/{audience}/{file} {
       allow get: if inAudience(audience) || isTeam();
       // Visitors can't list files, because some belong to pages that aren't published yet.
@@ -39,8 +47,8 @@ service firebase.storage {
         && resource == null
         && audience.matches('^[a-z][a-z0-9-]{0,39}$')
         && file.matches('^[A-Za-z0-9_-]{20,64}[.](jpg|png|webp|avif|gif|pdf)$')
-        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif',
-          'application/pdf']
+        // What the browser is told about a file always fits its name.
+        && request.resource.contentType == kindOf(file)
         && request.resource.size <= 5 * 1024 * 1024;
       // A changed photo is a new file, so an old version of a page keeps its own photo.
       allow update: if false;
