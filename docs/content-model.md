@@ -1,0 +1,154 @@
+# The content model
+
+You describe the content in `lampion.config.ts`. The [example](../examples/bike-shop/lampion.config.ts) shows a complete one.
+
+## Types
+
+A type is one page, or a kind of item you have many of.
+
+| Setting | What it does |
+| --- | --- |
+| `label` | What the editor sees. Use your client's words |
+| `about` | What you can change there, in a few words |
+| `amount` | `'one'` for a fixed page such as Contact, `'many'` for a list such as news |
+| `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
+| `section` | The part of the website it belongs to. Later, an editor can be limited to a section |
+| `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in |
+| `order` | The order of a list on the website. See [Lists](#lists) |
+| `fields` | What can be filled in |
+
+> [!IMPORTANT]
+> Choose the name, `amount` and `section` of a type once. They are stored with the content, so after a change the website no longer shows what was made before. You can change labels, paths and fields at any time.
+
+## Lists
+
+A blog, products or reviews: many items with the same fields. In the config this is a type with `amount: 'many'`. An item belongs to its type and not to a page.
+
+```ts
+blogPage: { label: 'Blog page', amount: 'one', path: '/blog', fields: { heading } },
+blog: { label: 'Blog', amount: 'many', path: '/blog/:slug', order: { field: 'date', first: 'highest' }, fields: { date, text } },
+```
+
+- **The list and the items are separate.** `/blog` is a page with its own heading, and your website shows the items on it. The admin can see from the addresses that they belong together. You can show the same items on other pages too, such as the last three on the home page.
+- **Every item is published by itself.** It has its own draft and history. An editor can take it off the website without deleting it.
+- **Editors add items, developers add types.**
+
+| `order` | What it does |
+| --- | --- |
+| `'title'` | From A to Z. The default |
+| `{ field: 'date', first: 'highest' }` | By a date, number or text field. This puts the newest first |
+| `'by hand'` | The editor decides |
+
+An order by hand is stored apart from the items, in `orders`. Moving an item therefore never publishes its unfinished changes. The new order is on the website as soon as it is saved. New items come last. Your website needs the whole list to put it in order, with `inOrder`, so use this for at most a few hundred items.
+
+## Fields
+
+Every field has a `label`, and can have a `hint` and `required`. A page can't be published while a required field is empty.
+
+| Field | For | Your website gets |
+| --- | --- | --- |
+| `field.text` | One line. Options: `format: 'email'` or `'phone'`, `maxLength` | `string` |
+| `field.longText` | Plain text with several lines. Option: `maxLength` | `string` |
+| `field.richText` | Text with headings, lists, links, photos, quotes and buttons | `Block[]` |
+| `field.image` | A photo with its description. Option: `shape: '16:9'` | `Image` or `null` |
+| `field.file` | A file to download, such as a menu as PDF | `Download` or `null` |
+| `field.number` | A number. Options: `min`, `max` | `number` or `null` |
+| `field.yesNo` | A switch | `boolean` |
+| `field.date` | A day | `'2027-01-31'` or `null` |
+| `field.choice` | One of a few `options` | The name of the option, or `null` |
+| `field.link` | A link with its text | `{ label, href }` or `null` |
+| `field.openingHours` | Times per day, with breaks. Closing can be up to 6:00 the next day, so `to` can be earlier than `from` | `{ monday: [{ from, to }], … }` |
+| `field.list` | Rows, such as a price list. Has its own `fields` | A list of rows, each with an `id` |
+
+An empty field is never `undefined`. You get `''`, `[]`, `false` or `null`.
+
+## Reading content
+
+```ts
+import { parseItem } from '@lampion-cms/core';
+import config from './lampion.config.ts';
+
+const { item } = parseItem(config, id, data); // `data` is what Firestore gave you
+if (item?.type === 'contact') {
+  item.fields.phone; // TypeScript knows this is a string
+}
+```
+
+**Always read content this way.** Firebase checks who saves something, but not what is inside the fields. `parseItem` gives you values of the right kind, removes unsafe links, and gives `null` when an item can't be used. One broken field never breaks the whole page.
+
+In the admin, the same function gives a list of `problems` to solve before publishing.
+
+Text from a `string` field is plain text. React shows it safely. Without a framework, use `textContent` and never `innerHTML`.
+
+## Rich text
+
+Rich text is a list of blocks, in our own format. It isn't HTML, and it isn't tied to the editor.
+
+```ts
+[
+  {
+    id: 'a1',
+    type: 'text',
+    parts: [
+      { type: 'heading', level: 2, text: [{ text: 'Sunday ride' }] },
+      { type: 'paragraph', text: [{ text: 'Meet at ' }, { text: 'the shop', link: '/contact' }] },
+      { type: 'list', style: 'bullet', items: [{ text: [{ text: 'Bring a pump', bold: true }] }] },
+    ],
+  },
+  { id: 'b2', type: 'image', image: { /* see below */ }, caption: 'Last year' },
+  { id: 'c3', type: 'quote', text: 'Best ride of the year', source: 'Ann' },
+  { id: 'd4', type: 'button', label: 'Call us', link: 'tel:5550142' },
+]
+```
+
+Headings start at level 2, because level 1 is the title of the page.
+
+## Photos and files
+
+A photo or file is either in Firebase Storage, or an address:
+
+```ts
+{ source: 'upload', path: 'media/public/k3J…x9.jpg', alt: 'A red bike', decorative: false, width: 1600, height: 900 }
+{ source: 'address', address: '/photos/shop.jpg', alt: 'Our shop', decorative: false, width: null, height: null }
+```
+
+A file to download has a `label` instead of `alt`. Uploads can be photos and PDF files. Video isn't possible yet, because of what the traffic could cost.
+
+Uploads need Firebase's pay-as-you-go plan. Addresses work on the free plan: a file of the website itself, or an `https` address.
+
+## How it is stored
+
+Every item has the same small wrapper around your fields:
+
+| Name | What |
+| --- | --- |
+| `schema` | The version of this wrapper |
+| `type`, `section`, `audience` | From your config. The security rules use the last two |
+| `slug` | The last part of the address, or `null` |
+| `title`, `description` | For lists, search engines and social media |
+| `fields` | Your fields |
+| `sort` | What a list is sorted by, copied from the field in `order`. Every website can then use the same database indexes |
+| `files` | The uploaded files it uses. The admin can then warn before someone deletes a file that is still needed |
+| `revision` | Goes up by one with every save, so nobody overwrites someone else's work unseen |
+
+`newDraft`, `changedDraft`, `restoredDraft` and `publication` in `packages/core` make these for you. An item can be in three places:
+
+| Collection | What | Also stores | Who can read it |
+| --- | --- | --- | --- |
+| `drafts` | What editors work on | Who made and changed it, and when it went in the bin | The team |
+| `published` | What is on the website | Publishing dates, and old slugs so old links keep working | Its audience |
+| `versions` | The history: everything that was ever on the website | Which item it belongs to, and who published it when | The team |
+
+Drafts and published copies have the same id. A fixed page uses the name of its type as its id. Published content never says who wrote it.
+
+### The history
+
+Every publish adds a complete copy to `versions`. Nobody can change a version. To put an old one back, its content becomes the draft, which is then published as a new version. So the history only grows.
+
+All versions are kept. That costs one extra write for each publish, and reading only when someone opens the history. A version is about as big as the text of the page, often around 10 KB, and Firebase's free plan stores 1 GB. Photos aren't copied. An owner can delete a version, for example when it holds personal data.
+
+### Limits to know
+
+Before an owner deletes an item for good, the admin has to delete its versions. The rules can't check that.
+
+Two items in a list can get the same slug, because the database can't prevent that. The admin has to check it before publishing.

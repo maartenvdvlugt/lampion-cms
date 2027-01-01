@@ -1,0 +1,83 @@
+# The security rules
+
+Anyone can talk to a Firebase database directly, without your website or the admin. So the only thing that decides what someone can do is the security rules. Firebase checks them for every read and every write.
+
+They are in [`firestore.rules`](../firebase/firestore.rules) for the database and [`storage.rules`](../firebase/storage.rules) for photos and files. They are the same for every website. **Don't change them for your website.**
+
+Everything is closed, unless a rule opens it.
+
+## Who can do what
+
+| | Everyone | Visitor with a pass | Editor | Owner |
+| --- | --- | --- | --- | --- |
+| Read public pages and photos | Yes | Yes | Yes | Yes |
+| Read pages and photos for members | | Yes | Yes | Yes |
+| Read drafts, the history and the list of files | | | Yes | Yes |
+| Write, publish, take off, move to the bin | | | Yes | Yes |
+| Delete pages, versions and files for good | | | | Yes |
+| Approve and block visitors | | | | Yes |
+| Invite, change and remove people | | | | Yes |
+| Change settings | | | | Yes |
+
+## The ideas behind them
+
+**A login alone opens nothing.** Anyone can make a login, because visitors can. You only get access when you are on one of two lists: `team` for the admin, or `visitors` for protected pages. Being on one never gives you anything from the other.
+
+**Rules ask for a right, not a role.** They ask "may this person publish in News?", not "is this an editor?". One function, `rightsOf`, turns a role into rights. New roles can be added later without changing the other rules. Until then, nobody can create one.
+
+**Managing people is not a right.** Only an owner can do it. Otherwise, someone with a custom role could use it to make themselves owner.
+
+**What you see depends on the audience.** Each item has one: `public` or `members`. A visitor has a pass for each audience they may see. A pass can have an end date, for paid members later.
+
+## The moments that matter
+
+### Joining the team
+
+The only way in is an invitation. It works once, for at most 7 days, and only for someone with that confirmed email address. You get the role in the invitation and nothing else.
+
+The first owner has no one to invite them. The developer makes that first invitation by hand in the Firebase console. If the first person to sign up became owner, a stranger could get there first.
+
+### One owner always remains
+
+Nobody can change their own role or remove themselves. Two owners could still remove each other at the same moment. So an owner who changes the team also has to write the time in their own record, in the same step. Then the second removal fails, because that record is gone.
+
+### Publishing
+
+Only the saved draft can go on the website, exactly as it is. In the same step, a copy with the name of the person goes into the history. Without that copy, publishing is refused. Nobody can change the history, and only owners can delete from it. Putting an old version back works the same way: it becomes the draft, and then it is published.
+
+The rules look at the section of the draft as well, so a later editor for News can't take over the Contact page.
+
+### Saving
+
+Every save says which version it changes. If someone else saved in the meantime, the save is refused, and the admin can show what changed.
+
+### Signing up as a visitor
+
+Sign-up is closed until an owner switches it on. Then a new visitor sees nothing extra until an owner approves them. An owner can also choose open sign-up. Anyone with a confirmed email address then gets in at once, so "for members" only means "after signing up".
+
+Visitors can delete their own record, unless they are blocked. Otherwise, they could sign up again and undo the block. A blocked person who wants their data removed has to ask the owner.
+
+### Photos and files
+
+Only JPEG, PNG, WebP, AVIF, GIF and PDF files of at most 5 MB. SVG files can contain scripts, so they are refused. A photo is never replaced: a changed photo is a new file. Visitors can open a photo when they know its address, but they can't list them, because some belong to pages that aren't published yet.
+
+## What the rules don't protect against
+
+- **People with access to the Firebase project.** They can do everything, whatever their role in Lampion. Check that list when you hand over a website.
+- **Strange content.** The rules check the wrapper around an item and not what is in the fields. That is why a website must [read content with `parseItem`](content-model.md#reading-content).
+- **Photo links with a token.** Firebase can make a link to a photo that works for everyone who has it, even for members' photos. Lampion must not use `getDownloadURL` for protected photos.
+- **Public photos of unpublished pages.** Someone who knows the address can open them. The names are too long to guess.
+- **Server functions.** They go around these rules, so every plugin has to check rights itself.
+- **The order of a list.** Everyone can read it. It only holds the ids of items, but that includes items that aren't public.
+- **High costs.** Public content can be read by anyone, as often as they like, and Firebase counts every read. A budget alert warns you, but doesn't stop it.
+
+## How they are tested
+
+`npm run test:rules` starts Firebase's own test database on your computer and tries to get around the rules. We also left out the conditions in the rules one at a time, to see if a test notices.
+
+The test database isn't the real one. Before the first release, this has to be tested in a real Firebase project:
+
+- removing someone while they have the admin open. In the test database, a list that is already on their screen keeps updating, so the admin has to close itself
+- two owners who remove each other at the same moment
+- publishing a page while someone else moves it to the bin. Each step checks the other, but if both happen at the same moment, a page in the bin may still be on the website
+- protected photos, which need permission for Storage to read the database

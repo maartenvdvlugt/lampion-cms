@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Lampion CMS: who may see, add and delete photos and files. Explained in docs/security-rules.md.
+//
+// Firebase allows at most two database lookups per check here. A team member with a
+// custom role already needs both, so a rule with a third lookup will not work.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function docPath(collection, id) {
+      return /databases/(default)/documents/$(collection)/$(id);
+    }
+    // Fails for someone who isn't on the team list, and a failed check means no.
+    function myRole() { return firestore.get(docPath('team', request.auth.uid)).data.role; }
+    function rightsOf(role) {
+      return role == 'owner' ? ['content.edit', 'content.purge']
+        : role == 'editor' ? ['content.edit']
+        : firestore.get(docPath('roles', role)).data.rights;
+    }
+    function can(right) { return request.auth != null && right in rightsOf(myRole()); }
+    function isTeam() { return request.auth != null && myRole() is string; }
+
+    function inAudience(audience) {
+      return audience == 'public' || (request.auth != null
+        && hasPass(firestore.get(docPath('visitors', request.auth.uid)).data.audiences, audience));
+    }
+    function hasPass(passes, audience) {
+      return audience in passes && (passes[audience] == true || passes[audience] > request.time);
+    }
+
+    match /media/{audience}/{file} {
+      allow get: if inAudience(audience) || isTeam();
+      // Visitors can't list files, because some belong to pages that aren't published yet.
+      allow list: if isTeam();
+
+      // Photos and PDF only. SVG and HTML files are refused, because they can contain scripts.
+      // Firebase also calls replacing a file "create", so we check that there is none yet.
+      allow create: if can('content.edit')
+        && resource == null
+        && audience.matches('^[a-z][a-z0-9-]{0,39}$')
+        && file.matches('^[A-Za-z0-9_-]{20,64}[.](jpg|png|webp|avif|gif|pdf)$')
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif',
+          'application/pdf']
+        && request.resource.size <= 5 * 1024 * 1024;
+      // A changed photo is a new file, so an old version of a page keeps its own photo.
+      allow update: if false;
+      allow delete: if can('content.purge');
+    }
+  }
+}
