@@ -1,7 +1,6 @@
 # Hosting the admin
 
-> [!NOTE]
-> Lampion can't be installed yet. This page says what the place where you host the admin has to do.
+[Set up a website with Lampion](set-up.md) puts the admin on Firebase Hosting, with everything on this page. Read on if you want to know why, or want another host.
 
 ## Its own address
 
@@ -32,7 +31,7 @@ If you switch on reCAPTCHA for logins in Firebase, the policy also has to allow 
 
 ## Settings in Firebase
 
-To upload photos and files, your project needs the Blaze plan. Google then charges for what you use, and a budget alert only warns you. In the Firebase console, open **Storage** and choose **Get started**. Install `storage.rules`, and allow it when Firebase asks whether Storage may read the database. Give the admin the `storageBucket` from your Firebase config. Then an owner switches uploading on under **Settings** in the admin.
+To upload photos and files, see [Uploading photos](set-up.md#uploading-photos-and-what-that-can-cost).
 
 In the Firebase console, open **Authentication**, then **Settings**, then **Authorized domains**. Add the address of the admin, such as `admin.example.com`. Then the email that someone gets after an invitation leads back to it.
 

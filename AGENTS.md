@@ -13,10 +13,11 @@ npm run test:core     # content model and admin logic, under a second
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
 npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
 npm run test:next     # the Next.js website in a real browser, needs the same
+npm run test:starter  # makes a new website, installs it and publishes its first page
 npm test              # all of the above
 ```
 
-Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic that needs a test goes in a `.ts` file. There is no build step for the packages yet. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
+Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic that needs a test goes in a `.ts` file. In this repository the packages run without a build step. `scripts/packages.ts` builds them for a new website. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
 
 ## Where things are
 
@@ -30,6 +31,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
 | `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
 | `examples/bike-shop` | Example config, content and admin, also used by the tests |
+| `starter` | What a new website starts with. `scripts/new-website.ts` copies it and adds the packages, made by `scripts/packages.ts` |
 | `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
 | `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |

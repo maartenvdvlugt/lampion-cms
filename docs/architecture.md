@@ -27,7 +27,8 @@ Three choices explain most of it:
 | `packages/editor` | Typing inside a text block, with ProseMirror. The toolbar and the other blocks are in `admin` | Here |
 | `packages/admin` | The admin: screens, forms, publishing. Uses React Aria for menus, dialogs and the like | Started: log in, pages, edit, long texts, preview, check and publish, history, lists, media, people, settings, translate |
 | `packages/website` | Reading published content, for any website. No framework, no Firebase package | Here |
-| `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here. Can't be installed yet |
+| `packages/next` | The thin layer for [Next.js](nextjs.md): pages, titles, sitemap, preview, new content right after publishing | Here |
+| `starter` | What a new website starts with. `npm run new` copies it, and adds the packages and the rules | Here |
 | `examples/nextjs` | The same example website, made with Next.js | Here |
 | `packages/search` | Search on the website. Uses what `parseItem` gives for public content, so the model doesn't have to change | Planned for version 1 |
 | `plugins/<name>` | Optional extras with a server function, such as contact forms. Each checks rights itself | Later |

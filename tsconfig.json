@@ -15,6 +15,6 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["packages/*/src", "packages/*/test", "firebase/test", "examples"],
+  "include": ["packages/*/src", "packages/*/test", "firebase/test", "examples", "scripts"],
   "exclude": ["examples/nextjs", "packages/next"]
 }
