@@ -113,7 +113,7 @@ async function prepare(work: OwnEmailWork, asked: Record<string, unknown>): Prom
       const invite = (await db.collection(COLLECTIONS.invites).doc(asked.code).get()).data();
       const until = invite?.expiresAt as unknown;
       if (!invite || !(until instanceof Timestamp) || until.toMillis() < Date.now() || typeof invite.email !== 'string' || !isPlainEmail(invite.email)) return null;
-      const link = `${admin.replace(/[#?].*$/, '').replace(/\/$/, '')}/#/join/${asked.code}/${encodeURIComponent(invite.email)}`;
+      const link = `${admin.split(/[#?]/)[0]!.replace(/\/$/, '')}/#/join/${asked.code}/${encodeURIComponent(invite.email)}`;
       return { name: 'invite', to: invite.email, link, language, counter: 'invite-emails', limit: INVITE_LIMIT };
     }
     case 'test': {
