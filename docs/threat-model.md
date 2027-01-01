@@ -124,12 +124,12 @@ By reading public content again and again.
 
 Nothing stops this completely. What limits it:
 
-- **Next.js remembers each answer**, so ordinary visitors hardly cost a read. A stranger can still read Firestore directly, or ask for a refresh. A refresh gives them nothing that reading directly doesn't.
-- **On the free plan nobody gets a bill.** When the free use of the day is finished, a page that Next.js doesn't remember can't be read until the next day.
+- **Next.js remembers each answer**, so ordinary visitors hardly cost a read. A stranger can still read Firestore directly.
+- **On the free plan nobody gets a bill.** When the free use of the day is finished, Next.js keeps showing the pages it remembers. Everything that reads Firestore itself stops until the next day: the admin, and a website without Next.js.
 - **On the Blaze plan there is no maximum.** An alert warns you, and can come hours late. Google's [spend caps](https://firebase.google.com/docs/projects/billing/spend-caps) don't cover the database, storage or logins.
 - **Uploads are limited** to 5 MB each, and only for the team.
 
-We don't use [App Check](https://firebase.google.com/docs/app-check), which lets Firebase refuse requests that don't come from your own app. Once it is on for Firestore, it refuses every request without its proof, and a website that reads on its server has none. It also says itself that it doesn't stop all abuse. So for a website that can't risk a bill: stay on the free plan.
+We don't use [App Check](https://firebase.google.com/docs/app-check), which lets Firebase refuse requests that don't come from your own app. Once it is on for Firestore, it refuses every request without its proof, and a website that reads on its server has none. To make one, that server would need a service account key, and that is a bigger risk. App Check also says itself that it doesn't stop all abuse. So for a website that can't risk a bill: stay on the free plan.
 
 ### 8. Come in through the Firebase project or a package
 
