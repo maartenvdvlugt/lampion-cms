@@ -200,6 +200,8 @@ test('a long text with a heading, a list, a link, a quote and a button', async (
   await page.getByText('Quote is now part 3 of 3').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Remove Quote, part 3' }).click();
   await page.getByRole('button', { name: 'Add a button' }).click();
+  // The cursor goes to the new field a moment later.
+  await page.locator('input:focus').waitFor();
   await page.keyboard.type('Call us');
   await page.getByLabel('Link', { exact: true }).last().fill('tel:5550142');
   await page.getByText('Saved', { exact: true }).waitFor();
