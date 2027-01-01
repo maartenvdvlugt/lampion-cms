@@ -49,13 +49,16 @@ export function Rebuild() {
   useEffect(() => watchHealth(db, 'rebuild', setHealth), [db]);
   const { state, start } = useAsk(health, () => askRebuild(db));
   const host = config.plugins?.rebuild?.host;
-  if (host === undefined || health === undefined) return null;
+  if (host === undefined) return null;
   return (
     <section>
       <h2>{p.rebuild}</h2>
       <p>{p.rebuildWhat(REBUILD_HOSTS[host])}</p>
       <div role="status">
-        {state === 'silent' || (health === null && state !== 'waiting') ? (
+        {health === undefined ? (
+          // Keeps its place, so that nothing moves under someone's finger.
+          <p className="works">{'\u00a0'}</p>
+        ) : state === 'silent' || (health === null && state !== 'waiting') ? (
           <State good={false}>{health === null && state !== 'silent' ? p.notTested : p.silent}</State>
         ) : state === 'waiting' ? (
           <p className="soft">{p.waiting}</p>
@@ -65,7 +68,7 @@ export function Rebuild() {
           <State good>{p.rebuilt(momentOf(t, health?.workedAt))}</State>
         )}
       </div>
-      <Action icon={RefreshCw} isPending={state === 'waiting'} onPress={start}>
+      <Action icon={RefreshCw} isPending={state === 'waiting' || health === undefined} onPress={start}>
         {p.rebuildNow}
       </Action>
       <p className="err" role="alert">

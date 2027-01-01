@@ -145,7 +145,6 @@ export function Settings({ project, forms }: { project: Project | undefined; for
               </More>
             </section>
           )}
-          {project.plan === 'blaze' && <Rebuild />}
           {project.plan === 'spark' && (
             <section>
               <More icon={<CreditCard className="ic" aria-hidden />} title={t.toBlaze}>
@@ -161,6 +160,7 @@ export function Settings({ project, forms }: { project: Project | undefined; for
             </section>
           )}
           {config.visitors && <WhoCanJoin isDisabled={state === 'busy'} onChange={changeSignUp} />}
+          {project.plan === 'blaze' && <Rebuild />}
           <p className="err" role="alert">
             {state === 'failed' ? t.failed : state === 'noStorage' ? (storage ? t.noStorage : t.noBucket) : ''}
           </p>
