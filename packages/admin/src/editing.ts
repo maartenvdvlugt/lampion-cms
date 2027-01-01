@@ -186,11 +186,12 @@ export class Page {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
+    const before = this.#published;
     const version = await publishDraft(this.#db, this.#config, this.id, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     }, what);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
     return version;
   }
 
@@ -203,15 +204,17 @@ export class Page {
   // ---------- Only for an item of a list ----------
 
   async takeOff(): Promise<void> {
+    const before = this.#published;
     await takeOff(this.#db, this.id);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
   }
   async setInBin(inBin: boolean): Promise<void> {
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
+    const before = this.#published;
     this.#draft = await setInBin(this.#db, this.#config, this.id, this.#uid, inBin);
     this.#changed();
-    if (inBin) await this.#tellWebsite(this.type);
+    if (inBin) await this.#tell(before);
   }
 
   // ---------- History ----------
@@ -235,11 +238,17 @@ export class Page {
     return before !== undefined && !!this.#published && wasReplaced(before.version, this.#published);
   }
   async undoPublishing(version: string): Promise<void> {
+    const before = this.#published;
     await undoPublishing(this.#db, this.#config, this.id, this.#uid, version);
-    await this.#tellWebsite(this.type);
+    await this.#tell(before);
   }
 
   // ---------- Inside ----------
+
+  /** With the addresses from before too: visitors shouldn't find the old page there. */
+  #tell(before: Published | null | undefined): Promise<void> {
+    return this.#tellWebsite(this.type, [...new Set([...(before?.slugs ?? []), ...(this.#published?.slugs ?? [])])]);
+  }
 
   #saved(): Values {
     return valuesOf(this.#config, this.type, this.#draft ?? null);

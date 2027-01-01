@@ -51,7 +51,7 @@ export function startAdmin(element: HTMLElement, { config, firebase, help, refre
     connectFirestoreEmulator(db, local.host, local.firestorePort);
     if (storage) connectStorageEmulator(storage, local.host, local.storagePort);
   }
-  const tellWebsite = refresh ? tellWebsiteAt(website) : async () => {};
+  const tellWebsite = refresh ? tellWebsiteAt(website, config) : async () => {};
   createRoot(element).render(
     <StrictMode>
       <InLanguage {...{ config, auth, db, storage, help, website, tellWebsite }} storageServer={local && `http://${local.host}:${local.storagePort}`}>

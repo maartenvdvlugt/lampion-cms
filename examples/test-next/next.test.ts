@@ -1,6 +1,8 @@
 /** Uses the example website made with Next.js the way visitors, search engines and editors do. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import { LOCAL } from '../local.ts';
@@ -11,12 +13,18 @@ const ADMIN = `http://localhost:${LOCAL.adminPort}`;
 const WEBSITE = `http://localhost:${LOCAL.websitePort}`;
 const axe = readFileSync(new URL(import.meta.resolve('axe-core/axe.min.js')), 'utf8');
 
+/** While this file exists, Firestore refuses the website. See refuse.js. */
+const refused = join(mkdtempSync(join(tmpdir(), 'lampion-')), 'refused');
+
 let browser: Browser;
 let stop: () => Promise<void>;
 before(async () => {
   // Like a new project: first built without content. Nothing of that may stay in the next build.
   await buildNext();
+  process.env.LAMPION_TEST_REFUSE = refused;
+  process.env.NODE_OPTIONS = `--import=${new URL('refuse.js', import.meta.url).href}`;
   stop = await start('next built');
+  delete process.env.NODE_OPTIONS;
   const installed = process.env.CHROMIUM;
   browser = await chromium.launch(installed ? { executablePath: installed } : {});
 });
@@ -28,6 +36,17 @@ after(async () => {
 /** What someone without JavaScript gets, such as a search engine or an AI assistant. */
 const get = (path: string) => fetch(WEBSITE + path, { redirect: 'manual' });
 const htmlOf = async (path: string) => (await get(path)).text();
+
+/** A visitor can still get the page from before, while the website makes the new one. */
+async function soon(check: () => Promise<void>): Promise<void> {
+  for (const end = Date.now() + 10_000; ; await new Promise((resolve) => setTimeout(resolve, 100))) {
+    try {
+      return await check();
+    } catch (error) {
+      if (Date.now() > end) throw error;
+    }
+  }
+}
 
 async function open(address: string): Promise<Page> {
   const context = await browser.newContext({ locale: 'en-GB' });
@@ -190,6 +209,8 @@ test('preview shows the change, and after publishing visitors see it right away'
   assert.match(await htmlOf('/contact'), /Come by the workshop/);
 
   await publish(page);
+  // The admin visited the page already, so the first visitor after that gets the new one.
+  await new Promise((resolve) => setTimeout(resolve, 2000));
   const html = await htmlOf('/contact');
   assert.match(html, /Ring the bell twice/);
   assert.doesNotMatch(html, /Come by the workshop/);
@@ -213,10 +234,10 @@ test('a new post: preview before it is online, publish, change its address and t
   assert.equal((await get('/news/eclairs-on-friday')).status, 404);
 
   await publish(page);
-  assert.match(await htmlOf('/news'), /Éclairs on Friday/);
-  assert.match(await htmlOf('/news/eclairs-on-friday'), /Come and taste them\./);
-  assert.match(await htmlOf('/sitemap.xml'), /eclairs-on-friday/);
-  assert.match(await htmlOf('/lampion/search/en'), /Come and taste them\./);
+  await soon(async () => assert.match(await htmlOf('/news'), /Éclairs on Friday/));
+  await soon(async () => assert.match(await htmlOf('/news/eclairs-on-friday'), /Come and taste them\./));
+  await soon(async () => assert.match(await htmlOf('/sitemap.xml'), /eclairs-on-friday/));
+  await soon(async () => assert.match(await htmlOf('/lampion/search/en'), /Come and taste them\./));
 
   const rename = async (slug: string) => {
     await page.locator('a.row', { hasText: 'Éclairs' }).click();
@@ -233,9 +254,12 @@ test('a new post: preview before it is online, publish, change its address and t
     return new URL(visitor.url()).pathname;
   };
   await rename('friday-treats');
-  assert.equal((await get('/news/eclairs-on-friday')).status, 307);
+  await soon(async () => assert.equal((await get('/news/eclairs-on-friday')).status, 307));
+  await soon(async () => assert.equal((await get('/news/friday-treats')).status, 200));
   assert.equal(await arrivesAt('/news/eclairs-on-friday'), '/news/friday-treats');
   await rename('eclairs-on-friday');
+  await soon(async () => assert.equal((await get('/news/friday-treats')).status, 307));
+  await soon(async () => assert.equal((await get('/news/eclairs-on-friday')).status, 200));
   assert.equal(await arrivesAt('/news/friday-treats'), '/news/eclairs-on-friday');
 
   await page.locator('a.row', { hasText: 'Éclairs' }).click();
@@ -243,11 +267,34 @@ test('a new post: preview before it is online, publish, change its address and t
   await page.getByRole('button', { name: 'Take off website' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Take off website' }).click();
   await told;
-  assert.equal((await get('/news/eclairs-on-friday')).status, 404);
-  assert.doesNotMatch(await htmlOf('/news'), /Éclairs/);
-  assert.doesNotMatch(await htmlOf('/lampion/search/en'), /Éclairs/);
+  await soon(async () => assert.equal((await get('/news/eclairs-on-friday')).status, 404));
+  await soon(async () => assert.doesNotMatch(await htmlOf('/news'), /Éclairs/));
+  await soon(async () => assert.doesNotMatch(await htmlOf('/lampion/search/en'), /Éclairs/));
   await page.context().close();
   await visitor.context().close();
+});
+
+test('the website stays online when Firestore refuses, also right after a refresh', async () => {
+  const pages = ['/', '/contact', '/news', '/nl/contact', '/sitemap.xml', '/lampion/search/en'];
+  const refreshAll = async () => {
+    for (const type of ['home', 'contact', 'news']) {
+      assert.equal((await fetch(`${WEBSITE}/lampion/refresh`, { method: 'POST', headers: { Origin: ADMIN }, body: type })).status, 204, type);
+    }
+  };
+  for (const path of pages) assert.equal((await get(path)).status, 200, path);
+  writeFileSync(refused, '');
+  try {
+    // A page that nobody asked for before can't be made now. So Firestore really refuses.
+    assert.equal((await get('/news/never-asked-before')).status, 500);
+    // More than once, because the first visitor makes the website try again.
+    for (let round = 0; round < 3; round++) {
+      await refreshAll();
+      for (const path of pages) assert.equal((await get(path)).status, 200, `${path}, round ${round}`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  } finally {
+    rmSync(refused, { force: true });
+  }
 });
 
 test('a visitor sends a message, and hears it when that doesn’t work', async () => {
