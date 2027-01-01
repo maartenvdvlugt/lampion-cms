@@ -2,7 +2,7 @@
 import { signOut } from 'firebase/auth';
 import { ExternalLink, FileText, LayoutList, LifeBuoy, Image, LogOut, Menu, Newspaper, Settings as Cog, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
-import { languagesOf } from '@lampion-cms/core';
+import { can, languagesOf, ROLES } from '@lampion-cms/core';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
 import { Desk } from './desk.ts';
@@ -12,6 +12,8 @@ import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
 import { Media } from './Media.tsx';
 import { watchProject, type Project } from './media.ts';
+import { deleteOld, timeAtFirebase, watchFormSettings, watchNew, type FormSettings } from './messages.ts';
+import { Messages, MessagesLink } from './Messages.tsx';
 import { People } from './People.tsx';
 import { Pages } from './Pages.tsx';
 import { Translate } from './Translate.tsx';
@@ -27,17 +29,33 @@ type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted'
 
 export function Admin({ uid, role }: { uid: string; role: string }) {
   const isOwner = role === 'owner';
+  /** Only hides what won't work. The security rules decide. */
+  const mayReadMessages = (role === 'owner' || role === 'editor') && can(ROLES[role], 'messages.manage');
   const { auth, config, db, storage, t, tellWebsite } = useSetup();
+  const hasMessages = mayReadMessages && Object.keys(config.forms ?? {}).length > 0;
   const desk = useMemo(() => new Desk(db, config, uid, tellWebsite), [config, db, uid, tellWebsite]);
   const { pages, lists } = desk;
   const hash = useHash();
-  const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type), isOwner);
+  const route = readRoute(hash, pages.map(({ id }) => id), lists.map(({ type }) => type), isOwner, hasMessages);
   const open = 'place' in route ? desk.page(route.place) : undefined;
   const list = desk.list('place' in route ? route.place.type : route.screen === 'list' ? route.list : '');
   /** What just happened to a page or item, until the editor goes somewhere else. */
   const [news, setNews] = useState<News>();
   const [project, setProject] = useState<Project>();
   useEffect(() => watchProject(db, setProject), [db]);
+  const [forms, setForms] = useState<FormSettings>();
+  const [newMessages, setNewMessages] = useState(0);
+  useEffect(() => {
+    if (!hasMessages) return;
+    const stops = [watchFormSettings(db, setForms), watchNew(db, setNewMessages)];
+    return () => stops.forEach((stop) => stop());
+  }, [db, hasMessages]);
+  const keepDays = forms?.keepDays ?? null;
+  useEffect(() => {
+    if (!auth.currentUser || keepDays === null) return;
+    // Without a connection it happens the next time someone opens the admin.
+    timeAtFirebase(auth.currentUser).then((now) => deleteOld(db, keepDays, now)).catch(() => {});
+  }, [auth, db, keepDays]);
   const uploads = project?.uploads === true && storage !== null;
   const me = useMemo(() => ({ uid, isOwner, uploads }), [uid, isOwner, uploads]);
 
@@ -85,6 +103,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
       {t.media.title}
     </a>
   );
+  const messagesLink = hasMessages && <MessagesLink count={newMessages} current={route.screen === 'messages'} />;
   const listLinks = (
     <>
       {lists.map(({ type }) => (
@@ -135,7 +154,9 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   } else if (route.screen === 'media') {
     screen = <Media />;
   } else if (route.screen === 'settings') {
-    screen = <Settings project={project} />;
+    screen = <Settings project={project} forms={forms} />;
+  } else if (route.screen === 'messages') {
+    screen = <Messages settings={forms} />;
   } else if (route.screen === 'people') {
     screen = <People uid={uid} />;
   } else if (route.screen === 'menu') {
@@ -146,6 +167,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         </div>
         <nav className="menu" aria-label={t.menu.content}>
           {listLinks}
+          {messagesLink}
         </nav>
         {manageLinks && (
           <nav className="menu manage" aria-label={t.menu.manage}>
@@ -190,6 +212,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
             ))}
           </ul>
           {listLinks}
+          {messagesLink}
         </nav>
         <div className="side low">
           {manageLinks && <nav aria-label={t.menu.manage}>{manageLinks}</nav>}
@@ -208,6 +231,7 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
             <Image className="ic" aria-hidden />
             {t.media.title}
           </a>
+          {messagesLink}
           <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
             <Menu className="ic" aria-hidden />
             {t.menu.title}

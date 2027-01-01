@@ -5,6 +5,7 @@ import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
 import { whyClosed } from '../src/closed.ts';
 import { fitted, visibleIn } from '../src/media.ts';
+import { formLabel, keepsShorter, languageOf, replyLink } from '../src/messages.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
 import { inviteLink, readInviteLink, readRoute, to } from '../src/route.ts';
@@ -182,6 +183,27 @@ test('the link of an invitation survives strange addresses, and people open noth
     assert.equal(readRoute(`#/${screen}`, [], [], true).screen, screen);
   }
   assert.equal(readRoute('#/media', [], []).screen, 'media');
+  assert.equal(readRoute('#/messages', [], [], true).screen, 'pages');
+  assert.equal(readRoute('#/messages', [], [], false, true).screen, 'messages');
+});
+
+test('messages: what a stranger stored can not break the screen or the reply', () => {
+  assert.equal(
+    replyLink('ann@example.com?bcc=all@example.com&body=x', 'Kade & Co'),
+    'mailto:ann%40example.com%3Fbcc%3Dall%40example.com%26body%3Dx?subject=Kade%20%26%20Co',
+  );
+  assert.equal(formLabel(bikeShop, { form: 'contact' }), 'Contact form');
+  for (const form of ['gone', 'constructor', '__proto__']) assert.equal(formLabel(bikeShop, { form }), undefined);
+  assert.equal(languageOf(bikeShop, { language: 'nl' }), 'nl');
+  // A browser can't name this language, and fails on it.
+  assert.equal(languageOf(bikeShop, { language: 'en-abcdefgh-abcdefgh' }), undefined);
+  assert.equal(languageOf({ ...bikeShop, site: { ...bikeShop.site, otherLanguages: {} } }, { language: 'en' }), undefined);
+});
+
+test('messages: an owner hears it when a choice deletes messages', () => {
+  assert.ok(keepsShorter(90, 30));
+  assert.ok(keepsShorter(null, 365));
+  for (const [now, next] of [[30, 90], [90, 90], [365, null], [null, null]] as const) assert.ok(!keepsShorter(now, next));
 });
 
 test('photos: made smaller without changing their shape, and never larger', () => {

@@ -6,6 +6,7 @@ import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { formIn, MAX_PER_HOUR, messageId, readMessage, TRAP } from '../../packages/core/src/index.ts';
 import { MAX_STORED } from '../../packages/core/src/forms.ts';
 import { sendMessage } from '../../packages/website/src/index.ts';
+import { deleteMessages, deleteOld, KEEP, MANY, markRead, saveFormSettings, watchFormSettings, watchMessages, watchNew } from '../../packages/admin/src/messages.ts';
 import { as, inDays, no, now, put, read, remove, see, setUp, stranger, withoutRules, yes } from './helpers.ts';
 
 setUp();
@@ -161,4 +162,63 @@ test('a website stops trying when forms are off, or when there is no connection'
   assert.equal(await sendMessage(target, form, typed()), false);
   assert.equal(requests(), 2);
   assert.equal(await sendMessage({ ...target, server: 'http://127.0.0.1:1' }, form, typed()), false);
+});
+
+/** Puts messages there that are some days old. Visitors can't do that. */
+const old = (...days: number[]) =>
+  withoutRules(async (db) => {
+    const batch = writeBatch(db);
+    days.forEach((age, i) => batch.set(doc(db, 'messages', `old-${i}`), message({ createdAt: inDays(-age), fields: JSON.stringify({ name: `${age} days` }) })));
+    await batch.commit();
+  });
+/** What a screen hears first. */
+const first = <T>(t: TestContext, watch: (use: (value: T) => void) => () => void) =>
+  new Promise<T>((use) => t.after(watch(use)));
+
+test('admin: counts new messages, shows the newest first, and marks one as read', async (t) => {
+  await old(1, 3, 2);
+  const db = as('editor');
+  await yes(markRead(db, 'old-1'));
+  assert.equal(await first(t, (use) => watchNew(as('owner'), use)), 2);
+  const [messages, hasMore] = await first<[{ from: string; read: boolean }[], boolean]>(t, (use) =>
+    watchMessages(as('owner'), bikeShop, 2, (...found) => use(found)),
+  );
+  assert.deepEqual(messages.map(({ from, read }) => [from, read]), [['1 days', false], ['2 days', false]]);
+  assert.equal(hasMore, true);
+  await old(...Array<number>(MANY + 20).fill(1));
+  assert.equal(await first(t, (use) => watchNew(as('editor'), use)), MANY + 1);
+});
+
+test('admin: deletes what is older than the owner wants to keep, and nothing else', async () => {
+  await old(400, 91, 89, 31, 29);
+  const db = as('editor');
+  assert.equal(await deleteOld(db, null, new Date()), 0);
+  assert.equal(await deleteOld(db, 90, new Date(NaN)), 0);
+  assert.equal(await count(), 5);
+  assert.equal(await deleteOld(db, 90, new Date()), 2);
+  assert.equal(await deleteOld(db, 30, new Date()), 2);
+  assert.equal((await read<{ fields: string }>('messages/old-4')).fields, '{"name":"29 days"}');
+  await no(deleteOld(as('writer'), 30, new Date()));
+});
+
+test('admin: deletes more messages than fit in one go', async () => {
+  for (const part of [0, 1]) {
+    await withoutRules(async (db) => {
+      const batch = writeBatch(db);
+      for (let i = 0; i < 300; i++) batch.set(doc(db, 'messages', `${part}-${i}`), message({ createdAt: inDays(-40) }));
+      await batch.commit();
+    });
+  }
+  const ids = Array.from({ length: 300 }, (_, i) => `0-${i}`);
+  await yes(deleteMessages(as('editor'), ids.slice(0, 50)));
+  assert.equal(await deleteOld(as('editor'), 30, new Date()), 550);
+  assert.equal(await count(), 0);
+});
+
+test('admin: only an owner changes the settings of forms', async (t) => {
+  for (const keepDays of KEEP) await yes(saveFormSettings(as('owner'), { open: false, keepDays }));
+  await no(saveFormSettings(as('editor'), { open: true, keepDays: 30 }));
+  assert.deepEqual(await first(t, (use) => watchFormSettings(as('editor'), use)), { open: false, keepDays: null });
+  await withoutRules((db) => remove(db, 'settings/forms'));
+  assert.deepEqual(await first(t, (use) => watchFormSettings(as('owner'), use)), { open: false, keepDays: 90 });
 });
