@@ -6,7 +6,9 @@ import { Check } from './Check.tsx';
 import { pagesOf } from './content.ts';
 import { Edit } from './Edit.tsx';
 import { Page } from './editing.ts';
+import { History } from './History.tsx';
 import { Pages } from './Pages.tsx';
+import { OldVersion, Preview } from './Preview.tsx';
 import { readRoute, to, useHash } from './route.ts';
 import { useSetup } from './setup.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
@@ -21,7 +23,7 @@ export function Admin({ uid }: { uid: string }) {
   const route = readRoute(hash, pages.map(({ name }) => name));
   const open = 'page' in route ? pages.find(({ name }) => name === route.page) : undefined;
   /** The page that was just published, until the editor goes somewhere else. */
-  const [published, setPublished] = useState<string>();
+  const [published, setPublished] = useState<{ page: Page; version: string }>();
 
   useEffect(() => {
     const stops = pages.map((page) => page.watch());
@@ -62,11 +64,13 @@ export function Admin({ uid }: { uid: string }) {
   if (open && route.screen === 'edit') {
     screen = <Edit key={open.name} page={open} at={route.at} />;
   } else if (open && route.screen === 'check') {
-    const done = () => {
-      setPublished(open.name);
+    const done = (version: string) => {
+      setPublished({ page: open, version });
       location.hash = to.pages;
     };
     screen = <Check key={open.name} page={open} onPublished={done} />;
+  } else if (open && route.screen === 'history') {
+    screen = <History key={open.name} page={open} />;
   } else if (route.screen === 'menu') {
     screen = (
       <>
@@ -82,6 +86,10 @@ export function Admin({ uid }: { uid: string }) {
   } else {
     screen = <Pages pages={pages} published={published} />;
   }
+
+  // These fill the whole window, like the website does.
+  if (open && route.screen === 'preview') return <Preview key={open.name} page={open} />;
+  if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} id={route.version} />;
 
   return (
     <div className={`admin is-${route.screen}`}>

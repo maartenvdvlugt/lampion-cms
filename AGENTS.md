@@ -1,6 +1,6 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, check and publish). Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, preview, check and publish, history). Don't describe planned parts as if they work.
 
 ## Commands
 

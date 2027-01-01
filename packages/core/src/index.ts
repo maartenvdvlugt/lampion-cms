@@ -32,5 +32,6 @@ export {
 } from './items.ts';
 export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, type Download, type Image } from './media.ts';
+export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export type { Parsed, Problem, ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';

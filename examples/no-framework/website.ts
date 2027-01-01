@@ -4,7 +4,7 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { DAYS, parseItem } from '@lampion-cms/core';
+import { askForPreview, DAYS, parseItem } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
@@ -13,7 +13,10 @@ import { DEMO, LOCAL } from '../local.ts';
 const db = getFirestore(initializeApp(DEMO));
 connectFirestoreEmulator(db, LOCAL.host, LOCAL.firestorePort);
 
-const read = async (id: string) => parseItem(config, id, (await getDoc(doc(db, 'published', id))).data()).item;
+// Inside the admin, this is the page with changes that aren't published yet. For visitors it is null.
+const preview = await askForPreview(`http://localhost:${LOCAL.adminPort}`);
+const read = async (id: string) =>
+  parseItem(config, id, preview?.id === id ? preview.data : (await getDoc(doc(db, 'published', id))).data()).item;
 
 function add<Name extends keyof HTMLElementTagNameMap>(
   parent: Element,

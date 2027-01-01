@@ -153,6 +153,67 @@ test('without a connection nothing is lost', async () => {
   await page.context().close();
 });
 
+test('preview, history and putting an old version back', async () => {
+  const page = await open();
+  await logIn(page, PEOPLE.noor.email);
+  await openPage(page, 'Home page');
+  const field = page.getByLabel('Heading', { exact: true });
+  await field.waitFor();
+  const old = 'Bring it in by ten, ride it home by five';
+  await field.fill('Closed this week');
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await heading(page, 'Preview');
+  const website = page.frameLocator('iframe');
+  await website.getByRole('heading', { level: 1, name: 'Closed this week' }).waitFor();
+  await checkAccessibility(page);
+
+  // Visitors don't see it, and neither does a website that puts this one in a frame.
+  const visitor = await page.context().newPage();
+  await visitor.goto(WEBSITE);
+  await visitor.getByRole('heading', { level: 1, name: old }).waitFor();
+  await visitor.goto(`${WEBSITE}/contact`);
+  await visitor.evaluate((address) => {
+    const frame = document.createElement('iframe');
+    addEventListener('message', () =>
+      frame.contentWindow?.postMessage({ kind: 'lampion:preview', id: 'home', data: { title: 'Hacked' } }, '*'),
+    );
+    frame.src = address;
+    frame.onload = () => frame.contentWindow?.postMessage({ kind: 'lampion:preview', id: 'home', data: {} }, '*');
+    document.body.replaceChildren(frame);
+  }, WEBSITE);
+  await visitor.frameLocator('iframe').getByRole('heading', { level: 1, name: old }).waitFor();
+
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('button', { name: 'Put the old version back' }).click();
+  await page.getByRole('heading', { name: 'The old version of Home page is back' }).waitFor();
+  await visitor.goto(WEBSITE);
+  await visitor.getByRole('heading', { level: 1, name: old }).waitFor();
+
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await heading(page, 'History');
+  await page.getByText('First version').waitFor();
+  assert.equal(await page.getByRole('link', { name: /^View version of/ }).count(), 3);
+  await page.getByText('Heading · You').first().waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('link', { name: /^View version of/ }).nth(1).click();
+  await website.getByRole('heading', { level: 1, name: 'Closed this week' }).waitFor();
+  await page.getByRole('link', { name: 'Back to history' }).click();
+
+  // With unpublished changes, it asks first.
+  await page.goto(`${ADMIN}/#/pages/home`);
+  await field.fill('Half an idea');
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await page.getByRole('button', { name: /^Use this version/ }).first().click();
+  const question = page.getByRole('alertdialog', { name: 'Replace your changes?' });
+  await question.waitFor();
+  await checkAccessibility(page);
+  await question.getByRole('button', { name: 'Replace' }).click();
+  await heading(page, 'Check your changes to Home page');
+  await page.getByText('Closed this week').waitFor();
+  await page.context().close();
+});
+
 test('two people change the same text: each version is shown, and someone chooses', async () => {
   const people = [await open(), await open()];
   for (const [i, page] of people.entries()) {

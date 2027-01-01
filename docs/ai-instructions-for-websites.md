@@ -25,6 +25,7 @@ The content of this website comes from Lampion, a CMS on Firebase. Editors witho
 ### Show content
 
 - Always use `parseItem(config, id, data)`, and show nothing when `item` is null. Never put raw Firestore data on a page.
+- For previews in the admin: `const preview = await askForPreview(adminAddress)` in the browser. When `preview?.id === id`, give `preview.data` to `parseItem` instead of the published document. It is null for visitors. Never skip the address or accept such messages yourself.
 - Check `item.type` first. Then TypeScript knows the fields.
 - Empty fields are '', [], false or null. Handle each of them, for example by leaving out the heading above an empty list.
 - Opening hours can go past midnight. When `to` is earlier than `from`, it closes the next day.

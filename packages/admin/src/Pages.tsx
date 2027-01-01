@@ -1,17 +1,17 @@
-import { CircleCheck, CircleDot, ExternalLink, EyeOff, Send } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { CircleAlert, CircleCheck, CircleDot, ExternalLink, EyeOff, History, Send } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { Page, PageState } from './editing.ts';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
-import { Go, plural, Title, usePage } from './ui.tsx';
+import { Action, Go, plural, Title, usePage } from './ui.tsx';
 
-export function Pages({ pages, published }: { pages: Page[]; published: string | undefined }) {
+export function Pages({ pages, published }: { pages: Page[]; published: { page: Page; version: string } | undefined }) {
   return (
     <>
       <div className="head">
         <Title>Pages</Title>
       </div>
-      {published && <Published name={published} />}
+      {published && <Published key={published.version} {...published} />}
       <div className="sheet">
         <div className="cols" aria-hidden="true">
           <span>Page</span>
@@ -70,21 +70,49 @@ export function Status({ live, changes }: Pick<PageState, 'live' | 'changes'>) {
   );
 }
 
-function Published({ name }: { name: string }) {
+function Published({ page, version }: { page: Page; version: string }) {
   const { config, website } = useSetup();
-  const type = config.types[name];
+  const type = config.types[page.name];
+  const state = usePage(page);
   const message = useRef<HTMLHeadingElement>(null);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [undo, setUndo] = useState<'no' | 'busy' | 'done' | 'failed'>('no');
   // Runs after the heading of the screen took the focus, so this is what gets read out.
-  useEffect(() => message.current?.focus(), []);
+  useEffect(() => message.current?.focus(), [undo === 'done' || undo === 'failed']);
+  useEffect(() => {
+    // The button just doesn't show when this fails.
+    page.history(2).then((found) => setHasOlder(found.length > 1), () => {});
+  }, [page]);
+
+  const putBack = async () => {
+    setUndo('busy');
+    await page.undoPublishing(version).then(() => setUndo('done'), () => setUndo('failed'));
+  };
+  const canUndo = hasOlder && (undo === 'no' || undo === 'busy') && state.version === version && state.changes.length === 0;
+  const Icon = undo === 'failed' ? CircleAlert : undo === 'done' ? History : CircleCheck;
   return (
     <section className="msg">
-      <CircleCheck className="ic" aria-hidden />
+      <Icon className="ic" aria-hidden />
       <h2 ref={message} tabIndex={-1}>
-        {type?.label} is published
+        {undo === 'failed'
+          ? `The old version of ${type?.label} isn’t back. Someone may have changed the page. Look in its history.`
+          : undo === 'done'
+            ? `The old version of ${type?.label} is back`
+            : `${type?.label} is published`}
       </h2>
-      {type?.path && (
+      {type?.path && undo !== 'failed' && (
         <Go href={new URL(type.path, website).href} icon={ExternalLink} outside>
           See it
+        </Go>
+      )}
+      {canUndo && (
+        <Action icon={History} isPending={undo === 'busy'} onPress={() => void putBack()}>
+          Put the old version back
+        </Action>
+      )}
+      {(undo === 'done' || undo === 'failed') && (
+        <Go href={to.history(page.name)} icon={History}>
+          History
         </Go>
       )}
     </section>

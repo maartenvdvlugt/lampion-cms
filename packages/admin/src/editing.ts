@@ -2,10 +2,10 @@
  * One page while someone works on it. It lives longer than a screen, so typing isn't
  * lost when they go to another page before it is saved.
  */
-import { COLLECTIONS, newDraft, type Config, type Draft, type Problem, type Published } from '@lampion-cms/core';
+import { COLLECTIONS, newDraft, type Config, type Draft, type PreviewContent, type Problem, type Published, type Version } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
 import { changedParts, partsOf, problemsIn, same, valuesOf, withEdits, type Part, type Values } from './content.ts';
-import { Conflict, NotWhatWasChecked, publishDraft, saveEdits } from './store.ts';
+import { Conflict, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, undoPublishing, type Entry } from './store.ts';
 
 export type Saving =
   | 'saved'
@@ -25,6 +25,8 @@ export interface PageState {
   /** What visitors see, or null when the page isn't on the website. */
   live: Values | null;
   publishedAt: Date | null;
+  /** The version in the history that is on the website now. */
+  version: string | null;
   changes: Part[];
   problems: Problem[];
   /** The parts that someone else changed too, with their version. */
@@ -135,15 +137,40 @@ export class Page {
   }
 
   /** Publishes what the editor sees now. Throws when that isn't what is saved. */
-  async publish(): Promise<void> {
+  async publish(): Promise<string> {
     const seen = this.#state.values;
     await this.flush();
     if (this.hasUnsaved) throw new Error('Not saved.');
     if (!this.#draft || !same(seen, this.#state.values)) throw new NotWhatWasChecked();
-    await publishDraft(this.#db, this.name, this.#uid, {
+    return publishDraft(this.#db, this.name, this.#uid, {
       revision: this.#draft.revision,
       isOnWebsite: this.#state.live !== null,
     });
+  }
+
+  /** What the website shows in a preview: the draft, also what isn't saved yet. */
+  preview(): { id: string; data: PreviewContent } {
+    const { type, section, audience, slug, title, description, fields } = this.#content();
+    return { id: this.name, data: { type, section, audience, slug, title, description, fields } };
+  }
+
+  // ---------- History ----------
+
+  history(count: number): Promise<Entry[]> {
+    return readHistory(this.#db, this.name, count);
+  }
+  version(id: string): Promise<Version | null> {
+    return readVersion(this.#db, this.name, id);
+  }
+  /** An old version replaces the draft, also changes that aren't published. */
+  async restore(version: Version): Promise<void> {
+    await this.flush();
+    if (this.hasUnsaved) throw new Error('Not saved.');
+    this.#draft = await restoreVersion(this.#db, this.#config, this.name, this.#uid, version, this.#draft?.revision ?? null);
+    this.#changed();
+  }
+  undoPublishing(version: string): Promise<void> {
+    return undoPublishing(this.#db, this.#config, this.name, this.#uid, version);
   }
 
   // ---------- Inside ----------
@@ -206,13 +233,18 @@ export class Page {
     for (const listener of this.#listeners) listener();
   }
 
-  #read(): PageState {
+  /** The draft with the newest typing on top. */
+  #content(): Draft {
     const draft = this.#draft ?? null;
-    const published = this.#published ?? null;
     const merged = withEdits(draft, this.#edits);
-    const values = valuesOf(this.#config, this.name, merged);
+    return draft ? { ...draft, ...merged } : newDraft(this.#config, this.name, { uid: '', now: null }, merged);
+  }
+
+  #read(): PageState {
+    const published = this.#published ?? null;
+    const content = this.#content();
+    const values = valuesOf(this.#config, this.name, content);
     const live = published && valuesOf(this.#config, this.name, published);
-    const content = draft ? { ...draft, ...merged } : newDraft(this.#config, this.name, { uid: '', now: null }, merged);
     const saved = this.#conflicts.length > 0 ? this.#saved() : {};
     return {
       loaded: this.#draft !== undefined && this.#published !== undefined,
@@ -220,6 +252,7 @@ export class Page {
       values,
       live,
       publishedAt: (published?.publishedAt as { toDate(): Date } | undefined)?.toDate() ?? null,
+      version: published?.version ?? null,
       changes: changedParts(this.parts, live ?? valuesOf(this.#config, this.name, null), values),
       problems: problemsIn(this.#config, this.name, content),
       conflicts: this.#conflicts.map((path) => ({ path, theirs: saved[path] })),
