@@ -7,15 +7,18 @@ import type { ItemList, Row } from './desk.ts';
 import type { Page } from './editing.ts';
 import { Published, Status } from './Pages.tsx';
 import { to } from './route.ts';
-import { useSetup } from './setup.ts';
+import { useMe, useSetup } from './setup.ts';
+import { deleteForGood } from './store.ts';
 import { dayOf } from './texts.ts';
-import { Action, Go, Loading, Title, useName } from './ui.tsx';
+import { Action, Ask, Go, Loading, Title, useName } from './ui.tsx';
 
 /** What just happened to an item, until the editor goes somewhere else. */
 export type News = { page: Page } & ({ what: 'published'; version: string } | { what: 'off' | 'deleted' | 'back' });
 
 export function ListScreen({ list, news, onNews }: { list: ItemList; news: News | undefined; onNews: (news: News) => void }) {
-  const { config, t } = useSetup();
+  const { config, db, t } = useSetup();
+  const { isOwner } = useMe();
+  const [purging, setPurging] = useState<Row>();
   const { loaded, rows, bin, orderChanged } = useSyncExternalStore(list.subscribe, list.getState);
   const type = config.types[list.type];
   const place = useRef<HTMLUListElement>(null);
@@ -30,6 +33,16 @@ export function ListScreen({ list, news, onNews }: { list: ItemList; news: News 
     // At the end of the list this button can't be used any more.
     const next = now === 0 ? 'down' : now === rows.length - 1 ? 'up' : step === 1 ? 'down' : 'up';
     setTimeout(() => place.current?.querySelector<HTMLElement>(`[data-item="${row.id}"] [data-move="${next}"]`)?.focus(), 0);
+  };
+  const [purged, setPurged] = useState<{ text: string; failed: boolean }>();
+  const purgedText = useRef<HTMLParagraphElement>(null);
+  const purge = async (row: Row) => {
+    setPurging(undefined);
+    await deleteForGood(db, row.id).then(
+      () => setPurged({ text: t.lists.purged(nameOf(row)), failed: false }),
+      () => setPurged({ text: t.lists.failed, failed: true }),
+    );
+    setTimeout(() => purgedText.current?.focus(), 0);
   };
   const publishOrder = async () => {
     setFailed(false);
@@ -109,14 +122,32 @@ export function ListScreen({ list, news, onNews }: { list: ItemList; news: News 
                 <Go kind="text" icon={Undo2} about={nameOf(row)} href={to.edit({ id: row.id, type: list.type })}>
                   {t.preview.view}
                 </Go>
+                {isOwner && (
+                  <Button className="i" aria-label={t.lists.purgeWhich(nameOf(row))} onPress={() => setPurging(row)}>
+                    <Trash2 className="ic" aria-hidden />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         </details>
       )}
+      {/* In sight, because the item itself is gone from the screen. */}
+      <p className={purged?.failed ? 'told err' : 'told'} role="status" ref={purgedText} tabIndex={-1}>
+        {purged?.text}
+      </p>
       <p className="hide" role="status">
         {said}
       </p>
+      <Ask
+        title={purging ? t.lists.purgeAsk(nameOf(purging)) : ''}
+        yes={t.lists.purge}
+        isOpen={purging !== undefined}
+        onYes={() => purging && void purge(purging)}
+        onClose={() => setPurging(undefined)}
+      >
+        {t.lists.purgeWhat}
+      </Ask>
     </>
   );
 }

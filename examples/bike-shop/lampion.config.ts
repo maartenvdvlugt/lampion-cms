@@ -10,6 +10,12 @@ const photo = field.image({ label: 'Photo', shape: '16:9' });
 
 export default defineConfig({
   site: { name: 'Kade Cycles', url: 'https://kadecycles.example', language: 'en', country: 'NL', currency: 'EUR', timeZone: 'Europe/Amsterdam' },
+  // Editors can choose these, also without uploading.
+  photos: [
+    { address: '/photos/canal.svg', alt: 'A red bike beside the canal at sunset' },
+    { address: '/photos/bench.svg', alt: 'A bike on the workbench with tools behind it' },
+    { address: '/photos/shop.svg', alt: 'The front of our shop with a bike outside' },
+  ],
   types: {
     home: {
       label: 'Home page',

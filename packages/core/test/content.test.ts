@@ -19,6 +19,7 @@ import {
   safeImageAddress,
   safeLink,
   slugFrom,
+  uploadAddress,
   type OpeningHours,
 } from '../src/index.ts';
 
@@ -275,6 +276,7 @@ test('config: mistakes are explained together', () => {
     () =>
       defineConfig({
         site: { ...site, url: 'example.com' },
+        photos: [{ address: 'javascript:alert(1)', alt: 'x' }, { address: '/photos/shop.jpg', alt: ' ' }],
         types: {
           'News-post': { label: 'x', amount: 'many', path: '/news', section: 'a:b', fields: {} },
           contact: { label: 'x', amount: 'one', path: '/c/:slug', fields: { 'a.b': everyKind.text } },
@@ -289,7 +291,7 @@ test('config: mistakes are explained together', () => {
         },
       }),
     (error: Error) => {
-      for (const part of ['site.url', 'types.News-post:', 'News-post.section', 'News-post.path', 'contact.path', 'a.b', 'same as the path of "a"', '"id" is used', 'a.order only', 'order uses "nope"']) {
+      for (const part of ['site.url', 'photos.0.address', 'photos.1.alt', 'types.News-post:', 'News-post.section', 'News-post.path', 'contact.path', 'a.b', 'same as the path of "a"', '"id" is used', 'a.order only', 'order uses "nope"']) {
         assert.ok(error.message.includes(part), part);
       }
       return true;
@@ -376,6 +378,13 @@ test('media: a draft knows which uploaded files it uses, also inside rich text',
   assert.deepEqual(value.leaflet, { ...fields.leaflet, label: '' });
   assert.deepEqual(value.page, { source: 'address', address: '/menu.pdf', label: 'Menu' });
   assert.deepEqual(codes(problems), ['fields.photo: bad-image', 'fields.mail: bad-file']);
+});
+
+test('media: the address of an uploaded file', () => {
+  assert.equal(
+    uploadAddress('shop.firebasestorage.app', 'media/public/a b.jpg'),
+    'https://firebasestorage.googleapis.com/v0/b/shop.firebasestorage.app/o/media%2Fpublic%2Fa%20b.jpg?alt=media',
+  );
 });
 
 test('items: the example website can be read, with the right types', () => {

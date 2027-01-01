@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { isFixed, type Place } from './content.ts';
 
 export type Route =
-  | { screen: 'pages' | 'menu' | 'people' }
+  | { screen: 'pages' | 'media' | 'menu' | 'people' | 'settings' }
   | { screen: 'list'; list: string }
   /** `at` is the part to go to, such as "fields.hours". */
   | { screen: 'edit'; place: Place; at?: string }
@@ -14,7 +14,9 @@ const at = (place: Place) => (isFixed(place) ? `#/pages/${place.id}` : `#/lists/
 export const to = {
   pages: '#/',
   menu: '#/menu',
+  media: '#/media',
   people: '#/people',
+  settings: '#/settings',
   list: (type: string) => `#/lists/${type}`,
   /** Where you find this page or item. */
   overview: (place: Place) => (isFixed(place) ? to.pages : to.list(place.type)),
@@ -30,8 +32,8 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function readRoute(hash: string, pages: string[], lists: string[], isOwner = false): Route {
   const [first, ...rest] = hash.replace(/^#\/?/, '').split('/');
-  if (first === 'menu') return { screen: 'menu' };
-  if (first === 'people' && isOwner) return { screen: first };
+  if (first === 'menu' || first === 'media') return { screen: first };
+  if ((first === 'people' || first === 'settings') && isOwner) return { screen: first };
   if (first === 'pages' && rest[0] !== undefined && pages.includes(rest[0])) {
     return inside({ id: rest[0], type: rest[0] }, rest.slice(1));
   }

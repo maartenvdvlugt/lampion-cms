@@ -1,6 +1,6 @@
 /** The frame around every screen: side menu on a computer, bottom menu on a phone. */
 import { signOut } from 'firebase/auth';
-import { ExternalLink, FileText, LayoutList, LifeBuoy, LogOut, Menu, Newspaper, Users } from 'lucide-react';
+import { ExternalLink, FileText, LayoutList, LifeBuoy, Image, LogOut, Menu, Newspaper, Settings as Cog, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Check } from './Check.tsx';
 import { isFixed } from './content.ts';
@@ -9,12 +9,15 @@ import { Edit } from './Edit.tsx';
 import type { Page } from './editing.ts';
 import { History } from './History.tsx';
 import { ListScreen, type News } from './Lists.tsx';
+import { Media } from './Media.tsx';
+import { watchProject, type Project } from './media.ts';
 import { People } from './People.tsx';
 import { Pages } from './Pages.tsx';
 import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
 import { readRoute, to, useHash } from './route.ts';
-import { useSetup } from './setup.ts';
+import { MeProvider, useSetup } from './setup.ts';
+import { Settings } from './Settings.tsx';
 import { saveLanguage } from './store.ts';
 import { Action, Brand, Go, Title, usePage } from './ui.tsx';
 
@@ -22,7 +25,7 @@ type NewsOf = { what: 'published'; version: string } | { what: 'off' | 'deleted'
 
 export function Admin({ uid, role }: { uid: string; role: string }) {
   const isOwner = role === 'owner';
-  const { auth, config, db, t } = useSetup();
+  const { auth, config, db, storage, t } = useSetup();
   const desk = useMemo(() => new Desk(db, config, uid), [config, db, uid]);
   const { pages, lists } = desk;
   const hash = useHash();
@@ -31,6 +34,10 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   const list = desk.list('place' in route ? route.place.type : route.screen === 'list' ? route.list : '');
   /** What just happened to a page or item, until the editor goes somewhere else. */
   const [news, setNews] = useState<News>();
+  const [project, setProject] = useState<Project>();
+  useEffect(() => watchProject(db, setProject), [db]);
+  const uploads = project?.uploads === true && storage !== null;
+  const me = useMemo(() => ({ uid, isOwner, uploads }), [uid, isOwner, uploads]);
 
   useEffect(() => {
     desk.watch(...pages);
@@ -70,6 +77,12 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     setNews({ page, ...what });
     location.hash = to.overview(page);
   };
+  const mediaLink = (
+    <a href={to.media} className="list" aria-current={route.screen === 'media' ? 'page' : undefined}>
+      <Image className="ic" aria-hidden />
+      {t.media.title}
+    </a>
+  );
   const listLinks = (
     <>
       {lists.map(({ type }) => (
@@ -82,15 +95,22 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
           {config.types[type]?.label}
         </a>
       ))}
+      {mediaLink}
     </>
   );
 
   /** Apart from the content. The security rules decide who can really do this. */
   const manageLinks = isOwner && (
-    <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
-      <Users className="ic" aria-hidden />
-      {t.people.title}
-    </a>
+    <>
+      <a href={to.people} aria-current={route.screen === 'people' ? 'page' : undefined}>
+        <Users className="ic" aria-hidden />
+        {t.people.title}
+      </a>
+      <a href={to.settings} aria-current={route.screen === 'settings' ? 'page' : undefined}>
+        <Cog className="ic" aria-hidden />
+        {t.settings.title}
+      </a>
+    </>
   );
 
   const chooseLanguage = (
@@ -106,6 +126,10 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
     screen = <History key={open.id} page={open} />;
   } else if (list && route.screen === 'list') {
     screen = <ListScreen key={list.type} list={list} news={news?.page.type === list.type ? news : undefined} onNews={setNews} />;
+  } else if (route.screen === 'media') {
+    screen = <Media />;
+  } else if (route.screen === 'settings') {
+    screen = <Settings project={project} />;
   } else if (route.screen === 'people') {
     screen = <People uid={uid} />;
   } else if (route.screen === 'menu') {
@@ -114,11 +138,9 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         <div className="head">
           <Title>{t.menu.title}</Title>
         </div>
-        {lists.length > 0 && (
-          <nav className="menu" aria-label={t.menu.content}>
-            {listLinks}
-          </nav>
-        )}
+        <nav className="menu" aria-label={t.menu.content}>
+          {listLinks}
+        </nav>
         {manageLinks && (
           <nav className="menu manage" aria-label={t.menu.manage}>
             {manageLinks}
@@ -176,6 +198,10 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
             <FileText className="ic" aria-hidden />
             {t.menu.pages}
           </a>
+          <a href={to.media} aria-current={route.screen === 'media' ? 'page' : undefined}>
+            <Image className="ic" aria-hidden />
+            {t.media.title}
+          </a>
           <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
             <Menu className="ic" aria-hidden />
             {t.menu.title}
@@ -183,7 +209,9 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+        <MeProvider value={me}>
+          {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+        </MeProvider>
       </main>
     </div>
   );

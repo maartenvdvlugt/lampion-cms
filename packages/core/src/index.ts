@@ -48,7 +48,7 @@ export {
   localeOf,
 } from './languages.ts';
 export { safeImageAddress, safeLink } from './links.ts';
-export { audienceOfUpload, type Download, type Image } from './media.ts';
+export { audienceOfUpload, uploadAddress, type Download, type Image, type WebsitePhoto } from './media.ts';
 export { momentOf } from './moments.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export type { Parsed, Problem, ProblemCode } from './problems.ts';

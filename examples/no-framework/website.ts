@@ -4,7 +4,7 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { askForPreview, DAYS, formatsOf, inOrder, parseItem, phoneLink, slugKeys, structuredData, type Block, type Item, type TextPiece } from '@lampion-cms/core';
+import { askForPreview, DAYS, formatsOf, inOrder, parseItem, phoneLink, slugKeys, structuredData, uploadAddress, type Block, type Download, type Image, type Item, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
@@ -92,7 +92,7 @@ if (page === null) {
   document.title = page.type === 'home' ? config.site.name : `${page.title} | ${config.site.name}`;
   add(document.head, 'meta', '', { name: 'description', content: page.description });
   // Tells search engines what this page is about.
-  const data = structuredData(config, page);
+  const data = structuredData(config, page, { addressOfUpload });
   if (data) add(document.head, 'script', data, { type: 'application/ld+json' });
   show(page);
   if (page.type === 'newsPage') showList(await readList('news'));
@@ -104,6 +104,20 @@ function factOf(item: Shown): string {
   if (item.type === 'news' && item.fields.date) return formats.date(item.fields.date);
   if (item.type === 'bikes' && item.fields.price) return formats.price(item.fields.price);
   return '';
+}
+
+/** Uploaded in the admin, or part of this website. */
+function addressOf(file: Image | Download): string {
+  return file.source === 'address' ? file.address : addressOfUpload(file.path);
+}
+function addressOfUpload(path: string): string {
+  return uploadAddress(DEMO.storageBucket, path, `http://${LOCAL.host}:${LOCAL.storagePort}`);
+}
+
+function showPhoto(place: Element, photo: Image): void {
+  const { alt, decorative, width, height } = photo;
+  // With the size known, the page doesn't jump when the photo arrives.
+  add(place, 'img', '', { src: addressOf(photo), alt: decorative ? '' : alt, ...(width && height ? { width, height } : {}) });
 }
 
 function showList(items: Shown[]): void {
@@ -128,10 +142,10 @@ function show(item: NonNullable<typeof page>): void {
     if (phone) add(add(words, 'p'), 'a', phone, { href: phoneLink(phone) });
     if (email) add(add(words, 'p'), 'a', email, { href: `mailto:${email}` });
   }
-  // Uploaded photos come with the Media screen of the admin.
-  if ('photo' in item.fields && item.fields.photo?.source === 'address') {
-    const { address, alt, decorative } = item.fields.photo;
-    add(hero, 'img', '', { src: address, alt: decorative ? '' : alt });
+  if ('photo' in item.fields && item.fields.photo) showPhoto(hero, item.fields.photo);
+  if ('leaflet' in item.fields && item.fields.leaflet) {
+    const { leaflet } = item.fields;
+    add(add(words, 'p'), 'a', leaflet.label || 'Leaflet', { href: addressOf(leaflet) });
   }
   if (item.type === 'about' || item.type === 'news' || item.type === 'bikes') showBlocks(add(main, 'article'), item.fields.text);
   if (item.type === 'repairs') {
@@ -164,10 +178,9 @@ function showBlocks(place: Element, blocks: Block[]): void {
     } else if (block.type === 'button') {
       if (block.link !== null) add(add(place, 'p'), 'a', block.label, { href: block.link, className: 'button' });
     } else if (block.type === 'image') {
-      if (block.image?.source !== 'address') continue;
-      const { address, alt, decorative } = block.image;
+      if (block.image === null) continue;
       const figure = add(place, 'figure');
-      add(figure, 'img', '', { src: address, alt: decorative ? '' : alt });
+      showPhoto(figure, block.image);
       if (block.caption) add(figure, 'figcaption', block.caption);
     } else {
       for (const part of block.parts) {

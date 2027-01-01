@@ -32,6 +32,8 @@ If you switch on reCAPTCHA for logins in Firebase, the policy also has to allow 
 
 ## Settings in Firebase
 
+To upload photos and files, your project needs the Blaze plan. Google then charges for what you use, and a budget alert only warns you. In the Firebase console, open **Storage** and choose **Get started**. Install `storage.rules`, and allow it when Firebase asks whether Storage may read the database. Give the admin the `storageBucket` from your Firebase config. Then an owner switches uploading on under **Settings** in the admin.
+
 In the Firebase console, open **Authentication**, then **Settings**, then **Authorized domains**. Add the address of the admin, such as `admin.example.com`. Then the email that someone gets after an invitation leads back to it.
 
 In the Firebase console, open **Authentication**, then **Settings**, then **User actions**. Check that **Email enumeration protection** is on. Without it, a stranger can ask Firebase which email addresses have a login. It is on by default for projects made after 15 September 2023.
