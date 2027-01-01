@@ -76,6 +76,8 @@ test('nobody raises their own role', async () => {
     await no(put(db, 'roles/owner', { rights: [] }));
     await yes(updateDoc(doc(db, 'team', uid), { name: 'New name' }));
     await no(updateDoc(doc(db, 'team', uid), { name: 'x'.repeat(101) }));
+    for (const language of ['nl', 'pt-BR']) await yes(updateDoc(doc(db, 'team', uid), { language }));
+    for (const language of ['', 'Dutch', '../x', 7, `nl${'-aaaaaaaa'.repeat(5)}`]) await no(updateDoc(doc(db, 'team', uid), { language }));
   }
 });
 

@@ -45,8 +45,11 @@ service cloud.firestore {
     function isName(value) { return value is string && value.matches('^[a-z][a-zA-Z0-9]{0,39}$'); }
     function isAudience(value) { return value is string && value.matches('^[a-z][a-z0-9-]{0,39}$'); }
     function isSlug(value) {
-      return isText(value, 100) && value.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+      return isText(value, 100) && value.matches('^[\\p{Ll}\\p{Lo}\\p{M}\\p{N}]+(-[\\p{Ll}\\p{Lo}\\p{M}\\p{N}]+)*$');
     }
+    // "nl" or "nl-BE". Keep equal to packages/core/src/languages.ts.
+    function language() { return '[a-z]{2,3}(-[A-Za-z0-9]{2,8})*'; }
+    function isLanguage(value) { return isText(value, 35) && value.matches('^' + language() + '$'); }
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
@@ -73,7 +76,10 @@ service cloud.firestore {
       // Nobody changes their own role, and owners can't remove themselves. So one always remains.
       allow update: if
         (ownerManages() && onlyChanges(['role']) && roleExists(request.resource.data.role))
-        || (isTeam() && me() == uid && onlyChanges(['name']) && isText(request.resource.data.name, 100))
+        || (isTeam() && me() == uid && onlyChanges(['name', 'language'])
+          && isText(request.resource.data.get('name', ''), 100)
+          // The language of the admin, for this person.
+          && (!('language' in request.resource.data) || isLanguage(request.resource.data.language)))
         || (isOwner() && me() == uid && onlyChanges(['managedTeamAt'])
           && request.resource.data.managedTeamAt == request.time);
       allow delete: if ownerManages();
@@ -176,12 +182,16 @@ service cloud.firestore {
         && isText(data.description, 500)
         && data.fields is map
         && (data.sort == null || isText(data.sort, 200) || data.sort is number)
-        && data.files is list && data.files.size() <= 200;
+        && data.files is list && data.files.size() <= 200
+        // What is different in other languages. Like `fields`, only the names are checked.
+        && data.translations is map && data.translations.size() <= 30
+        && data.translations.keys().join(',').matches('^(' + language() + '(,' + language() + ')*)?$');
     }
     function contentKeys() {
       return ['schema', 'type', 'section', 'audience', 'slug', 'title', 'description', 'fields', 'sort',
-        'files', 'revision'];
+        'files', 'revision', 'translations'];
     }
+    // Everything except `translations`, because each language can be published on its own.
     function sameContent(a, b) {
       return [a.schema, a.type, a.section, a.audience, a.slug, a.title, a.description, a.fields, a.sort, a.files, a.revision]
           == [b.schema, b.type, b.section, b.audience, b.slug, b.title, b.description, b.fields, b.sort, b.files, b.revision];
@@ -234,15 +244,24 @@ service cloud.firestore {
       allow delete: if canIn('content.publish', resource.data.section);
 
       // Only the saved draft can go on the website, and only together with a new version.
+      // Each language is either the one in the draft, or the one that is on the website already.
       function mayPublish(data, draft) {
         return canIn('content.publish', draft.section)
           && draft.deletedAt == null
-          && sameContent(data, draft)
-          && data.keys().hasOnly(contentKeys().concat(['formerSlugs', 'version', 'firstPublishedAt', 'publishedAt']))
-          && data.formerSlugs is list && data.formerSlugs.size() <= 50
+          && (sameContent(data, draft)
+            || (resource != null && sameContent(data, resource.data) && data.audience == draft.audience))
+          && !languagesNotIn(draft, data)
+            .hasAny(languagesNotIn(resource == null ? { 'translations': {} } : resource.data, data))
+          && data.keys().hasOnly(contentKeys().concat(['slugs', 'version', 'firstPublishedAt', 'publishedAt']))
+          && data.slugs is list && data.slugs.size() <= 200
           && data.publishedAt == request.time
           && !exists(docPath('versions', data.version))
           && existsAfter(docPath('versions', data.version));
+      }
+      // The languages in `data` that `other` doesn't have, or that are different there.
+      function languagesNotIn(other, data) {
+        let difference = data.translations.diff(other.translations);
+        return difference.addedKeys().union(difference.changedKeys());
       }
     }
 
@@ -257,8 +276,9 @@ service cloud.firestore {
       function copies(data, published) {
         return published.version == version
           && sameContent(data, published)
-          && data.keys().hasOnly(contentKeys().concat(['formerSlugs', 'item', 'publishedAt', 'publishedBy']))
-          && data.formerSlugs == published.formerSlugs
+          && data.keys().hasOnly(contentKeys().concat(['slugs', 'item', 'publishedAt', 'publishedBy']))
+          && data.translations == published.translations
+          && data.slugs == published.slugs
           && data.publishedAt == request.time
           && data.publishedBy == me();
       }

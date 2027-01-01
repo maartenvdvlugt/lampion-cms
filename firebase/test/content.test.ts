@@ -70,7 +70,7 @@ test('an editor writes, publishes, changes, puts an old version back and takes o
   const draft = restoredDraft<unknown>(bikeShop, await read<Draft>('drafts/spring'), old, { uid: 'editor', now: now() });
   await yes(publish(db, 'editor', 'spring', { draft }));
   const back = await live();
-  assert.deepEqual([back.title, back.slug, back.formerSlugs], ['Spring', 'spring', ['summer']]);
+  assert.deepEqual([back.title, back.slug, back.slugs], ['Spring', 'spring', ['spring', 'summer']]);
 
   await yes(remove(db, 'published/spring'));
   await no(see(stranger(), 'published/spring'));
@@ -100,11 +100,59 @@ test('only the saved draft can go on the website', async () => {
   ]) {
     await no(publish(db, 'editor', 'home', { published: change }));
   }
-  for (const formerSlugs of ['all', Array.from({ length: 51 }, (_, i) => `s${i}`)]) {
-    await no(publish(db, 'editor', 'home', { published: { formerSlugs }, version: { formerSlugs } }));
+  for (const slugs of ['all', Array.from({ length: 201 }, (_, i) => `s${i}`)]) {
+    await no(publish(db, 'editor', 'home', { published: { slugs }, version: { slugs } }));
   }
   await no(publish(db, 'editor', 'secret', { published: { firstPublishedAt: new Date(0) } }));
   await yes(publish(db, 'editor', 'home'));
+});
+
+test('every language can be published on its own, and only as it was saved', async () => {
+  const db = as('editor');
+  const live = async () => {
+    const { title, translations } = await read<Published>('published/home');
+    return [title, Object.entries(translations).map(([language, { values }]) => `${language} ${String(values.title)}`).sort().join()];
+  };
+  const inLanguage = (title: string) => ({ slug: null, values: { title }, madeFrom: {}, files: [], hidden: false });
+  const write = (round: number) =>
+    yes(save('editor', 'home', {
+      title: `Main ${round}`,
+      translations: { de: inLanguage(`${round}`), fr: inLanguage(`${round}`) },
+    }));
+
+  await write(1);
+  await yes(publish(db, 'editor', 'home', { what: { translations: ['de'] } }));
+  assert.deepEqual(await live(), ['Main 1', 'de 1']);
+
+  await write(2);
+  await yes(publish(db, 'editor', 'home', { what: { translations: [] } }));
+  assert.deepEqual(await live(), ['Main 2', 'de 1']);
+
+  await write(3);
+  await yes(publish(db, 'editor', 'home', { what: { main: false, translations: ['de'] } }));
+  assert.deepEqual(await live(), ['Main 2', 'de 3']);
+
+  await write(4);
+  const wrong = (change: object) => publish(db, 'editor', 'home', { what: { main: false }, published: change, version: change });
+  await no(wrong({ title: 'Invented' }));
+  await no(wrong({ title: 'Main 3' })); // It was a draft once.
+  await no(wrong({ translations: { de: inLanguage('Invented') } }));
+  await no(wrong({ translations: { de: inLanguage('2') } }));
+  await no(wrong({ translations: { es: inLanguage('4') } }));
+  await yes(wrong({ translations: { fr: inLanguage('4') } })); // German goes off the website.
+  assert.deepEqual(await live(), ['Main 2', 'fr 4']);
+
+  // The draft is now for members only. A translation of it must not become public.
+  await yes(save('editor', 'home', { audience: 'members' }));
+  await no(publish(db, 'editor', 'home', { what: { main: false } }));
+  await yes(publish(db, 'editor', 'home'));
+});
+
+test('addresses can be in every script', async () => {
+  const db = as('editor');
+  for (const slug of ['fiets-2', '自転車-修理', 'новый-велосипед', 'दुकान', 'دراجة']) {
+    await yes(put(db, `drafts/${newVersionId()}`, draftBy('editor', 'news', { title: 'x', slug })));
+  }
 });
 
 test('the history is complete, honest and can not be changed', async () => {
@@ -113,7 +161,8 @@ test('the history is complete, honest and can not be changed', async () => {
     { title: 'Invented' },
     { publishedBy: 'owner' },
     { publishedAt: new Date(0) },
-    { formerSlugs: ['x'] },
+    { slugs: ['x'] },
+    { translations: { de: {} } },
     { item: 'contact' },
     { extra: 1 },
   ]) {
@@ -139,7 +188,7 @@ test('a version needs an id of its own that can not be guessed', async () => {
   const { createdAt: _1, createdBy: _2, updatedAt: _3, updatedBy: _4, deletedAt: _5, ...content } = draft;
   const current = await read<Published>('published/home');
   for (const [id, works] of [['short', false], [newVersionId(), true]] as const) {
-    const shared = { ...content, formerSlugs: [], publishedAt: now() };
+    const shared = { ...content, slugs: [], publishedAt: now() };
     const batch = writeBatch(db);
     batch.set(doc(db, 'published/home'), { ...shared, version: id, firstPublishedAt: current.firstPublishedAt });
     batch.set(doc(db, 'versions', id), { ...shared, item: 'home', publishedBy: 'editor' });
@@ -193,6 +242,13 @@ test('a draft needs a complete and honest wrapper', async () => {
     { audience: null },
     { slug: '../home' },
     { slug: 'a'.repeat(101) },
+    { slug: 'a\u202eb' },
+    { translations: [] },
+    { translations: null },
+    { translations: { 'de/x': {} } },
+    { translations: { DE: {} } },
+    { translations: { 'de,x': {} } },
+    { translations: Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`de-x${i + 10}`, {}])) },
     { title: 'x'.repeat(201) },
     { description: 'x'.repeat(501) },
     { fields: 'x' },

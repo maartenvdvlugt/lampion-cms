@@ -47,8 +47,8 @@ export function OldVersion({ page, id }: { page: Page; id: string }) {
       </main>
     );
   }
-  const { type, section, audience, slug, title, description, fields } = version;
-  const give = () => ({ id: page.name, data: { type, section, audience, slug, title, description, fields } });
+  const { type, section, audience, slug, title, description, fields, translations } = version;
+  const give = () => ({ id: page.name, data: { type, section, audience, slug, title, description, fields, translations } });
   return (
     <Website page={page} title={`Version of ${moment(version.publishedAt)}`} says="Visitors don’t see this." give={give}>
       {back}

@@ -16,6 +16,14 @@ interface Base {
   hint?: string;
   /** The page can't be published while this is empty. */
   required?: boolean;
+  /**
+   * Whether each language or region can have its own value. Only matters with `otherLanguages`.
+   *
+   * Without it, texts can differ, and facts such as prices, dates and opening hours are the
+   * same everywhere. A photo is the same, with its description translated. In a list the rows
+   * are the same, and each field inside follows its own setting.
+   */
+  localized?: boolean;
 }
 
 export interface TextField extends Base {
@@ -43,6 +51,12 @@ export interface NumberField extends Base {
   min?: number;
   max?: number;
 }
+/** An amount with a currency. Use `localized: true` for other prices per country. */
+export interface PriceField extends Base {
+  kind: 'price';
+  min?: number;
+  max?: number;
+}
 export interface YesNoField extends Base {
   kind: 'yesNo';
 }
@@ -67,6 +81,7 @@ export type SimpleField =
   | ImageField
   | FileField
   | NumberField
+  | PriceField
   | YesNoField
   | DateField
   | ChoiceField
@@ -91,6 +106,7 @@ export const field = {
   image: (options: Omit<ImageField, 'kind'>): ImageField => ({ kind: 'image', ...options }),
   file: (options: Omit<FileField, 'kind'>): FileField => ({ kind: 'file', ...options }),
   number: (options: Omit<NumberField, 'kind'>): NumberField => ({ kind: 'number', ...options }),
+  price: (options: Omit<PriceField, 'kind'>): PriceField => ({ kind: 'price', ...options }),
   yesNo: (options: Omit<YesNoField, 'kind'>): YesNoField => ({ kind: 'yesNo', ...options }),
   date: (options: Omit<DateField, 'kind'>): DateField => ({ kind: 'date', ...options }),
   choice: <const Option extends string>(
@@ -109,6 +125,13 @@ export const field = {
 export interface Link {
   label: string;
   href: string;
+}
+
+/** The currency is stored too, so a price never changes when the config does. */
+export interface Price {
+  amount: number;
+  /** Such as "EUR". */
+  currency: string;
 }
 
 export const DAYS = [
@@ -140,6 +163,8 @@ export type ValueOf<F> = F extends ListField<infer Inner>
             ? Download | null
           : F extends NumberField
             ? number | null
+            : F extends PriceField
+              ? Price | null
             : F extends YesNoField
               ? boolean
               : F extends DateField
@@ -154,6 +179,7 @@ export type ValuesOf<F extends Fields> = { -readonly [Key in keyof F]: ValueOf<F
 
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const PHONE = /^\+?[0-9][0-9 ()./-]{2,30}$/;
+export const CURRENCY = /^[A-Z]{3}$/;
 const TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 const isDate = (value: string): boolean => {
@@ -210,6 +236,19 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
         problem('out-of-range');
       }
       return raw;
+    }
+    case 'price': {
+      required(missing);
+      if (missing) return null;
+      if (!isObject(raw) || !Number.isFinite(raw.amount) || !CURRENCY.test(String(raw.currency))) {
+        problem('wrong-kind');
+        return null;
+      }
+      const price = { amount: raw.amount as number, currency: String(raw.currency) };
+      if (price.amount < (definition.min ?? 0) || price.amount > (definition.max ?? Infinity)) {
+        problem('out-of-range');
+      }
+      return price;
     }
     case 'yesNo': {
       if (!missing && typeof raw !== 'boolean') problem('wrong-kind');

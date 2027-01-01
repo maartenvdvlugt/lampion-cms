@@ -1,5 +1,5 @@
 export { parseBlocks, type Block, type TextPart, type TextPiece } from './blocks.ts';
-export { defineConfig, type Config, type ContentType, type ContentTypes, type KnownAudience, type Order } from './config.ts';
+export { defineConfig, type Config, type ContentType, type ContentTypes, type KnownAudience, type Order, type OtherLanguage } from './config.ts';
 export {
   DAYS,
   field,
@@ -9,6 +9,7 @@ export {
   type Fields,
   type Link,
   type OpeningHours,
+  type Price,
   type ValueOf,
   type ValuesOf,
 } from './fields.ts';
@@ -23,15 +24,37 @@ export {
   publication,
   restoredDraft,
   slugFrom,
+  slugKeys,
   type Content,
   type Draft,
   type Item,
   type Published,
   type Version,
   type Changes,
+  type What,
 } from './items.ts';
+export { formatsOf, type Formats } from './formats.ts';
+export {
+  alternatesOf,
+  countryOf,
+  currencyOf,
+  directionOf,
+  inTitleOrder,
+  languageOfPath,
+  languagesOf,
+  localeOf,
+} from './languages.ts';
 export { safeImageAddress, safeLink } from './links.ts';
 export { audienceOfUpload, type Download, type Image } from './media.ts';
 export { askForPreview, givePreview, type Preview, type PreviewContent } from './preview.ts';
 export type { Parsed, Problem, ProblemCode } from './problems.ts';
 export { can, RIGHTS, ROLES, type Right, type RightInSection } from './rights.ts';
+export {
+  toTranslate,
+  withTranslation,
+  type Piece,
+  type PieceToTranslate,
+  type Translation,
+  type TranslationChanges,
+  type Translations,
+} from './translations.ts';
