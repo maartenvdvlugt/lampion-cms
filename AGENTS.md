@@ -1,32 +1,38 @@
 # Instructions for AI coding tools
 
-Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: only the content model and security rules exist. Don't describe planned parts as if they work.
+Lampion is an open-source CMS on Firebase. A beginner developer sets it up, and someone without technical knowledge uses the admin. Early development: the content model, the security rules and the first admin screens exist (log in, pages, edit, check and publish). Don't describe planned parts as if they work.
 
 ## Commands
 
 ```sh
 npm install
 npm run typecheck     # TypeScript, no output files
-npm run test:core     # content model, under a second
+npm start             # example website and admin, with Firebase's test version
+npm run test:core     # content model and admin logic, under a second
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
+npm run test:admin    # the admin in a real browser, needs Java 25 and Playwright's Chromium
 npm test              # all of the above
 ```
 
-Tests use Node's own test runner on `.ts` files. There is no build step yet. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
+Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic that needs a test goes in a `.ts` file. There is no build step for the packages yet. Import with the `.ts` extension, and use only TypeScript that disappears when types are removed (no `enum`, no `namespace`).
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
+| `packages/admin` | The admin. `content.ts` and `editing.ts` hold the logic, `store.ts` every write, the `.tsx` files the screens |
 | `firebase/firestore.rules`, `firebase/storage.rules` | Who may read and write what |
-| `firebase/test` | Tests for the rules |
-| `examples/bike-shop` | Example config, also used by the tests |
+| `firebase/test` | Tests for the rules, and for the admin's writes against those rules |
+| `examples/bike-shop` | Example config, content and admin, also used by the tests |
+| `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |
 
 ## How content moves
 
 `drafts` → publish → `published` plus a new document in `versions`, in one batch. Use `newDraft`, `changedDraft`, `restoredDraft` and `publication` from `packages/core` to make these documents, and never build them by hand.
+
+In the admin, only `packages/admin/src/store.ts` writes content. Each save starts from the newest draft and changes only the parts the editor touched, so two people can work on one page.
 
 ## Rules that always hold
 

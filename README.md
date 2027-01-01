@@ -8,7 +8,7 @@
 You build a website for someone. With Lampion, they can change the text, photos and prices themselves, without calling you and without seeing a database. It runs on your own Firebase project.
 
 > [!WARNING]
-> Lampion is in early development. You can't install it yet. This repository now has the foundation: the content model and the security rules. The admin comes next.
+> Lampion is in early development. You can't use it for a real website yet. You can [try it on your own computer](#try-it): log in, change a page and publish it.
 
 ## How it works
 
@@ -45,16 +45,36 @@ See the [complete example](examples/bike-shop/lampion.config.ts) and [all the ki
 - **Your content stays yours.** It is plain data in your own Firebase project, never HTML from an editor.
 - **Made for everyone.** Accessible and easy to find are part of the design, not extras.
 
-## Work on Lampion
+## Try it
 
-You need [Node.js](https://nodejs.org) 24.12 or newer, and [Java](https://adoptium.net) 25 or newer. Java runs Firebase's test database on your own computer. You don't need a Firebase account.
+You need [Node.js](https://nodejs.org) 24.12 or newer, and [Java](https://adoptium.net) 25 or newer. Java runs Firebase's test version on your own computer. You don't need a Firebase account, and nothing leaves your computer.
 
 ```sh
 npm install
+npm start
+```
+
+The first time, this downloads Firebase's test version. Wait until you see "Lampion is running". Then:
+
+1. Open the admin at <http://localhost:5174>. Log in as `noor@example.com` with the password `lampion-demo`.
+2. Open **Repairs** and change a price. It saves by itself.
+3. Choose **Check and publish**, and then **Publish**.
+4. Choose **See it** to open the example website with your new price.
+
+To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
+
+Not there yet: previews, going back to an old version, lists such as news, and uploading photos.
+
+## Work on Lampion
+
+You need the same as above, and once a browser for the tests:
+
+```sh
+npx playwright install chromium
 npm test
 ```
 
-The first run downloads the test database, about 190 MB. To run one part: `npm run typecheck`, `npm run test:core` or `npm run test:rules`.
+The first run downloads the rest of the test version, about 190 MB in total. To run one part: `npm run typecheck`, `npm run test:core`, `npm run test:rules` or `npm run test:admin`.
 
 | Read this | To learn |
 | --- | --- |

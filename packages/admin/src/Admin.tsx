@@ -1,0 +1,185 @@
+/** The frame around every screen: side menu on a computer, bottom menu on a phone. */
+import { signOut } from 'firebase/auth';
+import { ExternalLink, FileText, LifeBuoy, LogOut, Menu } from 'lucide-react';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Check } from './Check.tsx';
+import { pagesOf } from './content.ts';
+import { Edit } from './Edit.tsx';
+import { Page } from './editing.ts';
+import { Pages } from './Pages.tsx';
+import { readRoute, to, useHash } from './route.ts';
+import { useSetup } from './setup.ts';
+import { Action, Brand, Go, Title, usePage } from './ui.tsx';
+
+export function Admin({ uid }: { uid: string }) {
+  const { auth, config, db } = useSetup();
+  const pages = useMemo(
+    () => pagesOf(config).map((name) => new Page(db, config, name, uid)),
+    [config, db, uid],
+  );
+  const hash = useHash();
+  const route = readRoute(hash, pages.map(({ name }) => name));
+  const open = 'page' in route ? pages.find(({ name }) => name === route.page) : undefined;
+  /** The page that was just published, until the editor goes somewhere else. */
+  const [published, setPublished] = useState<string>();
+
+  useEffect(() => {
+    const stops = pages.map((page) => page.watch());
+    const save = () => pages.forEach((page) => void page.flush());
+    const saveWhenHidden = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!pages.some((page) => page.hasUnsaved)) return;
+      save();
+      event.preventDefault();
+    };
+    addEventListener('online', save);
+    addEventListener('beforeunload', warn);
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    return () => {
+      for (const stop of stops) stop();
+      removeEventListener('online', save);
+      removeEventListener('beforeunload', warn);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
+    };
+  }, [pages]);
+
+  const logOut = async () => {
+    await Promise.all(pages.map((page) => page.flush()));
+    const unsaved = pages.some((page) => page.hasUnsaved);
+    if (unsaved && !confirm('Some changes aren’t saved and will be lost. Log out anyway?')) return;
+    await signOut(auth);
+    location.hash = to.pages;
+  };
+
+  useEffect(() => {
+    if (route.screen !== 'pages') setPublished(undefined);
+    if (!('at' in route)) scrollTo(0, 0);
+  }, [hash]);
+
+  let screen: ReactNode;
+  if (open && route.screen === 'edit') {
+    screen = <Edit key={open.name} page={open} at={route.at} />;
+  } else if (open && route.screen === 'check') {
+    const done = () => {
+      setPublished(open.name);
+      location.hash = to.pages;
+    };
+    screen = <Check key={open.name} page={open} onPublished={done} />;
+  } else if (route.screen === 'menu') {
+    screen = (
+      <>
+        <div className="head">
+          <Title>Menu</Title>
+        </div>
+        <Help />
+        <Action className="out" icon={LogOut} onPress={() => void logOut()}>
+          Log out
+        </Action>
+      </>
+    );
+  } else {
+    screen = <Pages pages={pages} published={published} />;
+  }
+
+  return (
+    <div className={`admin is-${route.screen}`}>
+      <a className="skip" href="#main" onClick={skip}>
+        Skip to content
+      </a>
+      <header className="top">
+        <a href={to.pages} className="home">
+          <Brand />
+        </a>
+        <ViewWebsite />
+        <nav className="side" aria-label="Content">
+          <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
+            <FileText className="ic" aria-hidden />
+            Pages
+          </a>
+          <ul>
+            {pages.map((page) => (
+              <li key={page.name}>
+                <PageLink page={page} current={page === open} />
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="side low">
+          <Help />
+          <Action className="out" icon={LogOut} onPress={() => void logOut()}>
+            Log out
+          </Action>
+        </div>
+        <nav className="tabs" aria-label="Main">
+          <a href={to.pages} aria-current={route.screen === 'pages' ? 'page' : undefined}>
+            <FileText className="ic" aria-hidden />
+            Pages
+          </a>
+          <a href={to.menu} aria-current={route.screen === 'menu' ? 'page' : undefined}>
+            <Menu className="ic" aria-hidden />
+            Menu
+          </a>
+        </nav>
+      </header>
+      <main id="main" tabIndex={-1}>
+        {pages.length > 0 ? screen : <p className="loading">There are no pages in lampion.config.ts yet.</p>}
+      </main>
+    </div>
+  );
+}
+
+/** The part of the address after # is already used for the screens. */
+const skip = (event: MouseEvent) => {
+  event.preventDefault();
+  document.getElementById('main')?.focus();
+};
+
+function PageLink({ page, current }: { page: Page; current: boolean }) {
+  const { config } = useSetup();
+  const { loaded, live, changes } = usePage(page);
+  return (
+    <a href={to.edit(page.name)} aria-current={current ? 'page' : undefined}>
+      {config.types[page.name]?.label}
+      {loaded && live && changes.length > 0 && (
+        <span className="dot">
+          <span className="hide">, changes not published</span>
+        </span>
+      )}
+    </a>
+  );
+}
+
+function ViewWebsite() {
+  const { website } = useSetup();
+  return (
+    <Go href={website} kind="web" icon={ExternalLink} outside>
+      View website
+    </Go>
+  );
+}
+
+function Help() {
+  const { help } = useSetup();
+  if (!help) return null;
+  return (
+    <details className="help">
+      <summary>
+        <LifeBuoy className="ic" aria-hidden />
+        Help
+      </summary>
+      <p>{help.name} made your website.</p>
+      {help.phone && (
+        <p>
+          <a href={`tel:${help.phone.replace(/[^+\d]/g, '')}`}>{help.phone}</a>
+        </p>
+      )}
+      {help.email && (
+        <p>
+          <a href={`mailto:${help.email}`}>{help.email}</a>
+        </p>
+      )}
+    </details>
+  );
+}
