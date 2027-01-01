@@ -33,6 +33,7 @@ What someone could try against a Lampion website, what stops them, and which tes
 | `published` | Who has the audience, and the team | Who may publish that section, and only the saved draft |
 | `versions` | The team | Nobody. Publishing adds one. Owners delete for good |
 | `orders` | Everyone. It only holds ids | Who may publish that section |
+| `media` | The team. It is what we know about each file, such as its description | Who may edit adds, and changes only the words. Owners delete |
 | `media/{audience}` in Storage | Who has the audience, and the team. Only the team can list | Who may edit adds. Nobody replaces. Owners delete |
 
 `access.test.ts` tries every one of these as every kind of person, from a stranger to an owner.
@@ -65,6 +66,8 @@ What stops it: every read is checked against the audience of the item. Drafts, t
 - `firebase/test/admin.test.ts`: an old version of a page does not change who may see it
 
 On purpose: the whole team can read all drafts.
+
+What stays: to show a members' photo in the admin, Firebase makes a link that works for everyone who has it. The admin never stores that link. [The security rules](security-rules.md#what-the-rules-dont-protect-against) say how to break one that got out.
 
 ### 3. Change the website without the right, or without a trace
 

@@ -29,6 +29,10 @@ type Row = Record<'get' | 'list' | 'create' | 'update' | 'delete', Access>;
 
 const list = (name: string): Do => (db) => getDocs(collection(db, name));
 const listFor = (audience: string): Do => (db) => getDocs(query(collection(db, 'published'), where('audience', '==', audience)));
+const FILE = 'a'.repeat(20);
+const aboutFile = (who: string) => ({
+  audience: 'public', kind: 'jpg', name: 'bike.jpg', alt: '', decorative: false, width: 800, height: 600, size: 9, createdAt: now(), createdBy: who,
+});
 const NEWS = ['owner', 'editor', 'newsEditor'];
 
 const DATABASE: Record<string, Row> = {
@@ -65,8 +69,15 @@ const DATABASE: Record<string, Row> = {
     get: [TEAM, (db) => see(db, 'settings/project')],
     list: [[], list('settings')],
     create: [['owner'], (db) => put(db, 'settings/project', { plan: 'blaze', uploads: true })],
-    update: [['owner'], (db) => updateDoc(doc(db, 'settings/project'), { plan: 'blaze' })],
+    update: [['owner'], (db) => updateDoc(doc(db, 'settings/project'), { plan: 'blaze', uploads: true })],
     delete: [[], (db) => remove(db, 'settings/project')],
+  },
+  'media': {
+    get: [TEAM, (db) => see(db, `media/${FILE}`)],
+    list: [TEAM, list('media')],
+    create: [['owner', 'editor', 'writer'], (db, who) => put(db, `media/${'n'.repeat(20)}`, aboutFile(who))],
+    update: [['owner', 'editor', 'writer'], (db) => updateDoc(doc(db, `media/${FILE}`), { alt: 'A red bike' })],
+    delete: [['owner'], (db) => remove(db, `media/${FILE}`)],
   },
   'visitors': {
     get: [['owner', 'member'], (db) => see(db, 'visitors/member')],
@@ -156,6 +167,7 @@ beforeEach(async () => {
   await withoutRules(async (db) => {
     await setDoc(doc(db, 'visitors/blocked'), { email: 'blocked@x.nl', audiences: {}, blocked: true, createdAt: now() });
     await setDoc(doc(db, 'drafts/inBin'), { ...draftBy('editor', 'news'), deletedAt: now() });
+    await setDoc(doc(db, `media/${FILE}`), aboutFile('editor'));
   });
   await clearPhotos();
   await storageWithoutRules(async (files) => {

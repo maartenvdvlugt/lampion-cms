@@ -6,6 +6,8 @@ export const firebase = {
   projectId: 'my-project',
   apiKey: 'paste it here',
   authDomain: 'my-project.firebaseapp.com',
+  // Only for uploading photos and files. See "Uploading photos" in docs/set-up.md of Lampion.
+  // storageBucket: 'my-project.firebasestorage.app',
 };
 
 const onMyComputer = process.env.NODE_ENV === 'development';

@@ -67,12 +67,11 @@ The first time, this downloads Firebase's test version. Wait until you see "Lamp
 5. Choose **See it** to open the example website with your new price. Or choose **Put the old version back**. **History** has every version.
 6. Open **News** and choose **New post**. Or open **Bikes for sale**, move a bike with the arrows, and choose **Publish order**.
 7. Open **People** and invite someone. Nothing is really sent: the test version keeps the email to confirm the address, and prints its link in your terminal.
+8. Open **Settings**, choose **Blaze** and switch on uploading. Then add a photo in **Media**. Here it is free: nothing is sent to Google.
 
 The website is plain HTML. To see the same one [made with Next.js](docs/nextjs.md), use `npm run start:next` instead.
 
 To see the admin as on a phone, make the window narrow. Everything you change is gone when you stop with Ctrl+C.
-
-Not there yet: uploading photos and files, and settings.
 
 ## Work on Lampion
 

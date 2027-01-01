@@ -24,7 +24,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | Path | What |
 | --- | --- |
 | `packages/core` | Content model. No dependencies, no framework, no Firebase |
-| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
+| `packages/admin` | The admin. `content.ts`, `translating.ts`, `editing.ts` and `desk.ts` hold the logic, `store.ts` every write of content, `media.ts` uploaded files and settings, `team.ts` who is on the team, `texts.ts` every word on the screens (`texts.nl.ts` in Dutch), the `.tsx` files the screens |
 | `packages/editor` | Typing inside a text block. Only `prosemirror.ts` touches ProseMirror. The toolbar and the other blocks are in `packages/admin/src/Blocks.tsx` |
 | `packages/website` | Reading published content with `fetch`, for any website. Only uses `core` |
 | `packages/next` | The thin layer for Next.js. Checked through `examples/nextjs/tsconfig.json` |
@@ -53,7 +53,7 @@ Before you build, read [the threat model](docs/threat-model.md) and ask: which b
    - languages: `packages/core/src/languages.ts` and `language()` in `firestore.rules`
    - roles and rights: `packages/core/src/rights.ts`, `rightsOf` in both rules files
    - everything that is stored: the rules, the tables in `firebase/test/access.test.ts` and `docs/threat-model.md`, and `COLLECTIONS` in `items.ts`
-   - paths and kinds of files: `packages/core/src/media.ts` and `storage.rules`
+   - paths and kinds of files: `packages/core/src/media.ts`, `storage.rules` and `/media` in `firestore.rules`
 4. **Never trust stored fields.** The rules don't check what is inside `fields`. Read items with `parseItem`, and never use raw Firestore data on a page.
 5. **Never store or render HTML from an editor.** Rich text is a list of blocks. Don't use `dangerouslySetInnerHTML` or `innerHTML` for content. The one exception is the text of `structuredData`, inside its own script.
 6. **Links go through `safeLink`, photo addresses through `safeImageAddress`.** Don't write a second check.

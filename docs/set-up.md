@@ -159,7 +159,7 @@ Automatic checks find only some accessibility problems. Lighthouse, in the devel
 
 ## Uploading photos, and what that can cost
 
-On the free plan, photos are files of the website itself or have an `https` address. Uploading needs Cloud Storage, and that is only on Firebase's pay-as-you-go plan (Blaze), with a credit card. A small website usually stays within what is free, but there is **no maximum**: if something goes wrong, the bill keeps growing.
+On the free plan, photos are files of the website itself or have an `https` address. Name them under [`photos`](content-model.md#photos-and-files) in `lampion.config.ts`, and editors can choose them. Uploading needs Cloud Storage, and that is only on Firebase's pay-as-you-go plan (Blaze), with a credit card. A small website usually stays within what is free, but there is **no maximum**: if something goes wrong, the bill keeps growing.
 
 So first set an alert, in the [Google Cloud console](https://console.cloud.google.com/billing/budgets):
 
@@ -171,5 +171,13 @@ So first set an alert, in the [Google Cloud console](https://console.cloud.googl
 
 > [!IMPORTANT]
 > An alert warns you, and stops nothing. It can also come hours late. Google's spend caps don't cover the database, storage or hosting.
+
+Then switch on uploading:
+
+1. In the Firebase console, open **Storage** and choose **Get started**. Choose a location near the visitors. Storage has its own free amount, but only in `us-central1`, `us-east1` and `us-west1`.
+2. Copy the name of the bucket, without `gs://`. In `project.ts`, take the `//` away before `storageBucket`, and check that the name is the same.
+3. Run `npm run deploy:storage`. Say yes when it asks whether Storage may read the database: the rules look there who is on the team.
+4. Commit and push, and run `npm run deploy:admin`.
+5. In the admin, open **Settings**, choose **Blaze** and switch on uploading. Then add a photo in **Media**.
 
 Stay on the free plan if you don't need uploads. When the free use of a day is finished, Firebase stops until the next day, and nobody gets a bill.

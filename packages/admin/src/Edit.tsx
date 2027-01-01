@@ -5,6 +5,7 @@ import { explain, hintOf, isFixed, isForGoogle, labelOf, listOn, partOf, pathOf,
 import type { Page, PageState } from './editing.ts';
 import { FieldInput, iconOf, SlugInput } from './Fields.tsx';
 import { Status } from './Pages.tsx';
+import { AudienceProvider } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
 import { to } from './route.ts';
 import { InLanguages } from './Translate.tsx';
@@ -19,7 +20,13 @@ interface EditProps {
   onDone: (what: 'off' | 'deleted' | 'back') => void;
 }
 export const Edit = (props: EditProps) => (
-  <WhenLoaded page={props.page}>{() => <Form {...props} />}</WhenLoaded>
+  <WhenLoaded page={props.page}>
+    {() => (
+      <AudienceProvider value={props.page.audience}>
+        <Form {...props} />
+      </AudienceProvider>
+    )}
+  </WhenLoaded>
 );
 
 /** The id of a part on the screen. */
