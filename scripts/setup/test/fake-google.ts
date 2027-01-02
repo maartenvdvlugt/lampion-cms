@@ -21,16 +21,16 @@ const ENV = {
 
 export interface Project {
   firebase: boolean;
-  services: string[];
+  services: Set<string>;
   database?: { type: string; locationId: string; databaseEdition: string };
   rules?: string;
   apps: { appId: string; displayName: string }[];
   sites: { name: string; type: string }[];
   config?: any;
   users: { localId: string; email: string; password?: string; lastLoginAt?: string }[];
-  team: Record<string, any>;
+  team: Map<string, any>;
 }
-export const empty = (): Project => ({ firebase: true, services: [], apps: [], sites: [], users: [], team: {} });
+export const empty = (): Project => ({ firebase: true, services: new Set(), apps: [], sites: [], users: [], team: new Map() });
 
 interface Asked {
   service: string;
@@ -41,8 +41,8 @@ interface Asked {
 }
 
 export async function fakeGoogle() {
-  const projects: Record<string, Project> = {};
-  const rulesets: Record<string, string> = {};
+  const projects = new Map<string, Project>();
+  const rulesets = new Map<string, string>();
   const emails: { to: string; kind: string }[] = [];
   const asked: Asked[] = [];
   const state = { projects, emails, asked, acceptedTerms: true, takenSites: [] as string[], refuseNext: null as string | null };
@@ -59,14 +59,14 @@ export async function fakeGoogle() {
       return no(500, 'Something broke halfway.');
     }
     if (service === 'projects' && is('POST', /^v1\/projects$/)) {
-      if (projects[body.projectId]) return no(409, 'Requested entity already exists');
-      projects[body.projectId] = { ...empty(), firebase: false };
+      if (projects.has(body.projectId)) return no(409, 'Requested entity already exists');
+      projects.set(body.projectId, { ...empty(), firebase: false });
       return { body: { name: 'operations/cp.1' } };
     }
     if (address.includes('testIamPermissions')) return { body: { permissions: body.permissions } };
     if (/^v1(beta1)?\/(.+\/)?operations\//.test(address)) return { body: { name: address, done: true, response: {} } };
     if (service === 'firebase' && is('POST', /^v1alpha\/firebase:provisionFirebaseApp$/)) {
-      const project = projects[body.parent.split('/')[1]]!;
+      const project = projects.get(body.parent.split('/')[1])!;
       project.config ??= { signIn: { email: { enabled: body.firebaseAuthInput.emailAuthProviderMode === 'PROVIDER_ENABLED' } } };
       return { body: { name: 'operations/auth.1' } };
     }
@@ -75,12 +75,12 @@ export async function fakeGoogle() {
       return { body: {} };
     }
     const id = /projects\/([a-z0-9-]+)/.exec(address)?.[1] ?? '';
-    const project = projects[id];
+    const project = projects.get(id);
     if (!project) return no(403, 'The caller does not have permission');
     if (service === 'projects') return { body: { projectId: id, lifecycleState: 'ACTIVE' } };
     if (service === 'services') {
       if (method === 'GET') return { body: { state: 'ENABLED' } };
-      project.services.push(...body.serviceIds);
+      for (const one of body.serviceIds) project.services.add(one);
       return { body: { name: 'operations/s.1' } };
     }
     if (service === 'firebase') {
@@ -99,7 +99,7 @@ export async function fakeGoogle() {
       return { body: { projectId: id, projectNumber: '123' } };
     }
     if (service === 'firestore') {
-      if (!project.services.includes('firestore.googleapis.com')) return off('Firestore');
+      if (!project.services.has('firestore.googleapis.com')) return off('Firestore');
       if (is('POST', /\/databases$/)) {
         project.database = body;
         return { body: { name: `projects/${id}/databases/(default)/operations/1` } };
@@ -107,13 +107,13 @@ export async function fakeGoogle() {
       if (!project.database) return no(404, 'The database (default) does not exist');
       if (is('GET', /databases\/\(default\)$/)) return { body: project.database };
       if (address.endsWith(':runQuery')) {
-        const owners = Object.entries(project.team).filter(([, fields]) => fields.role.stringValue === 'owner');
+        const owners = [...project.team].filter(([, fields]) => fields.role.stringValue === 'owner');
         return { body: owners.length ? owners.map(([uid, fields]) => ({ document: { name: `projects/${id}/databases/(default)/documents/team/${uid}`, fields } })) : [{ readTime: 'now' }] };
       }
       if (is('POST', /documents\/team$/)) {
         const uid = asks.get('documentId')!;
-        if (project.team[uid]) return no(409, 'Document already exists');
-        project.team[uid] = body.fields;
+        if (project.team.has(uid)) return no(409, 'Document already exists');
+        project.team.set(uid, body.fields);
         return { body: {} };
       }
       // Indexes, which the Firebase command line puts in.
@@ -122,21 +122,21 @@ export async function fakeGoogle() {
     if (service === 'rules') {
       if (address.endsWith(':test')) return { body: {} };
       if (is('POST', /rulesets$/)) {
-        const name = `projects/${id}/rulesets/${Object.keys(rulesets).length}`;
-        rulesets[name] = body.source.files[0].content;
+        const name = `projects/${id}/rulesets/${rulesets.size}`;
+        rulesets.set(name, body.source.files[0].content);
         return { body: { name } };
       }
-      if (/rulesets\//.test(address)) return { body: { source: { files: [{ content: rulesets[address.replace('v1/', '')] ?? project.rules }] } } };
+      if (/rulesets\//.test(address)) return { body: { source: { files: [{ content: rulesets.get(address.replace('v1/', '')) ?? project.rules }] } } };
       const release = { name: `projects/${id}/releases/cloud.firestore`, rulesetName: `projects/${id}/rulesets/now`, createTime: '2027' };
       if (method !== 'GET') {
-        project.rules = rulesets[(body.release ?? body).rulesetName]!;
+        project.rules = rulesets.get((body.release ?? body).rulesetName)!;
         return { body: release };
       }
       if (address.endsWith('/releases')) return { body: { releases: project.rules ? [release] : [] } };
       return project.rules ? { body: release } : no(404, 'Requested entity was not found.');
     }
     if (service === 'hosting') {
-      if (!project.services.includes('firebasehosting.googleapis.com')) return off('Hosting');
+      if (!project.services.has('firebasehosting.googleapis.com')) return off('Hosting');
       if (method === 'GET') return { body: { sites: project.sites } };
       const site = asks.get('siteId')!;
       if (state.takenSites.includes(site)) return no(400, 'Invalid name: it is already used.');
@@ -144,7 +144,7 @@ export async function fakeGoogle() {
       return { body: project.sites.at(-1) };
     }
     if (service === 'identity') {
-      if (!project.services.includes('identitytoolkit.googleapis.com')) return off('Identity Toolkit');
+      if (!project.services.has('identitytoolkit.googleapis.com')) return off('Identity Toolkit');
       if (!project.config) return no(404, 'CONFIGURATION_NOT_FOUND');
       if (address.endsWith('/config')) {
         if (method === 'PATCH') {

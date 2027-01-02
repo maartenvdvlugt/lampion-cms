@@ -94,7 +94,7 @@ change('AGENTS.md', () => /```md\n([\s\S]*)\n```/.exec(readFileSync(join(root, '
 console.log(`
   Done. Next, still in this folder:
 
-    npm run setup -- ${given}
+    npm run setup -- ${/\s/.test(given) ? JSON.stringify(given) : given}
 
   That sets up Firebase, after it says what it will do. See step 2 of docs/set-up.md.
 `);

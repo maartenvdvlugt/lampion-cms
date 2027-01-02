@@ -61,7 +61,7 @@ test('setup: from nothing to a project that is ready, and a second time changes 
 
   const made = await run(...ALL, '--yes');
   assert.equal(made.code, 0, made.said);
-  const project = google.projects[ID]!;
+  const project = google.projects.get(ID)!;
   assert.deepEqual(project.database, { type: 'FIRESTORE_NATIVE', databaseEdition: 'STANDARD', locationId: 'eur3' });
   assert.equal(project.rules, ours);
   assert.deepEqual(project.config.signIn.email, { enabled: true, passwordRequired: true });
@@ -70,7 +70,7 @@ test('setup: from nothing to a project that is ready, and a second time changes 
   assert.equal(project.config.emailPrivacyConfig.enableImprovedEmailPrivacy, true);
   assert.equal(project.sites[0]!.name, `projects/${ID}/sites/${ID}`);
   assert.equal(project.users.length, 1);
-  assert.deepEqual(project.team, { [project.users[0]!.localId]: { role: { stringValue: 'owner' }, email: { stringValue: 'kim@kadecycles.example' }, name: { stringValue: 'Kim' } } });
+  assert.deepEqual(Object.fromEntries(project.team), { [project.users[0]!.localId]: { role: { stringValue: 'owner' }, email: { stringValue: 'kim@kadecycles.example' }, name: { stringValue: 'Kim' } } });
   assert.deepEqual(google.emails, [{ to: 'kim@kadecycles.example', kind: 'PASSWORD_RESET' }]);
   assert.match(file('project.ts'), new RegExp(`apiKey: 'AIza-${ID}'`));
   assert.match(file('project.ts'), new RegExp(`const admin = 'https://${ID}\\.web\\.app'`));
@@ -97,7 +97,7 @@ test('setup: the database is closed until the rules are in, and the owner comes 
 test('setup: no password or token is ever shown, and the long-lived one only goes to the login of Google', async (t) => {
   const { google, run, file } = await begin(t);
   const { said } = await run(...ALL, '--yes');
-  const { password } = google.projects[ID]!.users[0]!;
+  const { password } = google.projects.get(ID)!.users[0]!;
   assert.ok(password!.length > 40);
   for (const secret of [password!, REFRESH_TOKEN, ACCESS_TOKEN]) {
     assert.ok(!said.includes(secret));
@@ -115,12 +115,12 @@ test('setup: never touches a paid plan, and only asks Google for what it says', 
   const { google, run } = await begin(t);
   await run(...ALL, '--yes');
   assert.ok(!google.asked.some(({ path, service }) => /billing|serviceAccounts|keys/i.test(`${service} ${path}`)));
-  assert.deepEqual(google.projects[ID]!.services, ['firestore.googleapis.com', 'firebaserules.googleapis.com', 'identitytoolkit.googleapis.com', 'firebasehosting.googleapis.com']);
+  assert.deepEqual([...google.projects.get(ID)!.services], ['firestore.googleapis.com', 'firebaserules.googleapis.com', 'identitytoolkit.googleapis.com', 'firebasehosting.googleapis.com']);
 });
 
 test('setup: a login that a stranger made first never becomes the owner', async (t) => {
   const { google, run, changes } = await begin(t);
-  google.projects[ID] = { ...empty(), services: ['identitytoolkit.googleapis.com'], config: { signIn: { email: { enabled: true } } }, users: [{ localId: 'stranger', email: 'kim@kadecycles.example', password: 'known' }] };
+  google.projects.set(ID, { ...empty(), services: new Set(['identitytoolkit.googleapis.com']), config: { signIn: { email: { enabled: true } } }, users: [{ localId: 'stranger', email: 'kim@kadecycles.example', password: 'known' }] });
   const { code, said } = await run(...ALL, '--yes');
   assert.equal(code, 1);
   assert.match(said, /There is a login for kim@kadecycles\.example already, and it isn't an owner/);
@@ -129,14 +129,14 @@ test('setup: a login that a stranger made first never becomes the owner', async 
 
 test('setup: stays away from a project that something else uses', async (t) => {
   const { google, run, changes } = await begin(t);
-  const services = ['firestore.googleapis.com'];
+  const services = new Set(['firestore.googleapis.com']);
   const database = { type: 'FIRESTORE_NATIVE', locationId: 'nam5', databaseEdition: 'STANDARD' };
   for (const [project, why] of [
     [{ ...empty(), services, database, rules: 'service cloud.firestore { match /orders/{id} { allow read: if request.auth != null; } }' }, /aren't from Lampion/],
     [{ ...empty(), services, database: { ...database, type: 'DATASTORE_MODE' } }, /another kind of database/],
     [{ ...empty(), services, database: { ...database, databaseEdition: 'ENTERPRISE' } }, /another kind of database/],
   ] as const) {
-    google.projects[ID] = project;
+    google.projects.set(ID, project);
     const { code, said } = await run(...ALL, '--yes');
     assert.equal(code, 1);
     assert.match(said, why);
@@ -148,17 +148,17 @@ test('setup: goes on where it stopped, with the same owner', async (t) => {
   const { google, run } = await begin(t);
   google.state.refuseNext = `projects/${ID}/accounts`;
   // The first question about a login is refused, right after the place on the team was made.
-  google.projects[ID] = { ...empty(), services: ['firestore.googleapis.com', 'identitytoolkit.googleapis.com'] };
+  google.projects.set(ID, { ...empty(), services: new Set(['firestore.googleapis.com', 'identitytoolkit.googleapis.com']) });
   const broken = await run(...ALL, '--yes');
   assert.equal(broken.code, 1, broken.said);
   assert.match(broken.said, /Run the same command again/);
-  const before = Object.keys(google.projects[ID]!.team);
+  const before = [...google.projects.get(ID)!.team.keys()];
   assert.equal(before.length, 1);
-  assert.equal(google.projects[ID]!.users.length, 0);
+  assert.equal(google.projects.get(ID)!.users.length, 0);
   const again = await run('--yes');
   assert.equal(again.code, 0, again.said);
-  assert.deepEqual(google.projects[ID]!.users.map(({ localId }) => localId), before);
-  assert.deepEqual(Object.keys(google.projects[ID]!.team), before);
+  assert.deepEqual(google.projects.get(ID)!.users.map(({ localId }) => localId), before);
+  assert.deepEqual([...google.projects.get(ID)!.team.keys()], before);
   assert.equal(google.emails.length, 1);
 });
 
@@ -189,7 +189,7 @@ test('setup: an address for the admin that someone else has', async (t) => {
   google.takenSites.push(ID);
   const { code, said } = await run(...ALL, '--yes');
   assert.equal(code, 0, said);
-  const site = google.projects[ID]!.sites[0]!.name.split('/').at(-1)!;
+  const site = google.projects.get(ID)!.sites[0]!.name.split('/').at(-1)!;
   assert.notEqual(site, ID);
   assert.match(file('project.ts'), new RegExp(`const admin = 'https://${site}\\.web\\.app'`));
 });

@@ -20,7 +20,9 @@ interface Manifest {
 }
 
 export function run(command: string, options: string[], cwd = root): string {
-  const { status, stdout, stderr } = spawnSync(command, options, { cwd, encoding: 'utf8', shell: process.platform === 'win32' });
+  // On Windows npm is a script, which only starts in a shell. A shell needs quotes around a folder with a space.
+  const inShell = process.platform === 'win32' && command === 'npm';
+  const { status, stdout, stderr } = spawnSync(command, inShell ? options.map((one) => `"${one}"`) : options, { cwd, encoding: 'utf8', shell: inShell });
   if (status !== 0) throw new Error(`"${command} ${options.join(' ')}" failed.\n${stdout}${stderr}`);
   return stdout;
 }

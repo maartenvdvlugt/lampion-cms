@@ -35,7 +35,7 @@ test('content never becomes HTML', () => {
   const files = globSync(['packages/*/src/**/*', 'examples/**/*', 'starter/**/*'], {
     cwd: root,
     exclude: (name) => /node_modules|\.next|\bdist\b/.test(name),
-  }).filter((name) => /\.(tsx?|m?js|html)$/.test(name));
+  }).map((name) => name.replaceAll('\\', '/')).filter((name) => /\.(tsx?|m?js|html)$/.test(name));
   assert.ok(files.length > 50);
   const found = files.flatMap((file) =>
     read(file).split('\n').flatMap((line) =>

@@ -60,13 +60,13 @@ jobs:
       - run: npm ci
       - run: npm run test:core
       - run: npm run test:setup
-      - run: npm run new -- ../shop "Kade Cycles" kade-cycles-1a2b3 kadecycles.example
+      - run: npm run new -- "../a shop" "Kade Cycles" kade-cycles-1a2b3 kadecycles.example
       - run: npm install
-        working-directory: ../shop
+        working-directory: ../a shop
       - run: npm run typecheck
-        working-directory: ../shop
+        working-directory: ../a shop
       - run: npx vite build admin
-        working-directory: ../shop
+        working-directory: ../a shop
 
   # Only does something after "npm run release" is merged. Apart from the tests, and without any
   # package, because it has the right to change the repository.
