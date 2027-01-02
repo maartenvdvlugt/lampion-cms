@@ -3,11 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { field, newDraft, type Block } from '@lampion-cms/core';
 import bikeShop from '../../../examples/bike-shop/lampion.config.ts';
-import { whyClosed } from '../src/closed.ts';
+import { whyClosed, withoutDot } from '../src/closed.ts';
 import { BadFile, fitted, makeReady, visibleIn } from '../src/media-data.ts';
 import { formLabel, keepsShorter, languageOf, replyLink } from '../src/messages-data.ts';
 import { changedParts, difference, explain, inWords, labelOf, listOn, pagesOf, partsOf, pathOf, problemsIn, valuesOf, withEdits, wordsOf } from '../src/content.ts';
 import { TEXTS, chooseLanguage, clock, weekday, withRegion } from '../src/texts.ts';
+import { shownAt, together } from '../src/previewing.ts';
 import { inviteLink, readInviteLink, readRoute, to } from '../src/route.ts';
 
 const problemsOf = (page: string, fields: Record<string, unknown>) => {
@@ -169,6 +170,38 @@ test('the admin stays closed inside another website, and on the address of the w
   assert.equal(whyClosed(view(1), website), null);
   assert.equal(whyClosed(view(2), website), 'framed');
   assert.equal(whyClosed(view(1, 'https://example.com'), website), 'sameAddress');
+});
+
+test('an address with a dot at the end goes to the one without it', () => {
+  const at = (href: string) => withoutDot(new URL(href));
+  assert.equal(at('https://admin.example.com./#/pages/home'), 'https://admin.example.com/#/pages/home');
+  assert.equal(at('http://localhost.:5173/?a=1'), 'http://localhost:5173/?a=1');
+  assert.equal(at('https://admin.example.com/#/a.'), null);
+});
+
+test('preview: what goes along with a page is not published, public, and has no page of its own', () => {
+  const by = { uid: 'noor', now: 1 };
+  const row = (type: string, id: string, more: object = {}, live: object | null = null) => {
+    const draft = { ...newDraft(bikeShop, type, by, { title: id, fields: { text: 'Good' } }), ...more };
+    return { id, draft, live: live && ({ ...draft, ...live } as never) };
+  };
+  const rows = [
+    row('reviews', 'new'),
+    row('reviews', 'changed', {}, { title: 'Before' }),
+    row('reviews', 'same', {}, {}),
+    row('reviews', 'binned', { deletedAt: 1 }),
+    row('reviews', 'for-members', { audience: 'members' }),
+    row('news', 'post'),
+  ];
+  const copies = together(bikeShop, rows);
+  assert.deepEqual(copies.map(({ id }) => id), ['new', 'changed']);
+  assert.deepEqual(Object.keys(copies[0]!.data).sort(), ['audience', 'description', 'fields', 'searchTitle', 'section', 'slug', 'title', 'translations', 'type']);
+  // The website refuses a request that is too big.
+  const big = Array.from({ length: 20 }, (_, i) => row('reviews', `big-${i}`, { fields: { text: 'x'.repeat(50_000) } }));
+  assert.ok(JSON.stringify(together(bikeShop, big)).length < 510_000);
+  assert.equal(shownAt(bikeShop, 'reviews', null), '/');
+  assert.equal(shownAt(bikeShop, 'reviews', null, 'nl'), '/nl');
+  assert.equal(shownAt(bikeShop, 'news', 'a', 'nl'), '/nl/nieuws/a');
 });
 
 test('the link of an invitation survives strange addresses, and people open nothing extra with it', () => {

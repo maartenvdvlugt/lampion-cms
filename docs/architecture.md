@@ -53,6 +53,8 @@ const data = preview?.id === id ? preview.data : published;
 const { item } = parseItem(config, id, data);
 ```
 
+Content without a page of its own, such as reviews, comes along with the page that shows it: `withDrafts(config, 'reviews', published, togetherIn(config, preview), language)` gives the list as it will be. Nothing for members is in it.
+
 The address is the one of your admin. Messages from any other website are ignored. Your website must allow the admin to put it in a frame, so if it sends a `Content-Security-Policy` with `frame-ancestors`, add the admin there.
 
 ## From typing to the website

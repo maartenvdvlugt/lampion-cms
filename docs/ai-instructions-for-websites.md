@@ -15,7 +15,7 @@ Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of 
 
 ### Describe content in `lampion.config.ts`
 
-- `defineConfig({ site, types })`. A type has `label`, `amount` ('one' or 'many'), `path`, `fields`, and optionally `about`, `section`, `audience` ('public' or 'members') and `order`.
+- `defineConfig({ site, types })`. A type has `label`, `amount` ('one' or 'many'), `path`, `fields`, and optionally `about`, `section`, `audience` ('public' or 'members') and `order`. Content without a page of its own, such as reviews, has no `path`. Name the page that shows it in `shownOn`, for the preview.
 - `photos` in the config lists photos of the website that editors can choose: `{ address: '/photos/shop.jpg', alt: 'Our shop' }`. Always write the `alt`.
 - Did this website replace an older one? Redirect its old addresses in `next.config.ts`: `withLampion({ admin }, { async redirects() { return [{ source: '/about-us.html', destination: '/about', permanent: true }]; } })`.
 - `path` is '/contact' for one page, and must end in '/:slug' for many.

@@ -131,6 +131,10 @@ export const items: Record<string, (Changes & { id: string; draft?: true })[]> =
     { id: 'tourer', title: 'Touring bike, red', fields: { price: { amount: 480, currency: 'EUR' }, text: text('Made for long trips, with front and back racks.'), photo: photo('canal', 'A red touring bike beside the canal') } },
     { id: 'kids-bike', title: 'Kids’ bike, 20 inch', fields: { price: { amount: 95, currency: 'EUR' }, text: text('For about six to nine years old.') } },
   ],
+  reviews: [
+    { id: 'anna', title: 'Anna', fields: { text: 'They fixed my bike while I had a coffee next door.' } },
+    { id: 'joost', title: 'Joost', fields: { text: 'A clear price, and ready the same day.' } },
+  ],
   clubRides: [
     { id: 'dyke-route', title: 'Along the old dyke', fields: { distance: 42, text: text('We meet at the gate behind the mill. The code is 1882.') } },
     { id: 'night-ride', title: 'Night ride', draft: true, fields: { distance: 20, text: text('Bring good lights.') } },

@@ -13,6 +13,7 @@ A type is one page, or a kind of item you have many of.
 | `amount` | `'one'` for a fixed page such as Contact, `'many'` for a list such as news |
 | `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
 | `paths` | The address in other languages. See [Languages and regions](languages.md) |
+| `shownOn` | For a list without a path, such as reviews: the name of the page that shows them. **Preview** opens that page. Without it: the home page |
 | `section` | The part of the website it belongs to. Without it: "pages" for a fixed page, and its own name for a list |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in. Needs `visitors: { account: '/account' }` in the config. See [Pages for members](nextjs.md#pages-for-members) |
 | `order` | The order of a list on the website. See [Lists](#lists) |

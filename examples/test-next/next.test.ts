@@ -277,6 +277,43 @@ test('a new post: preview before it is online, publish, change its address and t
   await visitor.context().close();
 });
 
+test('a review has no page of its own: the preview of the home page shows it, and only to the editor', async () => {
+  const page = await openAdmin();
+  const website = page.frameLocator('iframe');
+  await page.getByRole('link', { name: 'Reviews', exact: true }).first().click();
+  await page.getByRole('link', { name: 'New review' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Bo');
+  await page.getByLabel('What they say', { exact: true }).fill('The best bell in town.');
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Preview' }).click();
+  await website.getByText('The best bell in town.').waitFor();
+  // In the order of the website: from A to Z.
+  assert.deepEqual(await website.locator('figcaption').allTextContents(), ['Anna', 'Bo', 'Joost']);
+  // Nobody else gets it, also not while the preview is being made, and a new page doesn't keep it.
+  await fetch(`${WEBSITE}/lampion/refresh`, { method: 'POST', headers: { Origin: ADMIN }, body: 'reviews' });
+  const others: string[] = [];
+  const reading = (async () => {
+    for (let i = 0; i < 40; i++) others.push(...(await Promise.all([htmlOf('/'), htmlOf('/nl')])));
+  })();
+  for (let i = 0; i < 4; i++) {
+    await page.reload();
+    await website.getByText('The best bell in town.').waitFor();
+  }
+  await reading;
+  for (const html of others) assert.doesNotMatch(html, /best bell/);
+
+  // The home page itself shows it in the preview too, and says so.
+  await page.goto(`${ADMIN}/#/pages/home/preview`);
+  await page.getByText('Also shows: Bo.').waitFor();
+  await website.getByText('The best bell in town.').waitFor();
+
+  await page.goto(`${ADMIN}/#/lists/reviews`);
+  await page.locator('a.row', { hasText: 'Bo' }).click();
+  await publish(page);
+  await soon(async () => assert.match(await htmlOf('/'), /best bell/));
+  await page.context().close();
+});
+
 test('the website stays online when Firestore refuses, also right after a refresh', async () => {
   const pages = ['/', '/contact', '/news', '/nl/contact', '/sitemap.xml', '/lampion/search/en'];
   const refreshAll = async () => {

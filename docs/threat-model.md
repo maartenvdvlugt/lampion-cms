@@ -149,10 +149,12 @@ What stays: the rules can't look inside a file. So someone with the login of an 
 
 Put the admin invisibly inside a page, send a false preview, or catch a draft on its way to the preview.
 
-What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame. Both addresses need https, so nobody on the same network can read a draft on its way.
+What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame. Both addresses need https, so nobody on the same network can read a draft on its way. What an editor sends for a preview is only used in the answer to that editor: the website doesn't store it, and it never gets into a page for someone else.
 
 - `examples/test/admin.test.ts`: another website can not show the admin inside itself
 - `examples/test/admin.test.ts`: preview, history and putting an old version back
+- `examples/test-next/next.test.ts`: a review has no page of its own: the preview of the home page shows it, and only to the editor
+- `packages/core/test/together.test.ts`: preview: takes along only what has no page of its own, and nothing for members
 - `packages/core/test/content.test.ts`: config: drafts never go over an address without https
 - `examples/test-next/next.test.ts`: only the admin can show the website inside itself, and only the admin can ask for a refresh
 

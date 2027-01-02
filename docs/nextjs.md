@@ -177,6 +177,17 @@ Someone on the team can't log in on the website with the same login. Every scrip
 
 The admin opens your website in a frame and hands over the draft. Nothing is stored, and visitors never see it. `<Preview>` in the layout takes care of it. Put it around the "not found" page too, as in the example, so that a new item can be previewed.
 
+Content without a page of its own, such as reviews, is in the preview of the page that shows it. Name that page in [`shownOn`](content-model.md#types). Inside the function that you give to `lampion.preview`, `lampion.one` and `lampion.many` also give what isn't published yet:
+
+```tsx
+// app/preview.tsx
+export async function show(given: Preview, path: string) {
+  return lampion.preview(given, path, (item) => <Show item={item} />);
+}
+```
+
+This only works for components that React makes, such as `<Show>` and what is inside it. Your header and footer are around the preview, so they stay as they are online.
+
 ## What to know
 
 - **It needs a host that runs Next.js.** With `output: 'export'` you get plain files: the pages work, but preview, refreshing after publishing and old addresses don't.

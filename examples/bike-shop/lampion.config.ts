@@ -129,6 +129,16 @@ export default defineConfig({
         leaflet: field.file({ label: 'Leaflet' }),
       },
     },
+    reviews: {
+      label: 'Reviews',
+      itemLabel: 'review',
+      about: 'What customers say, on the home page',
+      amount: 'many',
+      titleLabel: 'Name',
+      // Without a path, a review has no page of its own. Preview opens the page that shows it.
+      shownOn: 'home',
+      fields: { text: field.longText({ label: 'What they say', required: true, maxLength: 300 }) },
+    },
     clubPage: {
       label: 'Club page',
       about: 'The text above the rides, for members',

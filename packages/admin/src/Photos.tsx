@@ -42,9 +42,12 @@ function useAddress(file: Image | Download): string | null | undefined {
 export function PhotoView({ image, alt }: { image: Image; alt?: string }) {
   const { t } = useSetup();
   const address = useAddress(image);
+  const [isWhole, setWhole] = useState(false);
   const words = alt ?? (image.alt || (image.decorative ? t.media.decorative : t.field.photoUnknown));
   if (!address) return <p className="soft">{words}</p>;
-  return <img src={address} alt={words} loading="lazy" />;
+  // A tile shows the middle of a photo. Of a wide logo that would only be a few letters.
+  const look = ({ naturalWidth, naturalHeight }: HTMLImageElement) => setWhole(naturalWidth > 2.2 * naturalHeight || naturalHeight > 2 * naturalWidth);
+  return <img {...(isWhole && { className: 'whole' })} src={address} alt={words} loading="lazy" onLoad={(event) => look(event.currentTarget)} />;
 }
 
 export function FileLink({ file, children }: { file: Download; children: string }) {
@@ -310,7 +313,7 @@ function Choices({ onClose, want, onUpload, onPhoto }: AnyChooseProps) {
         <Describe file={file} audience={audience} onCancel={() => setFile(undefined)} onAdded={(one) => pick(() => onUpload(one))()} />
       ) : (
         <>
-          {mayUpload ? <UploadButtons want={want} onFiles={([first]) => setFile(first)} /> : <UploadsOff />}
+          {mayUpload && <UploadButtons want={want} onFiles={([first]) => setFile(first)} />}
           {!shown && mayUpload && <Loading />}
           <ul className="grid">
             {shown?.map((one) => (
@@ -330,6 +333,7 @@ function Choices({ onClose, want, onUpload, onPhoto }: AnyChooseProps) {
           </ul>
           {shown?.length === 0 && photos.length === 0 && <p className="soft">{want === 'photo' ? t.media.noPhotos : t.media.noFiles}</p>}
           {more && <Action onPress={more}>{t.media.more}</Action>}
+          <UploadsOff />
         </>
       )}
     </>

@@ -218,8 +218,8 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
   }
 
   // These fill the whole window, like the website does.
-  if (open && route.screen === 'preview') return <Preview key={open.id} page={open} {...(language && { language })} />;
-  if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} id={route.version} />;
+  if (open && route.screen === 'preview') return <Preview key={open.id} page={open} desk={desk} {...(language && { language })} />;
+  if (open && route.screen === 'version') return <OldVersion key={route.version} page={open} desk={desk} id={route.version} />;
 
   return (
     <ReportProvider value={report}>

@@ -800,8 +800,20 @@ test('on the free plan an editor chooses a photo that comes with the website', a
   await logIn(page, PEOPLE.daan.email);
   await page.getByRole('link', { name: 'Media' }).click();
   await heading(page, 'Media');
-  await page.getByText('Uploading is off. An owner can switch it on.').waitFor();
+  await page.getByText('ask an owner to switch on uploading').waitFor();
   await checkAccessibility(page);
+  await page.getByRole('button', { name: /^The front of our shop/ }).click();
+  const large = page.getByRole('dialog', { name: 'Photo' });
+  await large.getByRole('img', { name: 'The front of our shop with a bike outside' }).waitFor();
+  await large.getByText('The person who made your website can change this photo.').waitFor();
+  await checkAccessibility(page);
+  await large.getByRole('button', { name: 'Close' }).click();
+  // All of a wide logo is in sight, and not only its middle.
+  await page.route('**/photos/shop.svg', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="195" height="30"/>' }));
+  await page.reload();
+  assert.equal(await page.locator('.tile', { hasText: 'The front of our shop' }).locator('img.whole').evaluate((image) => getComputedStyle(image).objectFit), 'contain');
+  assert.equal(await page.locator('.tile img:not(.whole)').count(), 2);
+  await page.unroute('**/photos/shop.svg');
   await page.goto(`${ADMIN}/#/settings`);
   await heading(page, 'Pages');
 

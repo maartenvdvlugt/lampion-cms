@@ -31,6 +31,11 @@ export interface ContentType<F extends Fields = Fields> {
   /** The address in other languages: `{ de: '/kontakt' }`. Without the "/de" in front of it. */
   paths?: Readonly<Record<string, string>>;
   /**
+   * For content without a path: the name of the page that shows it, such as `'about'`. **Preview** in
+   * the admin opens that page. Without it: the home page.
+   */
+  shownOn?: string;
+  /**
    * The part of the website this belongs to, to keep types together.
    * Without it, fixed pages are in "pages" and a list is in a section with its own name.
    */
@@ -150,6 +155,11 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
       if (type.amount === 'many' && !PATH_WITH_SLUG.test(path)) {
         mistakes.push(`${where} is "${path}", but must end in ":slug", such as "/news/:slug".`);
       }
+    }
+    if (type.shownOn !== undefined) {
+      const page = Object.hasOwn(config.types, type.shownOn) ? config.types[type.shownOn] : undefined;
+      if (type.path !== undefined) mistakes.push(`${at}.shownOn is only for content without a path.`);
+      else if (page?.amount !== 'one' || page.path === undefined) mistakes.push(`${at}.shownOn is "${type.shownOn}", but must be the name of a fixed page with a path, such as "home".`);
     }
     for (const one of Object.keys(type.paths ?? {})) {
       if (type.path === undefined) mistakes.push(`${at}.paths needs a path for the main language too.`);

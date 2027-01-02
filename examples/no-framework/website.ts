@@ -4,7 +4,7 @@
  *
  * Text goes in with `textContent`, never with `innerHTML`.
  */
-import { alternatesOf, askForPreview, DAYS, directionOf, formatsOf, inOrder, languageOfPath, parseItem, pathIn, phoneLink, slugKeys, structuredData, uploadAddress, type Block, type Download, type Image, type Item, type TextPiece } from '@lampion-cms/core';
+import { alternatesOf, askForPreview, DAYS, directionOf, formatsOf, inOrder, languageOfPath, parseItem, pathIn, phoneLink, slugKeys, structuredData, togetherIn, uploadAddress, withDrafts, type Block, type Download, type Image, type Item, type TextPiece } from '@lampion-cms/core';
 import { initializeApp } from 'firebase/app';
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore/lite';
 import config from '../bike-shop/lampion.config.ts';
@@ -28,7 +28,7 @@ const read = async (id: string) =>
   parseItem(config, id, preview?.id === id ? preview.data : (await getDoc(doc(db, 'published', id))).data(), language).item;
 
 type Shown = Item<(typeof config)['types']>;
-type List = 'news' | 'bikes';
+type List = 'news' | 'bikes' | 'reviews';
 const formats = formatsOf(config, language);
 
 /** Everything visitors may see of a list, in the right order. */
@@ -40,13 +40,15 @@ async function readList(type: List): Promise<Shown[]> {
     orderBy('sort', type === 'news' ? 'desc' : 'asc'),
   );
   const items = (await getDocs(published)).docs.flatMap((found) => parseItem(config, found.id, found.data(), language).item ?? []);
+  // In a preview, also the reviews that aren't published yet.
+  if (type === 'reviews') return withDrafts(config, type, items, togetherIn(config, preview), language);
   return type === 'bikes' ? inOrder(config, type, items, (await getDoc(doc(db, 'orders', type))).data()) : items;
 }
 
 const isHere = (path: string | null) => path !== null && decodeURI(path) === here;
 
 /** One item at an address such as "/news/spring". */
-async function readAt(type: List, slug: string): Promise<Shown | null> {
+async function readAt(type: 'news' | 'bikes', slug: string): Promise<Shown | null> {
   // A preview of a new item isn't in the database for visitors yet.
   const shown = preview && parseItem(config, preview.id, preview.data, language).item;
   if (shown && isHere(shown.path)) return shown;
@@ -97,7 +99,7 @@ if (home?.type === 'home' && home.fields.notice) {
 }
 
 /** The last part of the address, when it is an item of this list. */
-const slugIn = (type: List): string => {
+const slugIn = (type: 'news' | 'bikes'): string => {
   const start = pathIn(config, config.types[type], language, 'x')!.slice(0, -1);
   return here.startsWith(start) ? here.slice(start.length) : '';
 };
@@ -119,6 +121,16 @@ if (page === null) {
   const data = structuredData(config, page, { addressOfUpload });
   if (data) add(document.head, 'script', data, { type: 'application/ld+json' });
   show(page);
+  if (page.type === 'home') {
+    const reviews = await readList('reviews');
+    if (reviews.length > 0) add(main, 'h2', words.reviews);
+    for (const review of reviews) {
+      if (review.type !== 'reviews') continue;
+      const figure = add(main, 'figure');
+      add(figure, 'blockquote', review.fields.text);
+      add(figure, 'figcaption', review.title);
+    }
+  }
   if (page.type === 'newsPage') showList(await readList('news'));
   if (page.type === 'bikesPage') showList(await readList('bikes'));
 }

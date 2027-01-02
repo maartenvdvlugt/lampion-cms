@@ -49,6 +49,7 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
           </dl>
         </>
       )}
+      {item.type === 'home' && <Reviews language={item.language} />}
       {item.type === 'contact' && <Hours item={item} />}
       {item.type === 'contact' && (
         <>
@@ -101,6 +102,23 @@ async function List({ type, language, from = lampion }: { type: 'news' | 'bikes'
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Without a page of their own. In a preview, `many` also gives the ones that aren't published yet. */
+async function Reviews({ language }: { language: string }) {
+  const reviews = await lampion.many('reviews', { language });
+  if (reviews.length === 0) return null;
+  return (
+    <section>
+      <h2>{wordsIn(language).reviews}</h2>
+      {reviews.map(({ id, title, fields }) => (
+        <figure key={id}>
+          <blockquote>{fields.text}</blockquote>
+          <figcaption>{title}</figcaption>
+        </figure>
+      ))}
+    </section>
   );
 }
 

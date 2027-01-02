@@ -2,9 +2,10 @@
  * One page while someone works on it. It lives longer than a screen, so typing isn't
  * lost when they go to another page before it is saved.
  */
-import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type PreviewContent, type Published, type Version, type What } from '@lampion-cms/core';
+import { COLLECTIONS, isIn, MAX_SLUG, newDraft, slugFrom, type Config, type Draft, type Published, type Version, type What } from '@lampion-cms/core';
 import { doc, onSnapshot, type DocumentReference, type Firestore } from 'firebase/firestore';
 import { changesOf, hasOpenFiles, partsOf, problemsIn, same, valuesOf, withAllEdits, type Changes, type PageProblem, type Part, type Place, type Values } from './content.ts';
+import { copyOf, type Copy } from './previewing.ts';
 import type { TellWebsite } from './tell-website.ts';
 import { Conflict, Gone, NotWhatWasChecked, publishDraft, readHistory, readVersion, restoreVersion, saveEdits, setInBin, takeOff, undoPublishing, wasReplaced, type Entry } from './store.ts';
 import { solvedIn, tipsIn, type Tip } from './tips.ts';
@@ -212,9 +213,8 @@ export class Page {
   }
 
   /** What the website shows in a preview: the draft, also what isn't saved yet. */
-  preview(): { id: string; data: PreviewContent } {
-    const { type, section, audience, slug, title, searchTitle, description, fields, translations } = this.#content();
-    return { id: this.id, data: { type, section, audience, slug, title, searchTitle, description, fields, translations } };
+  preview(): Copy {
+    return copyOf(this.id, this.#content());
   }
 
   // ---------- Only for an item of a list ----------

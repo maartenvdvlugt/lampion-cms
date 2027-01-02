@@ -17,9 +17,12 @@ import {
   pathIn,
   safeOrigin,
   structuredData,
+  togetherIn,
   websiteData,
+  withDrafts,
   type Config,
   type ContentTypes,
+  type Copy,
   type Download,
   type FormInLanguage,
   type Formats,
@@ -30,7 +33,7 @@ import {
 import { searchText } from '@lampion-cms/search';
 import type { Connection } from '@lampion-cms/visitors';
 import { accountTexts, type AccountTexts } from '@lampion-cms/visitors/texts';
-import { createWebsite, type FirebaseProject, type MessageTarget, type Website, type WebsiteOptions } from '@lampion-cms/website';
+import { createWebsite, type FirebaseProject, type ManyOptions, type MessageTarget, type Website, type WebsiteOptions } from '@lampion-cms/website';
 import type { Metadata, MetadataRoute } from 'next';
 import { revalidateTag } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
@@ -93,7 +96,12 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   searchFile(request: Request, context: { params: Promise<{ language: string }> }): Promise<Response>;
   /** For `generateStaticParams` in the same file. */
   searchLanguages(): { language: string }[];
-  /** The item that an editor is working on. For the function that you give to `<Preview>`. */
+  /**
+   * The page that an editor is working on. For the function that you give to `<Preview>`. Inside `show`,
+   * `one` and `many` also give the drafts of content without a page of its own, such as reviews.
+   */
+  preview(given: Preview, path: string, show: (item: Item<T>) => ReactNode): ReactNode;
+  /** Only the item, without the drafts of other content. */
   previewOf(given: Preview, path: string): Item<T> | null;
   /** For `<Form>`: `<Form {...lampion.form('contact', item.language)} />`. */
   form(name: string, language?: string): { form: FormInLanguage; target: MessageTarget };
@@ -122,8 +130,8 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
 
 /** For going through all types, without knowing which one it is. */
 interface Loose {
-  one(type: string, language: string): Promise<Item | null>;
-  many(type: string, options: { language: string }): Promise<Item[]>;
+  one(type: string, language?: string): Promise<Item | null>;
+  many(type: string, options?: ManyOptions): Promise<Item[]>;
 }
 const tagOf = (type: string) => `lampion:${type}`;
 /**
@@ -163,12 +171,40 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   const full = (address: string) => new URL(address, config.site.url).href;
   const titleFor = (item: Item<T>) => titleOf?.(item) ?? item.title;
   const Photo = photoWith(addressOf, (path, more) => <ProtectedPhoto connection={connection} path={path} {...more} />);
+  /**
+   * The drafts in the preview that is being made. React makes a new one for each answer that it renders,
+   * so what one editor sends never gets into the page of someone else, and nothing keeps it.
+   */
+  const inPreview = cache((): { drafts: readonly Copy[] } => ({ drafts: [] }));
+  function WithDrafts({ drafts, children }: { drafts: readonly Copy[]; children: ReactNode }): ReactNode {
+    inPreview().drafts = drafts;
+    return children;
+  }
+  const published = cache(website.one) as Loose['one'];
+  const one: Loose['one'] = async (type, language = config.site.language) => {
+    const { drafts } = inPreview();
+    const item = await published(type, language);
+    return withDrafts(config, type, item === null ? [] : [item], drafts, language)[0] ?? null;
+  };
+  const many: Loose['many'] = async (type, { language = config.site.language, limit } = {}) => {
+    const drafts = inPreview().drafts.filter(({ data }) => data.type === type);
+    const { many: read } = website as unknown as Loose;
+    if (drafts.length === 0) return read(type, { language, ...(limit !== undefined && { limit }) });
+    // All of them, because a draft can change which ones come first.
+    return withDrafts(config, type, await read(type, { language }), drafts, language).slice(0, limit);
+  };
+  function previewOf(given: Preview, path: string): Item<T> | null {
+    // This comes from a browser, so it can be anything. `parseItem` makes it safe to show.
+    if (!isObject(given) || typeof given.id !== 'string' || typeof path !== 'string') return null;
+    const { item } = parseItem(config, given.id, given.data, languageOfPath(config, path).language);
+    return item?.path === path ? item : null;
+  }
   const isAccount = async (params: Params) =>
     config.visitors !== undefined && languageOfPath(config, await pathOf(params)).path === encodeURI(config.visitors.account);
 
   return {
-    one: cache(website.one) as Website<T>['one'],
-    many: website.many,
+    one: one as unknown as Website<T>['one'],
+    many: many as unknown as Website<T>['many'],
     fileAddress: website.fileAddress,
     forMember: website.forMember,
     Photo,
@@ -271,12 +307,11 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
     },
     searchLanguages: () => languagesOf(config).map((language) => ({ language })),
 
-    previewOf(given, path) {
-      // This comes from a browser, so it can be anything. `parseItem` makes it safe to show.
-      if (!isObject(given) || typeof given.id !== 'string' || typeof path !== 'string') return null;
-      const { item } = parseItem(config, given.id, given.data, languageOfPath(config, path).language);
-      return item?.path === path ? item : null;
+    preview(given, path, show) {
+      const item = previewOf(given, path);
+      return item && <WithDrafts drafts={togetherIn(config, given)}>{show(item)}</WithDrafts>;
     },
+    previewOf,
 
     FileLink({ file, language = config.site.language }) {
       if (file === null) return null;

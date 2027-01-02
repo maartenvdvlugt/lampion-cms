@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, CircleDot, ExternalLink, EyeOff, History, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { pathOf } from './content.ts';
 import type { Page } from './editing.ts';
+import { shownAt } from './previewing.ts';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { dayOf } from './texts.ts';
@@ -85,7 +85,7 @@ export function Published({ page, version }: { page: Page; version: string }) {
   const isBuiltAgain = useMe().blaze && config.plugins?.rebuild !== undefined;
   const label = useName(page);
   const state = usePage(page);
-  const path = pathOf(config, page.type, state.live?.slug);
+  const path = shownAt(config, page.type, state.live?.slug);
   const message = useRef<HTMLHeadingElement>(null);
   const [hasOlder, setHasOlder] = useState(false);
   const [undo, setUndo] = useState<'no' | 'busy' | 'done' | 'failed'>('no');
