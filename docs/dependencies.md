@@ -47,7 +47,7 @@ These never end up in a website.
 | --- | --- | --- |
 | `typescript` | Finds mistakes before they run, and tells developers which fields they have | – |
 | `@types/node` | Lets TypeScript understand Node.js | – |
-| `firebase-tools` | Firebase's own test database, the only way to test the rules without a real project. Brings by far the most packages | – |
+| `firebase-tools` | Firebase's own test database, the only way to test the rules without a real project. `npm run setup` also uses its login, and it puts in the rules. Brings by far the most packages | Building the login with Google ourselves |
 | `@firebase/rules-unit-testing` | Firebase's own helper to act as different people | Making login tokens ourselves |
 | `vite` | Turns the admin into files a browser understands, and starts the examples | – |
 | `playwright` | Uses the admin in a real browser, on a computer and a phone size | Testing by hand before every change |

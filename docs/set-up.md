@@ -9,23 +9,7 @@ From nothing to a website that your client can change. You need about an hour, a
 
 **You need:** [Node.js](https://nodejs.org) 24.12 or newer, also for the website itself, [Git](https://git-scm.com), a Google account and a GitHub account.
 
-## 1. Make the Firebase project
-
-Firebase keeps the content and the logins. Is the website for a client? Then it is best if the project belongs to their Google account, with you as a member.
-
-1. Open the [Firebase console](https://console.firebase.google.com) and create a project. You don't need Google Analytics.
-2. Write down the **Project ID**. It is below the name, such as `kade-cycles-1a2b3`.
-3. In the menu, open **Firestore** and choose **Create database**. If it asks for an edition, take **Standard**. Keep the name `(default)`.
-4. Choose a location near the visitors, such as `eur3` for Europe. **You can't change this later.**
-5. Choose **production mode**, and then **Create**. Now everything is closed. Step 3 puts in the real rules.
-6. In the menu, open **Authentication**. On **Sign-in method**, switch on **Email/Password**. Leave "Email link" off.
-7. In **Authentication**, open **Settings**. Under **Password policy**, set the minimum length to 12 and choose **Require**.
-8. Also in **Settings**, under **User actions**, check that **Email enumeration protection** is on. Without it, a stranger can find out who has a login.
-9. Open **Project settings** (the gear), **General**. Under **Your apps**, add a web app (`</>`). Any name is fine, and you don't need Firebase Hosting there. Keep the page open: you need `apiKey` in a moment.
-
-The `apiKey` only says which project it is. It isn't a secret, and it gives no access. A **service account key** is something else: it opens everything. You never need one for Lampion, so never make one.
-
-## 2. Make the website
+## 1. Make the website
 
 Lampion isn't on npm yet, so you get it from GitHub:
 
@@ -38,57 +22,54 @@ npm run new -- ../my-website
 
 `npm run newest` gets the newest release and its packages. There is no release yet, so for now it gets the newest code.
 
-`npm run new` asks for the name of the website, the Project ID, and your own domain if you have one. You can also give them right away, which an AI assistant has to do: `npm run new -- ../my-website "Kade Cycles" kade-cycles-1a2b3 kadecycles.com`.
+`npm run new` asks for the name of the website, the Project ID, and your own domain if you have one. No Firebase project yet? Then leave the Project ID empty: step 2 makes one. You can also give them right away, which an AI assistant has to do: `npm run new -- ../my-website "Kade Cycles" kade-cycles-1a2b3 kadecycles.com`.
 
 Keep the folder `lampion-cms`. You need it again to [update the website](updating.md). Your website doesn't use it, and it doesn't go online.
 
 Do you have an older Node.js that something else needs? With [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use` in each of the two folders. They say which version they want.
 
-Then:
+Then open the new folder in your editor, and check `language` in `lampion.config.ts`, such as `en` or `nl-NL`. Choose it now, because it can't change once there is content.
+
+## 2. Set up Firebase
+
+Firebase keeps the content and the logins. One command does it, in the folder of Lampion:
+
+```sh
+npm run setup -- ../my-website
+```
+
+1. **Log in to Google** in your browser, when it asks. Is the website for a client? Then it is best if the project belongs to their Google account, with you as a member.
+2. **Answer the questions:** which project, where the database goes, and who is the first owner. Choose a location near the visitors, because **you can't change it later**.
+3. **Read what it will do**, and type `yes`. Before that, nothing changes.
+4. **Open the email from Firebase** and choose a password of at least 12 characters. It can be in the spam.
+
+It makes the project, a closed database with [the security rules](security-rules.md), the settings for logging in, and the first owner. It also fills in `project.ts`. It stays on the free plan, and leaves a project alone that something else uses.
+
+Did it stop halfway? Run it again. It looks at what is there, and only does the rest.
+
+> [!NOTE]
+> This command is new. It is tested with a stand-in for Google, and not yet with a real project. Does something go wrong? [Do it by hand](firebase-by-hand.md), and [tell us](https://github.com/maartenvdvlugt/lampion-cms/issues).
+
+**The first time with Firebase?** Google wants you to accept its terms, and only you can do that, in the browser. The command stops and gives you the page. Then run it again.
+
+**What it uses:** the login of Google's own Firebase command line. It makes no service account key, and never asks for or shows a password. That login can change all your Google projects, and it stays on this computer. Is the computer shared, or are you finished? Then run `npx firebase logout` here.
+
+**Without questions**, for an AI assistant. This only says what it would do. With `--yes` behind it, it does it:
+
+```sh
+npm run setup -- ../my-website --project kade-cycles-1a2b3 --location eur3 --owner-email kim@kadecycles.com --owner-name "Kim"
+```
+
+Do you want to click through it yourself, or see what each part is for? [Set up Firebase by hand](firebase-by-hand.md).
+
+Then, in the folder of the website:
 
 ```sh
 cd ../my-website
 npm install
 ```
 
-Open the folder in your editor and change two files:
-
-- `project.ts`: paste the `apiKey` from step 1.
-- `lampion.config.ts`: check `language`, such as `en` or `nl-NL`. Choose it now, because it can't change once there is content.
-
-## 3. Put in the security rules
-
-The rules decide who can read and change what. They come with Lampion, and are [the same for every website](security-rules.md).
-
-```sh
-npx firebase-tools login
-npm run deploy:rules
-```
-
-Use the Google account that can open the Firebase project. Check the result in the console: under **Firestore**, **Rules** starts with the rules of Lampion, and **Indexes** has four of them. Wait until they say **Enabled**. That can take a few minutes.
-
-> [!CAUTION]
-> Never change these rules to make something work. Without them, anyone can change your client's website.
-
-## 4. Make the first owner
-
-Nobody can sign up as the owner by themselves, or a stranger could be first. So you make the first one by hand.
-
-1. In the console, open **Authentication**, **Users**, and choose **Add user**. Fill in your email address and a long password.
-2. Copy the **User UID** of that user.
-3. Open **Firestore**, and choose **Start collection**. The collection ID is `team`.
-4. The document ID is the **User UID** you copied. Paste it, and don't use "Auto-ID".
-5. Add three fields, all of the type `string`:
-
-| Field | Value |
-| --- | --- |
-| `role` | `owner` |
-| `email` | your email address, in small letters |
-| `name` | your name |
-
-You invite everyone else from the admin, under **People**.
-
-## 5. Try it on your own computer
+## 3. Try it on your own computer
 
 Is the example from [Try it](try-it.md) still running? Stop it first, with Ctrl+C. Its admin has the same address, and looks the same.
 
@@ -112,9 +93,9 @@ npm run admin
 
 This is the real content in your Firebase project. Only the website and the admin are still on your own computer.
 
-Does it say "Missing or insufficient permissions" or "The security rules refused it"? Go back to step 3. Does the admin say that you have no access? Then check the document ID and `role` in step 4.
+Does it say "Missing or insufficient permissions" or "The security rules refused it"? Wait a few minutes, because new indexes need time. Still there, or does the admin say that you have no access? Run `npm run setup` again: it checks everything.
 
-## 6. Put the website online
+## 4. Put the website online
 
 Choose a host that runs Next.js:
 
@@ -124,7 +105,7 @@ Choose a host that runs Next.js:
 | [Vercel](https://vercel.com) | The free plan isn't allowed for a business or a client, only for yourself |
 | [Firebase App Hosting](https://firebase.google.com/docs/app-hosting) | Everything in one Firebase project, but it needs the pay-as-you-go plan (Blaze) with a credit card. Not tested with Lampion yet |
 
-**Why not Firebase for everything?** The free Firebase Hosting only serves finished files, and this website needs a server for preview and for new content after publishing. That is fine for the admin, in step 7. App Hosting does have a server, with an amount of free use each month. But its servers each [remember pages on their own, and forget them when they restart](https://firebase.google.com/docs/app-hosting/configure-server-caching). So visitors could see old text again after you publish. In January 2027, Next.js 16 also wasn't in its [list of supported versions](https://firebase.google.com/docs/app-hosting/frameworks-tooling).
+**Why not Firebase for everything?** The free Firebase Hosting only serves finished files, and this website needs a server for preview and for new content after publishing. That is fine for the admin, in step 5. App Hosting does have a server, with an amount of free use each month. But its servers each [remember pages on their own, and forget them when they restart](https://firebase.google.com/docs/app-hosting/configure-server-caching). So visitors could see old text again after you publish. In January 2027, Next.js 16 also wasn't in its [list of supported versions](https://firebase.google.com/docs/app-hosting/frameworks-tooling).
 
 With Netlify:
 
@@ -133,15 +114,17 @@ With Netlify:
 3. You get an address, such as `https://my-website.netlify.app`. Change it if you like, or connect your own domain.
 4. Put that address in `lampion.config.ts`, as `url`, if it isn't there yet. Commit and push. Netlify puts the new version online by itself.
 
-Does the address change later, for example to your own domain? Then do step 4 again, and step 7 too.
+Does the address change later, for example to your own domain? Then do that again, and step 5 too.
 
-## 7. Put the admin online
+## 5. Put the admin online
 
 The admin goes on Firebase Hosting, which is free too. It has [its own address](hosting-the-admin.md), so nothing on the website can reach its login.
 
 ```sh
 npm run deploy:admin
 ```
+
+Does it say that you have to log in? Run `npx firebase-tools login` first.
 
 It is now at `https://<Project ID>.web.app`. Commit and push `firebase.json` if it changed: it says which website the admin may talk to.
 
@@ -160,7 +143,7 @@ From then on, use only the new address. At the old one you can log in, but **Pre
 
 **Why not `kadecycles.com/admin`?** Then every script on the website, also one from someone else, could use the login of an editor. The admin refuses to open there.
 
-## 8. Check it
+## 6. Check it
 
 - [ ] Log in to the admin at its own address, and not on your own computer.
 - [ ] Change a page. **Preview** shows it, and the website doesn't yet.
@@ -176,7 +159,7 @@ Automatic checks find only some accessibility problems. Lighthouse, in the devel
 
 Will real visitors use it? Then also go through [Before you go live](before-you-go-live.md).
 
-## 9. Make it yours
+## 7. Make it yours
 
 - **The look:** `app/Show.tsx` and `app/website.css`. See [Lampion in a Next.js website](nextjs.md).
 - **What can be changed:** `lampion.config.ts`. See [the content model](content-model.md). Run `npm run deploy:admin` after a change, so that the admin knows it too.
@@ -184,7 +167,7 @@ Will real visitors use it? Then also go through [Before you go live](before-you-
 - **Extras that need a key:** see [Plug-ins](plug-ins.md).
 - **With an AI assistant:** the new website has an `AGENTS.md` that explains Lampion to it. See [Build with an AI assistant](ai-assistants.md) for prompts to copy.
 
-## 10. Hand it over
+## 8. Hand it over
 
 1. Invite your client in the admin, under **People**, as an owner.
 2. Fill in `help` in `admin/main.ts`, and run `npm run deploy:admin`. Under **Help** your client then sees who to call, next to short answers to common questions.

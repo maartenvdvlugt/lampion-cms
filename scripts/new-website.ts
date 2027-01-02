@@ -23,7 +23,7 @@ if (name.trim() === '') {
   if (!process.stdin.isTTY) stop('Nobody can answer questions here. So also give the name, the Project ID, and your own domain. Leave out what you don\'t have yet, as "":\n\n    npm run new -- ../my-website "Kade Cycles" kade-cycles-1a2b3 kadecycles.com');
   const ask = createInterface({ input: process.stdin, output: process.stdout });
   name = await ask.question('What is the name of the website, such as Kade Cycles? ');
-  project = await ask.question('What is the Project ID in the Firebase console? Leave it empty if you have none yet. ');
+  project = await ask.question('What is the Project ID in the Firebase console? Leave it empty if you have none yet: the next step makes one. ');
   domain = await ask.question('What is your own domain, such as kadecycles.com? Leave it empty if you have none yet. ');
   ask.close();
 }
@@ -92,14 +92,11 @@ cpSync(join(folder, '.npmrc'), join(folder, 'plugins/.npmrc'));
 change('AGENTS.md', () => /```md\n([\s\S]*)\n```/.exec(readFileSync(join(root, 'docs/ai-instructions-for-websites.md'), 'utf8'))![1] + '\n');
 
 console.log(`
-  Done. Next:
+  Done. Next, still in this folder:
 
-    cd ${given}
-    npm install
-${project === NO_PROJECT ? `
-  There is no Firebase project in it yet. That goes in project.ts and .firebaserc.
-` : ''}
-  Then go on with step 2 of the manual: docs/set-up.md in the folder of Lampion.
+    npm run setup -- ${given}
+
+  That sets up Firebase, after it says what it will do. See step 2 of docs/set-up.md.
 `);
 
 /** From what someone types, such as "www.kadecycles.com/", to the address of the website. */
