@@ -12,7 +12,7 @@ test('version: the same in the code, every package and the file that admins read
   assert.equal(updates.latest, VERSION, 'Use "npm run release" to change the version.');
   assert.ok(isVersion(updates.security) && !isOlder(VERSION, updates.security));
   const lock = read('package-lock.json').packages;
-  for (const file of globSync(['packages/*/package.json', 'examples/nextjs/package.json'], { cwd: root })) {
+  for (const file of globSync(['packages/*/package.json', 'examples/nextjs/package.json'], { cwd: root }).map((name) => name.replaceAll('\\', '/'))) {
     const { version, dependencies = {} } = read(file);
     assert.equal(version, VERSION, file);
     assert.equal(lock[file.replace('/package.json', '')].version, VERSION, file);
