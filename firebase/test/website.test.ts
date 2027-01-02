@@ -16,7 +16,7 @@ const config = defineConfig({
     visit: { label: 'Contact', amount: 'one', path: '/contact', paths: { de: '/kontakt' }, fields: { hours: field.openingHours({ label: 'Open' }) } },
     blog: {
       label: 'Nieuws', amount: 'many', path: '/nieuws/:slug', paths: { de: '/neues/:slug' }, order: { field: 'date', first: 'highest' },
-      fields: { date: field.date({ label: 'Datum' }), text: field.longText({ label: 'Tekst' }) },
+      fields: { date: field.date({ label: 'Datum' }), text: field.longText({ label: 'Tekst' }), related: field.related({ label: 'Lees ook', to: ['blog', 'visit', 'club'] }) },
     },
     products: { label: 'Fietsen', amount: 'many', path: '/fietsen/:slug', order: 'by hand', fields: {} },
     club: { label: 'Club', amount: 'many', path: '/club/:slug', audience: 'members', fields: {} },
@@ -156,6 +156,8 @@ test('members read what is for members, and nobody else does', async () => {
   assert.equal((await member.at('/club/nieuw'))?.title, 'Geheime route');
   assert.equal((await member.at('/club/oud'))?.path, '/club/nieuw');
   assert.deepEqual(titles(await member.many('club')), ['Geheime route']);
+  const chosen = [{ type: 'club', id: 'secret' }, { type: 'products', id: 'bike' }] as const;
+  assert.deepEqual(titles(await member.related(chosen)), ['Geheime route', 'Fiets']);
   // What everyone may see comes from `website` itself.
   assert.equal(await member.at('/fietsen/fiets'), null);
 
@@ -164,10 +166,12 @@ test('members read what is for members, and nobody else does', async () => {
     const visitor = website.forMember(token);
     assert.equal(await visitor.at('/club/nieuw'), null, token);
     assert.deepEqual(await visitor.many('club'), [], token);
+    assert.ok(!titles(await visitor.related(chosen)).includes('Geheime route'), token);
   }
   // An owner switches off the access. It works at once, also with a login from before.
   await withoutRules((db) => updateDoc(doc(db, 'visitors', 'member'), { blocked: true, audiences: {} }));
   assert.equal(await member.at('/club/nieuw'), null);
+  assert.deepEqual(titles(await member.related(chosen)), ['Fiets']);
 });
 
 test('files for members', async () => {
@@ -188,4 +192,28 @@ test('files for members', async () => {
   for (const wrong of ['', '../x', 'media/members/../../x', `${path}/x`, `other/${path}`, path.replace('a.pdf', 'b.pdf')]) {
     assert.equal(await website.forMember(tokenOf('member')).protectedFile(wrong), null, wrong);
   }
+});
+
+test('related: only what this visitor may see, in this language, in the order of the editor', async () => {
+  const related = [
+    { type: 'visit', id: 'visit' }, { type: 'club', id: 'secret' }, { type: 'blog', id: 'not-published' },
+    { type: 'blog', id: 'second' }, { type: 'blog', id: 'bike' }, { type: 'blog', id: 'first' },
+  ] as const;
+  await publish(
+    { type: 'blog', id: 'first', title: 'Eerste', slug: 'eerste', fields: { related }, languages: { de: { title: 'Erste', slug: 'erste' } } },
+    { type: 'blog', id: 'second', title: 'Tweede', slug: 'tweede' },
+    { type: 'visit', id: 'visit', title: 'Contact', languages: { de: { title: 'Kontakt' } } },
+    { type: 'club', id: 'secret', title: 'Geheime route', slug: 'geheim' },
+    // Chosen as a post, but it is a bike. Then TypeScript would be wrong about its fields.
+    { type: 'products', id: 'bike', title: 'Fiets', slug: 'fiets' },
+  );
+  const item = (await website.at('/nieuws/eerste'))?.item;
+  assert.ok(item?.type === 'blog');
+  const chosen = item.fields.related;
+  assert.deepEqual(chosen, related);
+  assert.deepEqual(titles(await website.related(chosen)), ['Contact', 'Tweede', 'Eerste']);
+  assert.deepEqual(titles(await website.related(chosen, 'de')), ['Kontakt', 'Erste']);
+  assert.deepEqual(await website.related([]), []);
+  // Nothing that someone stored can make another question of it.
+  assert.deepEqual(await website.related([{ type: 'blog', id: '../drafts/first' }, { type: 'blog', id: 'first?x=1' }]), []);
 });

@@ -9,6 +9,7 @@ import { Status } from './Pages.tsx';
 import { Audiences, OpenFiles } from './Audience.tsx';
 import { AudienceProvider } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
+import { OpenProvider } from './Related.tsx';
 import { to } from './route.ts';
 import { InLanguages } from './Translate.tsx';
 import { useSetup } from './setup.ts';
@@ -25,7 +26,9 @@ export const Edit = (props: EditProps) => (
   <WhenLoaded page={props.page}>
     {() => (
       <AudienceProvider value={props.page.audience}>
-        <Form {...props} />
+        <OpenProvider value={{ id: props.page.id, audience: props.page.audience }}>
+          <Form {...props} />
+        </OpenProvider>
       </AudienceProvider>
     )}
   </WhenLoaded>

@@ -277,9 +277,45 @@ test('a new post: preview before it is online, publish, change its address and t
   await visitor.context().close();
 });
 
+test('related items: what is published, renamed or taken off changes on the pages that point to it', async () => {
+  const PATH = '/news/first-sunday-ride-of-the-year';
+  const first = await htmlOf(PATH);
+  assert.match(first, /Read more/);
+  assert.match(first, /href="\/repairs">/);
+  assert.doesNotMatch(first, /new face/i);
+  // In Dutch only what is in Dutch.
+  const dutch = await htmlOf('/nl/nieuws/eerste-zondagsrit-van-het-jaar');
+  assert.match(dutch, /Lees ook/);
+  assert.match(dutch, /href="\/nl\/reparaties">/);
+  assert.doesNotMatch(dutch, /Winter check/);
+
+  const page = await openAdmin();
+  await page.goto(`${ADMIN}/#/lists/news/winter-check`);
+  await page.getByLabel('Title', { exact: true }).fill('Winter check for a tenner');
+  await publish(page);
+  await soon(async () => assert.match(await htmlOf(PATH), /Winter check for a tenner/));
+
+  await page.goto(`${ADMIN}/#/lists/news/new-colleague`);
+  await page.getByLabel('Title', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Today' }).click();
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await publish(page);
+  await soon(async () => assert.match(await htmlOf(PATH), /new face/i));
+  await page.goto(`${ADMIN}/#/lists/news/new-colleague`);
+  const told = page.waitForResponse(`${WEBSITE}/lampion/refresh`);
+  await page.getByRole('button', { name: 'Take off website' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Take off website' }).click();
+  await told;
+  await soon(async () => assert.doesNotMatch(await htmlOf(PATH), /new face/i));
+  await page.context().close();
+});
+
 test('a review has no page of its own: the preview of the home page shows it, and only to the editor', async () => {
   const page = await openAdmin();
   const website = page.frameLocator('iframe');
+  await page.goto(`${ADMIN}/#/pages/home`);
+  await page.getByLabel('Introduction', { exact: true }).fill('Only a draft, the best bell.');
+  await page.getByText('Saved', { exact: true }).waitFor();
   await page.getByRole('link', { name: 'Reviews', exact: true }).first().click();
   await page.getByRole('link', { name: 'New review' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Bo');
@@ -293,11 +329,14 @@ test('a review has no page of its own: the preview of the home page shows it, an
   await fetch(`${WEBSITE}/lampion/refresh`, { method: 'POST', headers: { Origin: ADMIN }, body: 'reviews' });
   const others: string[] = [];
   const reading = (async () => {
-    for (let i = 0; i < 40; i++) others.push(...(await Promise.all([htmlOf('/'), htmlOf('/nl')])));
+    for (let i = 0; i < 120; i++) others.push(...(await Promise.all([htmlOf('/'), htmlOf('/nl')])));
   })();
-  for (let i = 0; i < 4; i++) {
+  // The website makes new pages in the same moment as the preview, over and over.
+  for (let i = 0; i < 8; i++) {
+    await fetch(`${WEBSITE}/lampion/refresh`, { method: 'POST', headers: { Origin: ADMIN }, body: i % 2 ? 'reviews' : 'home' });
     await page.reload();
     await website.getByText('The best bell in town.').waitFor();
+    await website.getByText('Only a draft, the best bell.').waitFor();
   }
   await reading;
   for (const html of others) assert.doesNotMatch(html, /best bell/);
@@ -346,6 +385,7 @@ test('a visitor sends a message, and hears it when that doesn’t work', async (
   await page.getByLabel('Your name').fill('  ');
   await page.getByLabel('Your email address').fill('ann@example.com');
   await page.getByLabel('What is it about?').selectOption('A repair');
+  await page.getByRole('group', { name: 'When can you come by?' }).getByLabel('On Saturday').check();
   await page.getByLabel('Your message').fill('My brake <b>squeaks</b>.');
   const commits: string[] = [];
   page.on('request', (request) => request.method() === 'POST' && commits.push(request.postData() ?? ''));
@@ -365,6 +405,7 @@ test('a visitor sends a message, and hears it when that doesn’t work', async (
   await sent.waitFor();
   assert.ok(await sent.evaluate((element) => element === document.activeElement));
   assert.equal(new URL(page.url()).search, '');
+  assert.match(commits.at(-1)!, /saturday/);
   await page.context().close();
 });
 

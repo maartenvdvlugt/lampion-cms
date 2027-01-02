@@ -1,12 +1,13 @@
 /** The input for each kind of field. */
-import { currencyOf, DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price } from '@lampion-cms/core';
-import { AlignLeft, Calendar, CalendarClock, Clock, Hash, Image as Photo, Link2, List, ListChecks, Mail, MapPin, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
+import { currencyOf, DAYS, parseFields, slugFrom, type Address, type Block, type Day, type Download, type Field, type Image, type Link, type OpeningHours, type Price, type Related } from '@lampion-cms/core';
+import { AlignLeft, Calendar, CalendarClock, Clock, Files, Hash, Image as Photo, Link2, List, ListChecks, Mail, MapPin, Paperclip, Phone, Plus, SquareCheck, Tag, TextQuote, Trash2, Type, Undo2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Input, NumberField, TextArea, TextField } from 'react-aria-components';
 import { Blocks, Line, LinkLine } from './Blocks.tsx';
 import { AddressInput, ContactInput, DateTimeInput } from './ContactFields.tsx';
 import { inWords, MAX_DESCRIPTION } from './content.ts';
 import { AltFields, ChooseFile, ChoosePhoto, FileLink, PhotoView } from './Photos.tsx';
+import { RelatedInput } from './Related.tsx';
 import { useSetup } from './setup.ts';
 import { clock, weekday } from './texts.ts';
 import { Action, useBin } from './ui.tsx';
@@ -36,7 +37,10 @@ export function iconOf(field: Field): LucideIcon {
     case 'date':
       return Calendar;
     case 'choice':
+    case 'choices':
       return ListChecks;
+    case 'related':
+      return Files;
     case 'yesNo':
       return SquareCheck;
     case 'link':
@@ -100,6 +104,10 @@ export function FieldInput(props: InputProps) {
       return <DateInput {...(props as Of<'date', string | null>)} />;
     case 'choice':
       return <Choice {...(props as Of<'choice', string | null>)} />;
+    case 'choices':
+      return <Several {...(props as Of<'choices', string[]>)} />;
+    case 'related':
+      return <RelatedInput {...(props as Of<'related', Related[]>)} />;
     case 'link':
       return <LinkInput {...(props as Of<'link', Link | null>)} />;
     case 'file':
@@ -194,6 +202,27 @@ function Choice({ id, labelledBy, describedBy, invalid, field, value, onChange }
         </option>
       ))}
     </select>
+  );
+}
+
+/** All options in sight, so nobody has to know how to choose two in a list. */
+function Several({ id, labelledBy, describedBy, field, value, onChange }: Of<'choices', string[]>) {
+  const options = Object.entries(field.options);
+  return (
+    <div className="several" role="group" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+      {options.map(([name, label], i) => (
+        <Checkbox
+          key={name}
+          className="open"
+          {...(i === 0 && { id })}
+          isSelected={value.includes(name)}
+          onChange={(isChosen) => onChange(options.map(([one]) => one).filter((one) => (one === name ? isChosen : value.includes(one))))}
+        >
+          <span className="box" aria-hidden="true" />
+          {label}
+        </Checkbox>
+      ))}
+    </div>
   );
 }
 

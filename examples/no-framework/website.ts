@@ -131,6 +131,19 @@ if (page === null) {
       add(figure, 'figcaption', review.title);
     }
   }
+  if (page.type === 'bikes' && page.fields.extras.length > 0) {
+    add(main, 'h2', words.extras);
+    const list = add(main, 'ul');
+    for (const extra of page.fields.extras) add(list, 'li', words.extra[extra]);
+  }
+  if (page.type === 'news') {
+    // Firebase refuses what visitors may not see, such as an item that isn't published. Then it is left out.
+    const related = await Promise.all(page.fields.related.map(({ id }) => read(id).catch(() => null)));
+    const shown = related.filter((item) => item !== null);
+    if (shown.length > 0) add(main, 'h2', words.related);
+    const list = shown.length > 0 ? add(main, 'ul') : null;
+    for (const item of shown) add(add(list!, 'li'), 'a', item.title, { href: item.path ?? '' });
+  }
   if (page.type === 'newsPage') showList(await readList('news'));
   if (page.type === 'bikesPage') showList(await readList('bikes'));
 }

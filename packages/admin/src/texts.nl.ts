@@ -489,6 +489,12 @@ export const nl: Texts = {
       sameCountry: 'Hetzelfde als de website',
     },
     emptyRow: 'Lege rij',
+    gone: 'Bestaat niet meer',
+    find: 'Zoek op titel',
+    nothing: 'Niets gevonden',
+    full: (max) => `Je kunt er ${max} kiezen. Haal er een weg om een andere te kiezen.`,
+    done: 'Klaar',
+    chosen: (count) => `${count} gekozen`,
     putBack: 'Terugzetten',
   },
 
@@ -633,6 +639,7 @@ export const nl: Texts = {
     in: {
       required: (what) => `${what} is leeg.`,
       'too-long': (what) => `${what} is te lang.`,
+      'too-many': (what) => `${what}: dit zijn er te veel. Haal er een paar weg.`,
       'bad-email': (what) => `${what} is geen volledig e-mailadres.`,
       'bad-phone': (what) => `${what} mag alleen cijfers en + ( ) - . / bevatten.`,
       'bad-link': (what) => `${what} heeft een link die niet werkt.`,

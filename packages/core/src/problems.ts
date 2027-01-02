@@ -3,6 +3,7 @@ export type ProblemCode =
   | 'required'
   | 'wrong-kind'
   | 'too-long'
+  | 'too-many'
   | 'not-an-option'
   | 'bad-email'
   | 'bad-phone'

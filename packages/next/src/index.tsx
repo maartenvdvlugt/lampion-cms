@@ -29,6 +29,7 @@ import {
   type Image,
   type Item,
   type Preview,
+  type Related,
 } from '@lampion-cms/core';
 import { searchText } from '@lampion-cms/search';
 import type { Connection } from '@lampion-cms/visitors';
@@ -74,7 +75,10 @@ export interface LampionOptions<T extends ContentTypes = ContentTypes> extends O
 /** What Next.js gives to a page in the folder `app/[[...path]]`. */
 export type Params = Promise<{ path?: string[] }>;
 
-export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many' | 'fileAddress' | 'forMember'> {
+/** Gives other content: `lampion` for visitors, or what `lampion.preview` gives in a preview. */
+export type Reader<T extends ContentTypes> = Pick<Website<T>, 'one' | 'many' | 'related'>;
+
+export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many' | 'related' | 'fileAddress' | 'forMember'> {
   /** The item at this address. Shows "not found" when there is none, and sends old addresses on. */
   find(params: Params): Promise<Item<T>>;
   /** The language of this address, for `<html lang dir>`. */
@@ -98,9 +102,10 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
   searchLanguages(): { language: string }[];
   /**
    * The page that an editor is working on. For the function that you give to `<Preview>`. Inside `show`,
-   * `one` and `many` also give the drafts of content without a page of its own, such as reviews.
+   * use `from` for other content. It also has the drafts without a page of their own, such as reviews.
+   * `lampion` itself never has drafts.
    */
-  preview(given: Preview, path: string, show: (item: Item<T>) => ReactNode): ReactNode;
+  preview(given: Preview, path: string, show: (item: Item<T>, from: Reader<T>) => ReactNode): ReactNode;
   /** Only the item, without the drafts of other content. */
   previewOf(given: Preview, path: string): Item<T> | null;
   /** For `<Form>`: `<Form {...lampion.form('contact', item.language)} />`. */
@@ -132,14 +137,15 @@ export interface Lampion<T extends ContentTypes> extends Pick<Website<T>, 'one' 
 interface Loose {
   one(type: string, language?: string): Promise<Item | null>;
   many(type: string, options?: ManyOptions): Promise<Item[]>;
+  related(field: readonly Related[], language?: string): Promise<Item[]>;
 }
 const tagOf = (type: string) => `lampion:${type}`;
 /**
- * Next.js also keeps answers from one build to the next, and then a new build can show texts from
- * before the last time someone published. Another header makes it ask again. Firestore ignores it.
+ * Next.js also keeps answers from one build to the next, also those from while the website ran. Then a
+ * new build can show texts from before the last time someone published. Another header makes it ask
+ * again. Firestore ignores it.
  */
-const thisBuild = (): Record<string, string> =>
-  process.env.NEXT_PHASE === 'phase-production-build' && process.env.LAMPION_BUILD ? { 'X-Lampion-Build': process.env.LAMPION_BUILD } : {};
+const thisBuild = (): Record<string, string> => (process.env.LAMPION_BUILD ? { 'X-Lampion-Build': process.env.LAMPION_BUILD } : {});
 const pathOf = async (params: Params) => `/${((await params).path ?? []).join('/')}`;
 
 export function createLampion<const T extends ContentTypes>(config: Config<T>, options: LampionOptions<NoInfer<T>>): Lampion<T> {
@@ -171,28 +177,29 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
   const full = (address: string) => new URL(address, config.site.url).href;
   const titleFor = (item: Item<T>) => titleOf?.(item) ?? item.title;
   const Photo = photoWith(addressOf, (path, more) => <ProtectedPhoto connection={connection} path={path} {...more} />);
-  /**
-   * The drafts in the preview that is being made. React makes a new one for each answer that it renders,
-   * so what one editor sends never gets into the page of someone else, and nothing keeps it.
-   */
-  const inPreview = cache((): { drafts: readonly Copy[] } => ({ drafts: [] }));
-  function WithDrafts({ drafts, children }: { drafts: readonly Copy[]; children: ReactNode }): ReactNode {
-    inPreview().drafts = drafts;
-    return children;
-  }
+  const { many: readMany, related: readRelated } = website as unknown as Loose;
   const published = cache(website.one) as Loose['one'];
-  const one: Loose['one'] = async (type, language = config.site.language) => {
-    const { drafts } = inPreview();
-    const item = await published(type, language);
-    return withDrafts(config, type, item === null ? [] : [item], drafts, language)[0] ?? null;
-  };
-  const many: Loose['many'] = async (type, { language = config.site.language, limit } = {}) => {
-    const drafts = inPreview().drafts.filter(({ data }) => data.type === type);
-    const { many: read } = website as unknown as Loose;
-    if (drafts.length === 0) return read(type, { language, ...(limit !== undefined && { limit }) });
-    // All of them, because a draft can change which ones come first.
-    return withDrafts(config, type, await read(type, { language }), drafts, language).slice(0, limit);
-  };
+  /**
+   * For one preview: the same as for visitors, with these drafts in it. They are handed on by hand, and
+   * never kept somewhere for a while. Next.js can make a page for visitors in the same moment.
+   */
+  const withThese = (drafts: readonly Copy[]): Pick<Loose, 'one' | 'many' | 'related'> => ({
+    async one(type, language = config.site.language) {
+      const item = await published(type, language);
+      return withDrafts(config, type, item === null ? [] : [item], drafts, language)[0] ?? null;
+    },
+    async many(type, { language = config.site.language, limit } = {}) {
+      // All of them, because a draft can change which ones come first.
+      return withDrafts(config, type, await readMany(type, { language }), drafts, language).slice(0, limit);
+    },
+    async related(field, language = config.site.language) {
+      const items = await Promise.all(field.map((one) => {
+        const draft = drafts.filter(({ id, data }) => id === one.id && data.type === one.type);
+        return draft.length > 0 ? withDrafts(config, one.type, [], draft, language) : readRelated([one], language);
+      }));
+      return items.flat();
+    },
+  });
   function previewOf(given: Preview, path: string): Item<T> | null {
     // This comes from a browser, so it can be anything. `parseItem` makes it safe to show.
     if (!isObject(given) || typeof given.id !== 'string' || typeof path !== 'string') return null;
@@ -203,8 +210,9 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
     config.visitors !== undefined && languageOfPath(config, await pathOf(params)).path === encodeURI(config.visitors.account);
 
   return {
-    one: one as unknown as Website<T>['one'],
-    many: many as unknown as Website<T>['many'],
+    one: published as unknown as Website<T>['one'],
+    many: website.many,
+    related: website.related,
     fileAddress: website.fileAddress,
     forMember: website.forMember,
     Photo,
@@ -309,7 +317,7 @@ export function createLampion<const T extends ContentTypes>(config: Config<T>, o
 
     preview(given, path, show) {
       const item = previewOf(given, path);
-      return item && <WithDrafts drafts={togetherIn(config, given)}>{show(item)}</WithDrafts>;
+      return item && show(item, withThese(togetherIn(config, given)) as unknown as Reader<T>);
     },
     previewOf,
 

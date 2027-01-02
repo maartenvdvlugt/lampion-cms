@@ -1,6 +1,6 @@
 'use client';
 /** A form that visitors fill in, such as a contact form. The messages arrive in the admin. */
-import { groupsOf, TRAP, type FormInLanguage, type FormInput } from '@lampion-cms/core';
+import { groupsOf, TRAP, typedIn, type FormInLanguage, type FormInput } from '@lampion-cms/core';
 import { sendMessage, type MessageTarget } from '@lampion-cms/website';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
@@ -14,7 +14,8 @@ export interface FormProps {
 /**
  * The browser checks the fields, and explains a mistake in the visitor's own language. Style it with
  * `className`: each field is a `<p>` with a `<label>`, maybe a `<small>`, and the
- * field itself. A heading in the form is the `<legend>` of a `<fieldset>`.
+ * field itself. A question with several answers is a `<fieldset>` with the question as `<legend>`, and
+ * so is a heading with its fields.
  */
 export function Form({ form, target, className }: FormProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'sent' | 'failed'>('loading');
@@ -35,7 +36,7 @@ export function Form({ form, target, className }: FormProps) {
     if (!place.reportValidity()) return;
     const typed = new FormData(place);
     setState('busy');
-    setState((await sendMessage(target, form, (name) => typed.get(name))) ? 'sent' : 'failed');
+    setState((await sendMessage(target, form, typedIn(typed))) ? 'sent' : 'failed');
   };
 
   if (state === 'sent') {
@@ -48,7 +49,7 @@ export function Form({ form, target, className }: FormProps) {
   return (
     <form className={className} onSubmit={(event) => void submit(event)} aria-busy={state === 'busy'}>
       {groupsOf(form).map(({ heading, inputs }) => {
-        const fields = inputs.map((input) => (
+        const fields = inputs.map((input) => input.type === 'checkboxes' ? <Several key={input.name} input={input} id={`${id}${input.name}`} /> : (
           <p key={input.name}>
             <Field input={input} id={`${id}${input.name}`} />
           </p>
@@ -72,6 +73,29 @@ function trimAll(form: HTMLFormElement): void {
       element.value = element.value.trim();
     }
   }
+}
+
+/** The browser can't ask for at least one of a group. So each of them is required until one is chosen. */
+function Several({ input: { name, label, hint, required, options }, id }: { input: FormInput; id: string }) {
+  const [count, setCount] = useState(0);
+  return (
+    <fieldset {...(hint !== null && { 'aria-describedby': `${id}-hint` })}>
+      <legend>{label}</legend>
+      {hint !== null && <small id={`${id}-hint`}>{hint}</small>}
+      {options.map((option) => (
+        <label key={option.value}>
+          <input
+            type="checkbox"
+            name={name}
+            value={option.value}
+            required={required && count === 0}
+            onChange={(event) => setCount(count + (event.target.checked ? 1 : -1))}
+          />
+          {option.label}
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 function Field({ input, id }: { input: FormInput; id: string }) {

@@ -21,7 +21,8 @@ Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of 
 - `path` is '/contact' for one page, and must end in '/:slug' for many.
 - A blog needs two types: one for the page with the list ('/blog'), and one for the items ('/blog/:slug').
 - `order` is for many: 'title', 'by hand', or { field: 'date', first: 'highest' } for the newest first.
-- Fields: `field.text`, `longText`, `richText`, `image`, `file`, `number`, `price`, `yesNo`, `date`, `dateTime`, `email`, `phone`, `address`, `choice`, `link`, `openingHours`, `list`. There are no others. Don't invent options.
+- Fields: `field.text`, `longText`, `richText`, `image`, `file`, `number`, `price`, `yesNo`, `date`, `dateTime`, `email`, `phone`, `address`, `choice`, `choices` (several options), `related` (points to other items), `link`, `openingHours`, `list`. There are no others. Don't invent options.
+- Related posts, an author or the category of a project: `field.related({ label, to: ['news'], max: 3 })`, and never a text field with an address. It holds only `{ type, id }`. Read the items with `await from.related(item.fields.related, item.language)`, and show nothing when that is empty: it leaves out what visitors may not see.
 - For a blog, products, events, a team, locations or questions, start from a set: `{ ...sets.en.product, path: '/products/:slug' }`. Also `blogPost`, `event`, `teamMember`, `location` and `faq`, and `sets.nl` for Dutch labels. Change labels to the words of the business, and leave out fields that nobody will fill in.
 - Labels are for the editor. Use the words of the business, such as "Price list", and never technical words such as "slug", "array" or "hero".
 - Don't rename a type, or change its `amount` or `section`, once there is content. Existing content would disappear from the website.
@@ -39,7 +40,7 @@ Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of 
 
 ### Forms
 
-- A form is described in `forms` of `lampion.config.ts`, with `label`, `fields`, `button`, `sent` and `failed`. Fields can only be `text`, `longText`, `email`, `phone`, `number`, `yesNo`, `date`, `dateTime` and `choice`.
+- A form is described in `forms` of `lampion.config.ts`, with `label`, `fields`, `button`, `sent` and `failed`. Fields can only be `text`, `longText`, `email`, `phone`, `number`, `yesNo`, `date`, `dateTime`, `choice` and `choices`.
 - With more languages, `translations` needs every text in every language.
 - `failed` gives another way to get in touch, such as a phone number.
 - With Next.js: `<Form {...lampion.form('contact', item.language)} />` from `@lampion-cms/next/form`. Without it: `groupsOf`, `formIn` and `sendMessage`. Don't write to `messages` yourself, and don't make a route or server action for it.
@@ -49,7 +50,7 @@ Not sure how something works? Read https://docs.lampion.dev/llms.txt, a list of 
 
 - Everything goes through `lampion` from `lampion.ts`, made with `createLampion` from `@lampion-cms/next`. Don't read Firestore yourself, and don't add the `firebase` package to the website yourself.
 - `lampion.find(params)` in `app/[[...path]]/page.tsx` gives the item at the address. A new type of page needs no new route: give the type a `path`, and show it where the other types are shown.
-- `lampion.one('contact')` can be null. `lampion.many('news', { language, limit })` is already sorted.
+- `lampion.one('contact')` can be null. `lampion.many('news', { language, limit })` is already sorted. Inside `<Show>`, read other content with its `from` instead of `lampion`, so a preview has the drafts too.
 - Show rich text with `<RichText blocks>`, photos with `<Photo image>`, and add `<StructuredData item>` to each page.
 - Don't write a title, description, sitemap, canonical or hreflang yourself. `lampion.metadata(item)` and `lampion.sitemap()` do it. Better titles for fixed pages go in `titleOf` in `lampion.ts`. An editor can fill in `searchTitle`, and that comes first.
 - Search for visitors is `useSearch` from `@lampion-cms/next/search`. Don't add a search service or package.

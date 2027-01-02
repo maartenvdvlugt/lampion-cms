@@ -5,6 +5,7 @@ export { type Describes } from './describes.ts';
 export {
   DAYS,
   field,
+  MAX_RELATED,
   parseFields,
   type Day,
   type Field,
@@ -12,6 +13,7 @@ export {
   type Link,
   type OpeningHours,
   type Price,
+  type Related,
   type ValueOf,
   type ValuesOf,
 } from './fields.ts';
@@ -45,6 +47,7 @@ export {
   newMessage,
   readMessage,
   TRAP,
+  typedIn,
   type Form,
   type FormField,
   type FormInLanguage,

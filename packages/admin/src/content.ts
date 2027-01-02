@@ -234,6 +234,11 @@ export function inWords(t: Texts, field: Field, value: unknown): string {
     case 'choice':
       if (field === AUDIENCE.field) return t.edit.audiences[value as 'members'] ?? String(value);
       return field.options[value as string] ?? '';
+    case 'choices':
+      return (value as string[]).map((one) => field.options[one] ?? '').filter(Boolean).join(', ');
+    // The names are in the database. `RelatedNames` shows them.
+    case 'related':
+      return (value as unknown[]).length > 0 ? t.field.chosen((value as unknown[]).length) : '';
     case 'link': {
       const { label, href } = value as Link;
       return withLink(label, href);

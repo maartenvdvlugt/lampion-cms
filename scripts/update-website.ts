@@ -74,7 +74,9 @@ console.log(`
   New: Preview can also show content without a page of its own, such as reviews, before it is
   published. In app/preview.tsx, replace the lines inside the function by:
 
-    return lampion.preview(given, path, (item) => <Show item={item} />);` : ''}
+    return lampion.preview(given, path, (item, from) => <Show item={item} from={from} />);
+
+  Then let <Show> read other content with "from", as in "Preview" in docs/nextjs.md.` : ''}
 `);
 
 function stop(why: string): never {

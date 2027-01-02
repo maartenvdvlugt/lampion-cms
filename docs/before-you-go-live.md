@@ -33,7 +33,7 @@ Everyone in the Firebase project can do everything, whatever their role in Lampi
 - [ ] You know which plan the Firebase project has. On the free plan (Spark) nobody gets a bill, but Firebase stops until the next day when the free use of a day is finished.
 - [ ] On the paid plan (Blaze) there is **no maximum**. You have set [a budget alert](set-up.md#uploading-photos-and-what-that-can-cost), and someone reads that mailbox.
 - [ ] You know that anyone can read public content as often as they like, and that [Firebase counts every read](costs.md).
-- [ ] The free plan of your website's host may be used for a business. [Not every host allows that](set-up.md#6-put-the-website-online).
+- [ ] The free plan of your website's host may be used for a business. [Not every host allows that](set-up.md#4-put-the-website-online).
 
 ## Visitors can find and use it
 
@@ -73,7 +73,7 @@ Only for a website with [plug-ins](plug-ins.md).
 
 ## Your client can take over
 
-- [ ] Your client is an owner in Lampion, and [an owner of the Firebase project](set-up.md#10-hand-it-over).
+- [ ] Your client is an owner in Lampion, and [an owner of the Firebase project](set-up.md#8-hand-it-over).
 - [ ] On the paid plan, the bill goes to your client and not to you.
 - [ ] They changed and published something themselves, while you watched.
 - [ ] They know how to put the old version back.

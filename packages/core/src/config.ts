@@ -2,7 +2,7 @@
  * `lampion.config.ts` is the one file in which a developer describes the content.
  * The admin builds its screens from it, and the website reads content with it.
  */
-import { CURRENCY, type Fields } from './fields.ts';
+import { CURRENCY, MAX_RELATED, type Fields } from './fields.ts';
 import { DESCRIBES, type Describes } from './describes.ts';
 import { checkForms, type Forms } from './forms.ts';
 import { safeImageAddress } from './links.ts';
@@ -199,6 +199,7 @@ export function defineConfig<const T extends ContentTypes>(config: Config<T>): C
       }
     }
     checkFieldNames(type.fields, `${at}.fields`, mistakes);
+    checkRelated(config.types, type.fields, `${at}.fields`, mistakes);
   }
   for (const [name, form] of Object.entries(config.forms ?? {})) {
     if (!NAME.test(name)) mistakes.push(`forms.${name}: use a name that starts with a small letter and has only letters and numbers, such as "contact".`);
@@ -272,6 +273,16 @@ function checkFieldNames(fields: Fields, at: string, mistakes: string[]): void {
       }
       checkFieldNames(field.fields, `${at}.${name}.fields`, mistakes);
     }
+  }
+}
+
+function checkRelated(types: ContentTypes, fields: Fields, at: string, mistakes: string[]): void {
+  for (const [name, field] of Object.entries(fields)) {
+    if (field.kind === 'list') checkRelated(types, field.fields, `${at}.${name}.fields`, mistakes);
+    if (field.kind !== 'related') continue;
+    if (field.to.length === 0) mistakes.push(`${at}.${name}.to is empty. Name the types to choose from, such as ["news"].`);
+    for (const one of field.to) if (!Object.hasOwn(types, one)) mistakes.push(`${at}.${name}.to has "${one}", but there is no type with that name.`);
+    if (field.max !== undefined && !(Number.isInteger(field.max) && field.max >= 1 && field.max <= MAX_RELATED)) mistakes.push(`${at}.${name}.max must be a number from 1 to ${MAX_RELATED}.`);
   }
 }
 

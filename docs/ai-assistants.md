@@ -11,10 +11,13 @@ You need an assistant on your own computer, and about an hour for the accounts. 
 ```text
 I want to make a website with Lampion, a CMS on Firebase.
 Read https://docs.lampion.dev/set-up.md and guide me through it, one step at a time.
-Run the commands yourself, after telling me what they do. I do the steps in the Firebase console.
-Never ask me for a password or a service account key. Lampion doesn't need that key.
-Stop after step 5, when I can see the website and the admin on my own computer.
+Run the commands yourself, after telling me what they do.
+For Firebase, ask me where my visitors are and who the first owner is. Run "npm run setup" without --yes first, show me everything it will do, and wait for my yes.
+I log in to Google and choose my password myself. Never ask me for a password, a code or a service account key. Lampion doesn't need that key.
+Stop after step 3, when I can see the website and the admin on my own computer.
 ```
+
+To log in, the assistant asks you to run `npx firebase login` in your own terminal. From then on it can use that login too, for all your Google projects. So read what it wants to run, and do `npx firebase logout` in the folder of Lampion when you are finished.
 
 Then open the assistant again **in the folder of your new website**, or it won't find `AGENTS.md`. Save the first version in Git before it changes anything, so you can always go back.
 
@@ -221,7 +224,7 @@ Make a list of every difference. Don't fix anything yet.
 ```
 
 1. Look through both yourself too, also on a phone.
-2. Go through [Before you go live](before-you-go-live.md), and put the new website [online](set-up.md#6-put-the-website-online) at a temporary address.
+2. Go through [Before you go live](before-you-go-live.md), and put the new website [online](set-up.md#4-put-the-website-online) at a temporary address.
 3. Move the domain last. Are there mailboxes on that domain? Then change only the records for the website, or the email stops.
 4. Keep a copy of the old website, and stop its hosting after a few weeks.
 
@@ -231,8 +234,7 @@ We tried these prompts on two real websites: one of a single page, and one of 32
 
 These parts need a choice from you, so look for them in the plan:
 
-- **A question with several answers**, such as "What do you need?". Lampion has no such field. Use a yes or no for each answer.
-- **A list of related pages.** Lampion has no field that points to another page. Use a text field for the address.
+- **Related pages.** Did the old website choose them by itself, such as "the newest three"? Then the new one can too, without work for the editor. Did someone choose them? Then use a [related field](content-model.md#point-to-other-pages-and-items).
 - **One word in another color** in a title. Agree on a sign, such as \*stars\*, and let `app/Show.tsx` make it a color.
 
 ## What you keep doing yourself

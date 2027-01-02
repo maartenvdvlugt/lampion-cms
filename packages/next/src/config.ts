@@ -8,10 +8,12 @@ import type { NextConfig } from 'next';
  */
 export function withLampion({ admin }: { admin: string }, config: NextConfig = {}): NextConfig {
   const origin = safeOrigin(admin);
-  // Next.js keeps answers from the build before this one. See `request` in index.tsx.
+  // One number for all parts of this build. Next.js writes it into the website itself, through `env`,
+  // so it stays the same when that runs. See `thisBuild` in index.tsx.
   process.env.LAMPION_BUILD ??= String(Date.now());
   return {
     ...config,
+    env: { ...config.env, LAMPION_BUILD: process.env.LAMPION_BUILD },
     async headers() {
       return [
         {

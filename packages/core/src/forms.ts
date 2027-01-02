@@ -10,6 +10,7 @@ import { EMAIL_PATTERN, isEmail, MAX_EMAIL, PHONE_PATTERN } from './contact.ts';
 import {
   parseFields,
   type ChoiceField,
+  type ChoicesField,
   type DateField,
   type DateTimeField,
   type EmailField,
@@ -34,7 +35,8 @@ export type FormField =
   | YesNoField
   | DateField
   | DateTimeField
-  | ChoiceField;
+  | ChoiceField
+  | ChoicesField;
 export type FormFields = Readonly<Record<string, FormField>>;
 
 /** What visitors read around the fields. */
@@ -72,7 +74,7 @@ export const MAX_STORED = 20_000;
 /** How many messages a whole website accepts in an hour. Also in firestore.rules. */
 export const MAX_PER_HOUR = 30;
 
-const KINDS = new Set<Field['kind']>(['text', 'longText', 'email', 'phone', 'number', 'yesNo', 'date', 'dateTime', 'choice']);
+const KINDS = new Set<Field['kind']>(['text', 'longText', 'email', 'phone', 'number', 'yesNo', 'date', 'dateTime', 'choice', 'choices']);
 const TEXTS = ['button', 'sent', 'failed'] as const;
 const MORE = ['headings', 'examples'] as const;
 /** Where a browser can show an example. */
@@ -87,6 +89,8 @@ function longest(field: FormField): number {
       return field.maxLength ?? 4_000;
     case 'email':
       return MAX_EMAIL;
+    case 'choices':
+      return Object.keys(field.options).join('","').length + 4;
     default:
       return 40;
   }
@@ -143,7 +147,7 @@ function checkTranslation(form: Form, words: FormTranslation, at: string, mistak
     const own = Object.hasOwn(words.fields, name) ? words.fields[name] : undefined;
     if (!own) mistakes.push(`${at}.fields.${name} is missing.`);
     else if (field.hint !== undefined && own.hint === undefined) mistakes.push(`${at}.fields.${name}.hint is missing.`);
-    if (!own || field.kind !== 'choice') continue;
+    if (!own || !('options' in field)) continue;
     for (const option of Object.keys(field.options)) {
       if (!Object.hasOwn(own.options ?? {}, option)) mistakes.push(`${at}.fields.${name}.options.${option} is missing.`);
     }
@@ -178,7 +182,7 @@ export function formIn(config: Config, name: string, language: string = config.s
       ...definition,
       label,
       ...(hint !== undefined && { hint }),
-      ...(definition.kind === 'choice' && options && { options }),
+      ...('options' in definition && options && { options }),
     } as FormField];
   });
   const { button, sent, failed, headings, examples } = words;
@@ -193,14 +197,17 @@ export interface FormInput {
   /** For `placeholder`. Always show the label too. */
   example: string | null;
   required: boolean;
-  type: 'text' | 'email' | 'tel' | 'number' | 'date' | 'datetime-local' | 'checkbox' | 'textarea' | 'select';
+  type: 'text' | 'email' | 'tel' | 'number' | 'date' | 'datetime-local' | 'checkbox' | 'textarea' | 'select' | 'checkboxes';
   /** Lets a browser fill it in, and tells people with some disabilities what it is for. */
   autocomplete: string | null;
   maxLength: number | null;
   pattern: string | null;
   min: number | null;
   max: number | null;
-  /** For `select`. */
+  /**
+   * For `select` and `checkboxes`. The last one is a group: one checkbox for each option, all with the
+   * name of the field. A browser can't check `required` on a group, so do that yourself.
+   */
   options: { value: string; label: string }[];
 }
 
@@ -214,6 +221,7 @@ const INPUTS = {
   date: 'date',
   dateTime: 'datetime-local',
   choice: 'select',
+  choices: 'checkboxes',
 } as const;
 /** Names of text fields that browsers know. */
 const KNOWN: Readonly<Record<string, string>> = {
@@ -244,7 +252,7 @@ export const inputsOf = (form: FormInLanguage): FormInput[] =>
     pattern: field.kind === 'email' ? EMAIL_PATTERN : field.kind === 'phone' ? PHONE_PATTERN : null,
     min: field.kind === 'number' ? (field.min ?? null) : null,
     max: field.kind === 'number' ? (field.max ?? null) : null,
-    options: field.kind === 'choice' ? Object.entries(field.options).map(([value, label]) => ({ value, label })) : [],
+    options: 'options' in field ? Object.entries(field.options).map(([value, label]) => ({ value, label })) : [],
   }));
 
 const textOf = (texts: Readonly<Record<string, string>> | undefined, name: string): string | null =>
@@ -267,8 +275,13 @@ export function groupsOf(form: FormInLanguage): { heading: string | null; inputs
 /** A field that people don't see. Simple robots fill in everything, and then nothing is sent. */
 export const TRAP = 'leave-this-empty';
 
-/** What someone typed, by the name of the field. For a form on a page: `(name) => data.get(name)`. */
+/** What someone typed, by the name of the field. For a form on a page, use `typedIn`. */
 export type Typed = (name: string) => unknown;
+/** What someone typed in a form on a page: `typedIn(new FormData(form))`. */
+export const typedIn = (data: { getAll(name: string): unknown[] }): Typed => (name) => {
+  const all = data.getAll(name);
+  return all.length > 1 ? all : all[0];
+};
 
 /** What is stored about a message. Nothing about the visitor, except what they typed. */
 export interface StoredMessage {
@@ -283,6 +296,11 @@ export function newMessage(form: FormInLanguage, typed: Typed): { message: Store
   const raw: Record<string, unknown> = {};
   for (const [name, field] of Object.entries(form.fields)) {
     const value = typed(name);
+    if (field.kind === 'choices') {
+      const chosen = [value].flat().filter((one) => typeof one === 'string' && Object.hasOwn(field.options, one));
+      if (chosen.length > 0) raw[name] = chosen;
+      continue;
+    }
     const text = typeof value === 'string' ? value.trim() : '';
     if (field.kind === 'yesNo') raw[name] = text !== '';
     else if (text !== '') raw[name] = field.kind === 'number' ? Number(text) : text;
@@ -334,11 +352,12 @@ export function readMessage(config: Config, data: unknown): Message {
 
   const parts = Object.entries(form?.fields ?? {}).flatMap(([field, definition]): MessagePart[] => {
     const value = (values as Record<string, unknown>)[field];
-    if (value === null || value === '' || (value === false && raw[field] === undefined)) return [];
+    if (value === null || value === '' || (Array.isArray(value) && value.length === 0) || (value === false && raw[field] === undefined)) return [];
     return [{ name: field, label: definition.label, field: definition, value: typeof value === 'string' ? clean(value) : value }];
   });
   // Fields that the developer removed or renamed later. Without a label, but not lost.
-  for (const [field, value] of Object.entries(raw)) {
+  for (const [field, stored] of Object.entries(raw)) {
+    const value = Array.isArray(stored) ? stored.filter((one) => typeof one === 'string').join(', ') : stored;
     if (Object.hasOwn(definitions, field) || !['string', 'number', 'boolean'].includes(typeof value) || parts.length >= MAX_FIELDS) continue;
     const label = clean(field).slice(0, 40);
     parts.push({ name: field, label, field: { kind: 'longText', label }, value: clean(String(value)) });

@@ -122,12 +122,14 @@ export const items: Record<string, (Changes & { id: string; draft?: true })[]> =
         topic: 'rides',
         text: text('On 10 January we ride 30 kilometres along the canal. We leave from the shop at ten.'),
         photo: photo('canal', 'A red bike beside the canal at sunset'),
+        // The last one isn't on the website yet, so visitors don't see that it was chosen.
+        related: [{ type: 'repairs', id: 'repairs' }, { type: 'news', id: 'winter-check' }, { type: 'news', id: 'new-colleague' }],
       },
     },
     { id: 'new-colleague', title: 'A new face in the workshop', draft: true, fields: { text: text('From February, Sam helps us on Saturdays.') } },
   ],
   bikes: [
-    { id: 'city-bike', title: 'City bike, blue', fields: { price: { amount: 245, currency: 'EUR' }, text: text('Seven gears, new tyres.'), photo: photo('bench', 'A blue city bike on the workbench') } },
+    { id: 'city-bike', title: 'City bike, blue', fields: { price: { amount: 245, currency: 'EUR' }, text: text('Seven gears, new tyres.'), extras: ['lights', 'lock'], photo: photo('bench', 'A blue city bike on the workbench') } },
     { id: 'tourer', title: 'Touring bike, red', fields: { price: { amount: 480, currency: 'EUR' }, text: text('Made for long trips, with front and back racks.'), photo: photo('canal', 'A red touring bike beside the canal') } },
     { id: 'kids-bike', title: 'Kids’ bike, 20 inch', fields: { price: { amount: 95, currency: 'EUR' }, text: text('For about six to nine years old.') } },
   ],

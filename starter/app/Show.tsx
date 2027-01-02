@@ -1,23 +1,30 @@
 /** What each kind of page looks like. This is your design: change anything you like. */
 import { DAYS, phoneLink, type Item, type OpeningHours } from '@lampion-cms/core';
+import type { Reader } from '@lampion-cms/next';
 import Link from 'next/link';
 import type config from '../lampion.config.ts';
 import { lampion } from '../lampion.ts';
 
-type Shown = Item<(typeof config)['types']>;
+type Types = (typeof config)['types'];
+type Shown = Item<Types>;
+interface Props {
+  item: Shown;
+  /** For reading other content. In a preview, it also has what isn't published yet. */
+  from?: Reader<Types>;
+}
 const { Photo, RichText, StructuredData } = lampion;
 
-export function Show({ item }: { item: Shown }) {
+export function Show({ item, from = lampion }: Props) {
   return (
     <>
       <StructuredData item={item} />
       <h1>{'heading' in item.fields ? item.fields.heading : item.title}</h1>
-      <Content item={item} />
+      <Content item={item} from={from} />
     </>
   );
 }
 
-function Content({ item }: { item: Shown }) {
+function Content({ item, from }: Required<Props>) {
   const { date } = lampion.formats(item.language);
   // After `case`, TypeScript knows which fields there are.
   switch (item.type) {
@@ -34,7 +41,7 @@ function Content({ item }: { item: Shown }) {
         </>
       );
     case 'newsPage':
-      return <News />;
+      return <News from={from} />;
     case 'news':
       return (
         <>
@@ -47,8 +54,8 @@ function Content({ item }: { item: Shown }) {
   }
 }
 
-async function News() {
-  const posts = await lampion.many('news');
+async function News({ from }: Pick<Required<Props>, 'from'>) {
+  const posts = await from.many('news');
   if (posts.length === 0) return <p>No news yet.</p>;
   return (
     <ul className="items">

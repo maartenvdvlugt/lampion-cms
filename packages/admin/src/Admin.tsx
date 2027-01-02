@@ -26,6 +26,7 @@ import { OldVersion, Preview } from './Preview.tsx';
 import { ChooseLanguage } from './language.tsx';
 import { Report } from './report.ts';
 import { readRoute, to, useHash } from './route.ts';
+import { DeskProvider } from './Related.tsx';
 import { MeProvider, useSetup } from './setup.ts';
 import { Settings } from './Settings.tsx';
 import { saveLanguage } from './store.ts';
@@ -273,7 +274,9 @@ export function Admin({ uid, role }: { uid: string; role: string }) {
         </header>
         <main id="main" tabIndex={-1}>
           <MeProvider value={me}>
-            {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+            <DeskProvider value={desk}>
+              {pages.length + lists.length > 0 ? screen : <p className="loading">{t.menu.noPages}</p>}
+            </DeskProvider>
           </MeProvider>
         </main>
       </div>

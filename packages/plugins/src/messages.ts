@@ -81,6 +81,8 @@ function inWords({ config }: Work, language: string, { field, value }: MessagePa
       return value === true ? t.yes : t.no;
     case 'choice':
       return Object.hasOwn(field.options, String(value)) ? field.options[String(value)]! : String(value);
+    case 'choices':
+      return (value as string[]).map((one) => field.options[one] ?? one).join(', ');
     case 'date':
       return formats.date(String(value));
     case 'dateTime':

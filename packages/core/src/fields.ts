@@ -82,6 +82,20 @@ export interface ChoiceField<Option extends string = string> extends Base {
   /** What is stored, with the words the editor sees. */
   options: Readonly<Record<Option, string>>;
 }
+/** Any number of the options, such as the services of a project. */
+export interface ChoicesField<Option extends string = string> extends Base {
+  kind: 'choices';
+  /** What is stored, with the words the editor sees. The website gets them in this order. */
+  options: Readonly<Record<Option, string>>;
+}
+/** Points to other pages or items, such as related pages or the author of a post. */
+export interface RelatedField<To extends string = string> extends Base {
+  kind: 'related';
+  /** The names of the types to choose from, such as `['news', 'repairs']`. */
+  to: readonly To[];
+  /** At most this many. Use 1 for a single one, such as an author. */
+  max?: number;
+}
 export interface LinkField extends Base {
   kind: 'link';
 }
@@ -103,6 +117,8 @@ export type SimpleField =
   | PhoneField
   | AddressField
   | ChoiceField
+  | ChoicesField
+  | RelatedField
   | LinkField;
 
 export interface ListField<Inner extends Record<string, SimpleField> = Record<string, SimpleField>>
@@ -134,6 +150,13 @@ export const field = {
   choice: <const Option extends string>(
     options: Omit<ChoiceField<Option>, 'kind'>,
   ): ChoiceField<Option> => ({ kind: 'choice', ...options }),
+  choices: <const Option extends string>(
+    options: Omit<ChoicesField<Option>, 'kind'>,
+  ): ChoicesField<Option> => ({ kind: 'choices', ...options }),
+  related: <const To extends string>(options: Omit<RelatedField<To>, 'kind'>): RelatedField<To> => ({
+    kind: 'related',
+    ...options,
+  }),
   link: (options: Omit<LinkField, 'kind'>): LinkField => ({ kind: 'link', ...options }),
   openingHours: (options: Omit<OpeningHoursField, 'kind'>): OpeningHoursField => ({
     kind: 'openingHours',
@@ -147,6 +170,15 @@ export const field = {
 export interface Link {
   label: string;
   href: string;
+}
+
+/**
+ * Where a page or item is. Not its title or address, because those can change. It can be taken off the
+ * website later, so always ask for the item itself: `lampion.related`.
+ */
+export interface Related<To extends string = string> {
+  type: To;
+  id: string;
 }
 
 /** The currency is stored too, so a price never changes when the config does. */
@@ -175,6 +207,10 @@ export type ValueOf<F> = F extends ListField<infer Inner>
   ? ({ id: string } & { -readonly [Key in keyof Inner]: ValueOf<Inner[Key]> })[]
   : F extends ChoiceField<infer Option>
     ? Option | null
+  : F extends ChoicesField<infer Option>
+    ? Option[]
+  : F extends RelatedField<infer To>
+    ? Related<To>[]
     : F extends TextField | LongTextField | EmailField | PhoneField
       ? string
       : F extends RichTextField
@@ -202,6 +238,10 @@ export type ValueOf<F> = F extends ListField<infer Inner>
 export type ValuesOf<F extends Fields> = { -readonly [Key in keyof F]: ValueOf<F[Key]> };
 
 export const CURRENCY = /^[A-Z]{3}$/;
+/** The same ids as in firestore.rules. */
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The website asks for each of them. */
+export const MAX_RELATED = 50;
 const TIME = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 function parseField(definition: Field, raw: unknown, path: string, problems: Problem[]): unknown {
@@ -299,6 +339,27 @@ function parseField(definition: Field, raw: unknown, path: string, problems: Pro
       if (typeof raw === 'string' && Object.hasOwn(definition.options, raw)) return raw;
       problem('not-an-option');
       return null;
+    }
+    // An option or type that the developer removed just goes away. Nobody could see what to repair.
+    case 'choices': {
+      if (!missing && !Array.isArray(raw)) problem('wrong-kind');
+      const chosen = new Set<unknown>(Array.isArray(raw) ? raw : []);
+      const value = Object.keys(definition.options).filter((option) => chosen.has(option));
+      required(value.length === 0);
+      return value;
+    }
+    case 'related': {
+      if (!missing && !Array.isArray(raw)) problem('wrong-kind');
+      const seen = new Set<string>();
+      const value = (Array.isArray(raw) ? raw : []).flatMap((one: unknown): Related[] => {
+        if (!isObject(one) || typeof one.type !== 'string' || typeof one.id !== 'string') return [];
+        if (!definition.to.includes(one.type) || !ID.test(one.id) || seen.has(one.id)) return [];
+        seen.add(one.id);
+        return [{ type: one.type, id: one.id }];
+      });
+      required(value.length === 0);
+      if (value.length > (definition.max ?? MAX_RELATED)) problem('too-many');
+      return value.slice(0, MAX_RELATED);
     }
     case 'link': {
       required(missing);

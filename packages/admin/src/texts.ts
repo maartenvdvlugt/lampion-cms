@@ -506,6 +506,12 @@ const en = {
       sameCountry: 'Same as the website',
     },
     emptyRow: 'Empty row',
+    gone: 'No longer exists',
+    find: 'Search by title',
+    nothing: 'Nothing found',
+    full: (max: number) => `You can choose ${max}. Remove one to choose another.`,
+    done: 'Done',
+    chosen: (count: number) => `${count} chosen`,
     putBack: 'Put back',
   },
 
@@ -654,6 +660,7 @@ const en = {
     in: {
       required: (what) => `${what} is empty.`,
       'too-long': (what) => `${what} is too long.`,
+      'too-many': (what) => `${what} has too many. Remove some.`,
       'bad-email': (what) => `${what} isn’t a complete email address.`,
       'bad-phone': (what) => `${what} can only have numbers and + ( ) - . /`,
       'bad-link': (what) => `${what} has a link that doesn’t work.`,

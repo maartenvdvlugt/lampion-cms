@@ -1,5 +1,5 @@
 /** The moment between editing and the website: what is different, and is it right? */
-import { DAYS, type Address, type Block, type Image, type OpeningHours } from '@lampion-cms/core';
+import { DAYS, type Address, type Block, type Image, type OpeningHours, type Related } from '@lampion-cms/core';
 import { CircleAlert, CircleCheck, Eye, Send, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Checkbox } from 'react-aria-components';
@@ -10,6 +10,7 @@ import { iconOf } from './Fields.tsx';
 import { OpenFiles } from './Audience.tsx';
 import { PhotoView } from './Photos.tsx';
 import { PreviewOr } from './Preview.tsx';
+import { RelatedNames } from './Related.tsx';
 import { to } from './route.ts';
 import { useSetup } from './setup.ts';
 import { NotWhatWasChecked } from './store.ts';
@@ -315,6 +316,10 @@ export function compare(t: Texts, { field }: Part, before: unknown, after: unkno
       if (!sameFile) return [a ? <PhotoView image={a} /> : <Soft>{t.check.empty}</Soft>, b ? <PhotoView image={b} /> : <Soft>{t.check.empty}</Soft>];
       const [old, next] = texts(t, a.alt, b.alt);
       return [<>{t.check.photoDescription} {old}</>, <>{t.check.photoDescription} {next}</>];
+    }
+    case 'related': {
+      const show = (value: unknown) => <RelatedNames field={field} value={(value ?? []) as Related[]} />;
+      return [isNew ? null : show(before), show(after)];
     }
     case 'openingHours': {
       const [a, b] = [before as OpeningHours | undefined, after as OpeningHours];

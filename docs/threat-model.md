@@ -20,6 +20,7 @@ Why is this public? The code and the rules are public too, so an attacker can fi
 | The website's server | Anyone can call `/lampion/refresh`, `/lampion/search` and `/lampion/file`, and ask for a preview or a page for members | None of them has any rights. They read what a stranger can read, or what the visitor who asks can read with their own login |
 | The plug-ins | Who may start one is decided by the rules. On the other side is the service, such as a host or an email service | They go around the rules, so they [get as little room as possible](plug-ins.md#how-they-stay-safe). No address on the internet, a fixed address to send to, and one key each |
 | The Firebase project | The people in **Users and permissions** | Only their Google account. They can do everything |
+| The computer of the developer | Every program there, such as an AI assistant | The Google login of Firebase's command line stays in the folder of that person, until they log out. `npm run setup` uses it, and only for what it says first |
 | The file with the newest version | Who can change docs.lampion.dev | Two version numbers, and nothing else. All words and links are in the admin |
 | Packages from others | Their makers, and whoever takes over their account | [Few of them](dependencies.md), fixed versions, and a week of waiting before an update |
 
@@ -63,6 +64,11 @@ With an ordinary login, a stolen invitation, or from editor to owner.
 
 What stops it: a login opens nothing. An invitation is for one confirmed email address, works once and for at most 7 days. Nobody changes their own role. Managing people isn't a right that a role can have.
 
+The first owner has nobody to invite them. `npm run setup` makes that one, with the developer's access to the Firebase project. The place on the team gets an id that nobody can guess or choose, and only then a login with that id. Was there already a login with that address? Then it stops, because a stranger may have made it. Nobody knows the first password: the owner chooses one with a link in their own mailbox.
+
+- `scripts/setup/test/setup.test.ts`: setup: a login that a stranger made first never becomes the owner
+- `examples/test-starter/owner.test.ts`: setup: the owner chooses a password from the email, and then really is the owner
+- `examples/test-starter/owner.test.ts`: setup: what stopped halfway is finished with the same id, and a stranger with that address is refused
 - `firebase/test/people.test.ts`: nobody joins the team without an invitation
 - `firebase/test/people.test.ts`: an invitation only works as it was written
 - `firebase/test/people.test.ts`: an invitation works once, whatever the capitals in the address
@@ -75,13 +81,14 @@ What stops it: a login opens nothing. An invitation is for one confirmed email a
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing. Anyone can read a whole published item, so the text of a language that is left out, or not ready, stays in the draft.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing. Anyone can read a whole published item, so the text of a language that is left out, or not ready, stays in the draft. A field that points to other items holds only their type and id, and the website asks for each of them as this visitor, so what they may not see is left out.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
 - `firebase/test/media.test.ts`: photos follow the audience of the page
 - `firebase/test/website.test.ts`: pages for members stay out, whatever the address
 - `firebase/test/website.test.ts`: members read what is for members, and nobody else does
+- `firebase/test/website.test.ts`: related: only what this visitor may see, in this language, in the order of the editor
 - `firebase/test/website.test.ts`: files for members
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
@@ -186,7 +193,18 @@ Nothing stops this completely. Files can only be stored while an owner has uploa
 
 Someone with access to the Firebase project goes around every rule. So does a service account key. A package that turns bad runs in the admin, with the login of an editor.
 
-What limits it: [the manual](set-up.md#10-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. The keys of [plug-ins](plug-ins.md#keys) are in Google's Secret Manager, which everyone in the project can open. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
+What limits it: [the manual](set-up.md#8-hand-it-over) has you check who is in the project and switch on 2-step verification. Lampion has no service account key. The keys of [plug-ins](plug-ins.md#keys) are in Google's Secret Manager, which everyone in the project can open. Packages have fixed versions, updates wait a week, and CodeQL reads every change.
+
+[`npm run setup`](set-up.md#2-set-up-firebase) works with the Google login of the developer, and that login can change all their projects. So it makes no key, never shows or stores the login or a password, and ignores other logins on the computer. Before it changes something, it says what, with which account and in which project. It makes the database closed, and checks that the rules are in before it switches on logging in. Rules of another app, or rules that someone changed, stop it.
+
+- `scripts/setup/test/setup.test.ts`: setup: from nothing to a project that is ready, and a second time changes nothing
+- `scripts/setup/test/setup.test.ts`: setup: the database is closed until the rules are in, and the owner comes last
+- `scripts/setup/test/setup.test.ts`: setup: no password or token is ever shown, and the long-lived one only goes to the login of Google
+- `scripts/setup/test/setup.test.ts`: setup: never touches a paid plan, and only asks Google for what it says
+- `scripts/setup/test/setup.test.ts`: setup: stays away from a project that something else uses
+- `scripts/setup/test/setup.test.ts`: setup: never puts in rules that were changed
+
+What stays: the login stays on the computer until someone logs out, as with any use of Firebase's command line. A program there, or an AI assistant that gets a wrong idea, can use it too. The manual says how to log out.
 
 The admin reads [one file about new versions](updating.md#what-the-admin-asks-and-what-it-tells) from docs.lampion.dev. Who gets hold of that website can show a false notice, or hide a real one. They can't add words or a link, and nothing is installed by itself: a developer does that.
 

@@ -54,7 +54,7 @@ Without `localized`:
 | Text, long text, rich text, link | Can be translated |
 | Photo, file | The same, with a translated description |
 | List | The same rows, and each field inside follows its own setting |
-| Number, price, date, yes or no, choice, opening hours, date with time, email address, phone number, address | The same everywhere |
+| Number, price, date, yes or no, one or several options, related items, opening hours, date with time, email address, phone number, address | The same everywhere |
 
 So someone who changes the opening hours does it once, and can't forget a language.
 

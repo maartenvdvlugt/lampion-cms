@@ -148,6 +148,7 @@ test('a visitor sends a message in their own language', async () => {
   await page.getByLabel('Je naam').fill('Ann <script>alert(1)</script>');
   await page.getByLabel('Je e-mailadres').fill('ann@example.com');
   await page.getByLabel('Waar gaat het over?').selectOption('Een reparatie');
+  await page.getByRole('group', { name: 'Wanneer kun je langskomen?' }).getByLabel('Op zaterdag').check();
   await page.getByLabel('Je bericht').fill('Mijn rem piept.\nKan het deze week?');
   await checkAccessibility(page);
   await send.click();
@@ -161,6 +162,7 @@ test('an editor reads messages and deletes one, and an owner switches forms off'
     await visitor.goto(`${WEBSITE}/contact`);
     await visitor.getByLabel('Your name').fill(name);
     await visitor.getByLabel('Your email address').fill('bo@example.com');
+    for (const day of ['On a weekday', 'On Saturday']) await visitor.getByLabel(day).check();
     await visitor.getByLabel('Your message').fill('Hello <b>there</b>');
     await visitor.getByRole('button', { name: 'Send' }).click();
   };
@@ -179,6 +181,7 @@ test('an editor reads messages and deletes one, and an owner switches forms off'
   assert.ok(before > 0);
   await bo.locator('summary').click();
   await bo.getByText('Hello <b>there</b>').waitFor();
+  await bo.getByText('On a weekday, On Saturday').waitFor();
   await bo.getByText('New:').waitFor({ state: 'detached' });
   assert.equal(await unread(), before - 1);
   assert.equal(await bo.getByRole('link', { name: 'Reply by email' }).getAttribute('href'), 'mailto:bo%40example.com?subject=Kade%20Cycles');
@@ -521,16 +524,65 @@ test('bikes: an order by hand with the keyboard, and a price', async () => {
   await openPage(page, 'City bike, blue');
   const price = page.getByLabel('Price', { exact: true });
   assert.equal(await price.inputValue(), '€245.00');
+  await page.getByRole('group', { name: 'Comes with' }).getByText('Basket').click();
   await price.fill('199.50');
   await price.press('Tab');
   await page.getByText('Saved', { exact: true }).waitFor();
   await checkAccessibility(page);
   await page.getByRole('link', { name: 'Check and publish' }).click();
   await page.locator('mark', { hasText: '€199.50' }).waitFor();
+  await page.getByText('Lights, Lock, Basket').waitFor();
   await page.getByRole('button', { name: 'Publish' }).click();
   await page.getByRole('heading', { name: 'City bike, blue is published' }).waitFor();
   await visitor.reload();
   await visitor.getByText('€199.50').waitFor();
+  await visitor.getByRole('link', { name: 'City bike, blue' }).click();
+  await visitor.getByRole('listitem').filter({ hasText: 'Basket' }).waitFor();
+  await page.context().close();
+});
+
+test('related items: choose, order and remove them, and visitors only see what is on the website', async () => {
+  const page = await open(PHONE);
+  await logIn(page, PEOPLE.daan.email);
+  await heading(page, 'Pages');
+  await page.goto(`${ADMIN}/#/lists/news/sunday-ride`);
+  const field = page.getByRole('group', { name: 'Read more' });
+  const names = () => field.locator('.name').allTextContents();
+  await field.getByText('A new face in the workshop').waitFor();
+  assert.deepEqual(await names(), ['Repairs', 'Winter check for twenty euros', 'A new face in the workshop']);
+  // Only the last one isn't online.
+  assert.equal(await field.getByText('Not on your website').count(), 1);
+  await checkAccessibility(page);
+
+  await field.getByRole('button', { name: 'Move Winter check for twenty euros up' }).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Move Winter check for twenty euros down');
+  await field.getByRole('button', { name: 'Remove A new face in the workshop' }).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.textContent === 'Choose');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Read more' });
+  await dialog.getByText('Touring bike, red').click();
+  await dialog.getByText('You can choose 3.').waitFor();
+  await checkAccessibility(page);
+  // An item can't point to itself.
+  assert.equal(await dialog.getByText('First Sunday ride of the year').count(), 0);
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.deepEqual(await names(), ['Winter check for twenty euros', 'Repairs', 'Touring bike, red']);
+
+  const visitor = await page.context().newPage();
+  const shown = async () => {
+    await visitor.goto(`${WEBSITE}/news/first-sunday-ride-of-the-year`);
+    await visitor.getByRole('heading', { name: 'Read more' }).waitFor();
+    return visitor.locator('main > ul a').allTextContents();
+  };
+  assert.deepEqual(await shown(), ['Repairs', 'Winter check for twenty euros']);
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Check and publish' }).click();
+  await page.getByText('A new face in the workshop').waitFor();
+  await checkAccessibility(page);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('heading', { name: 'First Sunday ride of the year is published' }).waitFor();
+  assert.deepEqual(await shown(), ['Winter check for twenty euros', 'Repairs', 'Touring bike, red']);
   await page.context().close();
 });
 

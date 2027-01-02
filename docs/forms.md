@@ -23,10 +23,11 @@ forms: {
 },
 ```
 
-- **Fields**: `text`, `longText`, `email`, `phone`, `number`, `yesNo`, `date`, `dateTime` and `choice`. Visitors can't send photos or files.
+- **Fields**: `text`, `longText`, `email`, `phone`, `number`, `yesNo`, `date`, `dateTime`, `choice` and `choices`. Visitors can't send photos or files.
 - **Ask only what you need.** Everything you get about a person is something you have to look after. Say in your privacy notice what you ask, why, and how long you keep it.
 - **`failed` needs another way to reach you**, such as a phone number. Visitors see it when there is no connection, when forms are off, and when someone floods your form.
 - **A `yesNo` field with `required` has to be ticked**, such as "I agree".
+- **A question with several answers** is `field.choices({ label: 'What do you need?', options: { … } })`. Visitors see a checkbox for each. With `required`, they tick at least one.
 - **Names that browsers know** are filled in for the visitor: `name`, `firstName`, `lastName`, `company`, `street`, `postalCode` and `city`, and every email and phone field.
 - **Length**: a text is at most 200 characters and a long text 4,000, unless you set `maxLength`. A whole form can have 8,000.
 
