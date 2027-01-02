@@ -95,7 +95,7 @@ test('search with the keyboard', async () => {
   assert.equal(await page.locator('#results').isVisible(), false);
   assert.equal(await field.inputValue(), 'first owner');
   await field.press('Enter');
-  await page.waitForURL(/set-up#4-make-the-first-owner$/);
+  await page.waitForURL(/firebase-by-hand#3-make-the-first-owner$/);
 
   await page.getByLabel('Search the docs').fill('xyzzy');
   await page.locator('#results', { hasText: 'Nothing found' }).waitFor();
