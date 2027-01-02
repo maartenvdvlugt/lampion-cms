@@ -4,7 +4,7 @@ import { CircleCheck, Pencil, RefreshCw, Send, TriangleAlert } from 'lucide-reac
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Checkbox, CheckboxGroup, Label } from 'react-aria-components';
 import { saveEmailSettings, watchEmailSettings, type EmailSettings } from './emails.ts';
-import { askRebuild, askTestEmail, lastSign, watchHealth, type Health } from './plugins.ts';
+import { askRebuild, askTestEmail, lastSign, watchHealth, type Health } from './plugins-data.ts';
 import { to } from './route.ts';
 import { useMe, useSetup } from './setup.ts';
 import { inTeamOrder, watchTeam, type Member } from './team.ts';

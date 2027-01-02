@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ADDRESS, isPutAway, lookForUpdates, newsFor, parseUpdates, putAway } from '../src/updates.ts';
+import { ADDRESS, isPutAway, lookForUpdates, newsFor, parseUpdates, putAway } from '../src/updates-data.ts';
 
 const store = () => {
   const kept = new Map<string, string>();

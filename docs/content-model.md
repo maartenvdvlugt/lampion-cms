@@ -152,10 +152,12 @@ Editors can choose from the photos that you name in your config. That also works
 
 ```ts
 export default defineConfig({
-  photos: [{ address: '/photos/shop.jpg', alt: 'The front of our shop' }],
+  photos: [{ address: '/photos/shop.jpg', alt: 'The front of our shop', width: 1600, height: 900 }],
   // site, types
 });
 ```
+
+`width` and `height` are the size of the file in pixels. They aren't required, but with both the page doesn't jump while the photo loads.
 
 The address of an uploaded photo is `uploadAddress(storageBucket, image.path)`. That works for public photos only.
 

@@ -5,7 +5,7 @@ import { deleteDoc, doc, serverTimestamp, setDoc, Timestamp, writeBatch, type Fi
 import type { Draft, Published } from '../../packages/core/src/index.ts';
 import { Page } from '../../packages/admin/src/editing.ts';
 import { NotWhatWasChecked } from '../../packages/admin/src/store.ts';
-import { decide, forget, saveSignUp, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from '../../packages/admin/src/visitors.ts';
+import { decide, forget, saveSignUp, watchSignUp, watchVisitors, watchWaiting, type SignUp, type Visitor } from '../../packages/admin/src/visitors-data.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { as, edited, no, put, read, see, setUp, withoutRules, yes } from './helpers.ts';
 

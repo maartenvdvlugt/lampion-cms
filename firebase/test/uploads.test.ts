@@ -5,7 +5,7 @@ import { collection, getDocs, query, updateDoc, doc, where } from 'firebase/fire
 import type { FirebaseStorage } from 'firebase/storage';
 import { DOWNLOADS, IMAGES } from '../../packages/core/src/media.ts';
 import type { Draft } from '../../packages/core/src/index.ts';
-import { checkStorage, deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, upload, usesOf, type Kind, type Ready } from '../../packages/admin/src/media.ts';
+import { checkStorage, deleteUpload, describeUpload, imageFrom, pathOfUpload, StillUsed, upload, usesOf, type Kind, type Ready } from '../../packages/admin/src/media-data.ts';
 import { deleteForGood, finishDeleting, Gone, NotWhatWasChecked, saveEdits, setInBin } from '../../packages/admin/src/store.ts';
 import bikeShop from '../../examples/bike-shop/lampion.config.ts';
 import { as, clearPhotos, draftBy, edited, no, now, publish, purge, put, read, remove, see, setUp, storageAs, withoutRules, yes } from './helpers.ts';

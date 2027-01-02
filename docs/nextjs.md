@@ -77,7 +77,7 @@ These are filled in for every page:
 
 The title of a fixed page is its name in the admin, such as "News page". Give visitors a better one with `titleOf` in `lampion.ts`, as in the example. The home page has the name of the website.
 
-An editor can choose other words for any page, under **In Google**, **Title in Google**. The website then uses exactly those, also on social media. Fill it in for the home page at least: what you do, and where. That is `searchTitle` of the item, or an empty text.
+For search results, an editor can choose other words for any page, under **In Google**, **Title in Google**. The website then uses exactly those, also on social media. Fill it in for the home page at least: what you do, and where. That is `searchTitle` of the item, or an empty text.
 
 ## Search for visitors
 

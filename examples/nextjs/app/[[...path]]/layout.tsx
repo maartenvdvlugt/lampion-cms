@@ -1,7 +1,9 @@
 import { Preview } from '@lampion-cms/next/preview';
 import type { Params } from '@lampion-cms/next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import config from '../../../bike-shop/lampion.config.ts';
 import '../../../no-framework/website.css';
 import '../search.css';
 import { wordsIn } from '../../../no-framework/words.ts';
@@ -9,6 +11,9 @@ import { lampion, admin } from '../../lampion.ts';
 import { Search } from '../Search.tsx';
 import { show } from '../preview.tsx';
 import { Menu } from '../Menu.tsx';
+
+/** For when a page isn't there. Every other page has its own. */
+export const metadata: Metadata = { title: config.site.name };
 
 const PAGES = ['home', 'repairs', 'about', 'contact', 'bikesPage', 'newsPage'] as const;
 

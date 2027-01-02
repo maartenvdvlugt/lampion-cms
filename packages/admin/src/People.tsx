@@ -9,7 +9,7 @@ import { changeMember, inTeamOrder, invite, watchTeam, withdraw, type Invite, ty
 import { dayOf } from './texts.ts';
 import { Action, Ask, Explain, Loading, Title } from './ui.tsx';
 import { Visitors } from './Visitors.tsx';
-import type { Visitor } from './visitors.ts';
+import type { Visitor } from './visitors-data.ts';
 
 const nameOf = ({ name, email }: Member) => name || email;
 

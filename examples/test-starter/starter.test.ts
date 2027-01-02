@@ -5,13 +5,14 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright';
 import { VERSION } from '../../packages/core/src/version.ts';
 import { PACKAGES, run } from '../../scripts/packages.ts';
+import { fillProject } from '../../scripts/website-files.ts';
 import { DEMO, LOCAL } from '../local.ts';
 
 const WEBSITE = 'http://localhost:3000';
@@ -64,9 +65,65 @@ test('updating gives it the new version, and keeps what the developer changed', 
   assert.match(headers, /connect-src 'self' [^;]*recaptcha\/ [^;]*https:\/\/docs\.lampion\.dev\/updates\.json/);
   assert.match(headers, /default-src 'none'; /);
   assert.match(headers, /frame-ancestors 'none'; /);
-  // Nothing to do a second time, and not in a folder that is something else.
-  assert.throws(() => run(process.execPath, ['scripts/update-website.ts', folder]), /already/);
+  // Not in a folder that is something else.
   assert.throws(() => run(process.execPath, ['scripts/update-website.ts', join(folder, 'app')]), /isn't a website made with/);
+});
+
+test('a preview can be updated without a new number, also when npm knows the old one', () => {
+  const core = join(folder, 'node_modules/@lampion-cms/core');
+  // As in a website that had its own copy of a package.
+  const own = join(folder, '../own');
+  cpSync(core, own, { recursive: true });
+  writeFileSync(join(own, 'changed.js'), '');
+  run('npm', ['pack', '--pack-destination', join(folder, 'lampion')], own);
+  const lock = JSON.parse(readFileSync(join(folder, 'package-lock.json'), 'utf8'));
+  delete lock.packages['node_modules/@lampion-cms/core'];
+  writeFileSync(join(folder, 'package-lock.json'), JSON.stringify(lock));
+  rmSync(core, { recursive: true });
+  run('npm', ['install', '--no-audit', '--no-fund'], folder);
+  assert.ok(existsSync(join(core, 'changed.js')));
+  run(process.execPath, ['scripts/update-website.ts', folder]);
+  run('npm', ['install', '--no-audit', '--no-fund'], folder);
+  assert.ok(!existsSync(join(core, 'changed.js')) && existsSync(join(core, 'package.json')));
+  run('npm', ['ls', '--all'], folder);
+});
+
+test('the address of the admin is in one place, and your own domain everywhere', () => {
+  for (const file of ['next.config.ts', 'lampion.ts', 'plugins/index.ts', 'app/[[...path]]/layout.tsx']) assert.doesNotMatch(readFileSync(join(folder, file), 'utf8'), /web\.app|my-project/, file);
+  assert.match(readFileSync(join(folder, 'project.ts'), 'utf8'), new RegExp(`const admin = 'https://${DEMO.projectId}\\.web\\.app';`));
+
+  const other = join(folder, '../other');
+  const make = (...given: string[]) => run(process.execPath, ['scripts/new-website.ts', other, ...given]);
+  assert.throws(() => make(), /Nobody can answer/);
+  assert.throws(() => make('Kade Cycles', 'kade-1', 'kade cycles'), /isn't a domain/);
+  make('Kade Cycles', '', 'www.Kadecycles.com/');
+  const read = (file: string) => readFileSync(join(other, file), 'utf8');
+  assert.match(read('lampion.config.ts'), /name: "Kade Cycles", url: 'https:\/\/www\.kadecycles\.com'/);
+  assert.match(read('firebase.json'), /frame-src https:\/\/www\.kadecycles\.com;/);
+  assert.match(read('project.ts'), /such as to https:\/\/admin\.kadecycles\.com\n/);
+
+  // The project comes later, and again when it turns out to be another one.
+  assert.match(read('project.ts'), /projectId: 'my-project'/);
+  for (const projectId of ['kade-1', 'kade-cycles-2']) {
+    fillProject(other, { projectId, apiKey: `AIza_${projectId}` });
+    const filled = read('project.ts');
+    for (const part of [`projectId: '${projectId}'`, `apiKey: 'AIza_${projectId}'`, `'${projectId}.firebaseapp.com'`, `'${projectId}.firebasestorage.app'`, `const admin = 'https://${projectId}.web.app'`]) assert.ok(filled.includes(part), part);
+    assert.doesNotMatch(filled, /my-project/);
+    assert.equal(JSON.parse(read('.firebaserc')).projects.default, projectId);
+  }
+  writeFileSync(join(other, 'project.ts'), read('project.ts').replace("'https://kade-cycles-2.web.app'", "'https://admin.kadecycles.com'"));
+  fillProject(other, { projectId: 'kade-3' });
+  assert.match(read('project.ts'), /const admin = 'https:\/\/admin\.kadecycles\.com';/);
+  assert.match(read('project.ts'), /apiKey: 'AIza_kade-cycles-2'/);
+  for (const bad of ["x'", 'A', '']) assert.throws(() => fillProject(other, { projectId: bad }));
+  assert.throws(() => fillProject(other, { projectId: 'kade-3', apiKey: "'; evil()" }));
+
+  // Made before the address was in one place.
+  for (const file of readdirSync(join(other, 'lampion'))) renameSync(join(other, 'lampion', file), join(other, 'lampion', file.replace(VERSION, '0.0.1')));
+  writeFileSync(join(other, 'package.json'), read('package.json').replaceAll(`-${VERSION}.tgz`, '-0.0.1.tgz'));
+  const update = () => run(process.execPath, ['scripts/update-website.ts', other]);
+  writeFileSync(join(other, 'next.config.ts'), "export default withLampion({ admin: 'https://my-project.web.app' });");
+  assert.match(update(), /One thing to repair first: next\.config\.ts/);
 });
 
 test('the new website has no mistakes, and its admin can be built', () => {
@@ -92,6 +149,7 @@ test('from an empty Firebase project to the first page on the website', async ()
   // Instead of a real Firebase project.
   change('lampion.ts', 'admin: adminAddress,', `admin: adminAddress, local: ${JSON.stringify(LOCAL)},`);
   change('admin/main.ts', 'refresh: true,', `refresh: true, local: ${JSON.stringify({ ...LOCAL, website: WEBSITE })},`);
+  const before = new Map(['AGENTS.md', 'tsconfig.json'].map((file) => [file, readFileSync(join(folder, file), 'utf8')]));
   begin('next/dist/bin/next', ['dev']);
   begin('vite/bin/vite.js', ['admin']);
   for (const address of [WEBSITE, ADMIN]) {
@@ -104,6 +162,9 @@ test('from an empty Firebase project to the first page on the website', async ()
   page.setDefaultTimeout(20_000);
   assert.equal((await page.goto(WEBSITE))?.status(), 404);
   await page.getByText('Publish it in the admin').waitFor();
+  assert.equal(await page.title(), 'Anna’s "Bikes"');
+  // Next.js likes to change these by itself.
+  for (const file of ['AGENTS.md', 'tsconfig.json']) assert.equal(readFileSync(join(folder, file), 'utf8'), before.get(file), file);
 
   // The first owner, as in the Firebase console: a login, and a document with the same id in `team`.
   const asDeveloper = (address: string, method: string, body: object) =>

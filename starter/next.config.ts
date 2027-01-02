@@ -1,6 +1,8 @@
 import { withLampion } from '@lampion-cms/next/config';
+import { adminAddress } from './project.ts';
 
-// The same address as in project.ts.
-const admin = process.env.NODE_ENV === 'development' ? 'http://localhost:5174' : 'https://my-project.web.app';
-
-export default withLampion({ admin });
+export default withLampion({ admin: adminAddress }, {
+  // Otherwise Next.js adds its own instructions to AGENTS.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+});
