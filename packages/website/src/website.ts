@@ -21,8 +21,9 @@ import {
   type Download,
   type Item,
   type KnownAudience,
+  type Related,
 } from '@lampion-cms/core';
-import { findOrder, findPublished, NotForYou, type Database, type RequestOptions, type Stored } from './firestore.ts';
+import { findOne, findOrder, findPublished, NotForYou, type Database, type RequestOptions, type Stored } from './firestore.ts';
 
 /** From the Firebase console: Project settings, Your apps. None of this is secret. */
 export interface FirebaseProject {
@@ -66,6 +67,11 @@ export interface Website<T extends ContentTypes> {
   /** The items of a list, in the order of the config. */
   many<Name extends NameWith<T, 'many'>>(type: Name, options?: ManyOptions): Promise<ItemOf<T, Name>[]>;
   /**
+   * The items that a `related` field points to, in the order of the editor. What isn't on the website,
+   * not in this language or only for members isn't in it. So this can be empty.
+   */
+  related<Name extends keyof T & string>(field: readonly Related<Name>[], language?: string): Promise<ItemOf<T, Name>[]>;
+  /**
    * What is at an address such as "/de/news/neuer-laden". For an old address, `movedTo` is the
    * new one. Null when there is nothing: show "not found".
    */
@@ -84,8 +90,8 @@ export interface Website<T extends ContentTypes> {
   forMember(token: string): ForMember<T>;
 }
 
-/** Only what is for members. What everyone may see isn't in it. */
-export interface ForMember<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many'> {
+/** Only what is for members. What everyone may see isn't in it, except in `related`. */
+export interface ForMember<T extends ContentTypes> extends Pick<Website<T>, 'one' | 'many' | 'related'> {
   /** What is at an address, also an old one. Null when there is nothing for this visitor. */
   at(path: string): Promise<Item<T> | null>;
   /** An uploaded photo or file. Null when it doesn't exist, or isn't for this visitor. */
@@ -121,7 +127,7 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
   function forMember(token: string): ForMember<T> {
     // It goes into a header, so it can only be what Firebase makes: three parts with dots in between.
     const isToken = typeof token === 'string' && /^[\w-]+\.[\w-]+\.[\w-]*$/.test(token);
-    const { one, many, at } = reader(config, connect('members', isToken ? token : 'none'));
+    const { one, many, related, at } = reader(config, connect('members', isToken ? token : 'none'));
     const orElse = <A extends unknown[], R>(ask: (...a: A) => Promise<R>, nothing: R) => async (...a: A): Promise<R> => {
       if (!isToken) return nothing;
       try {
@@ -134,6 +140,7 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
     return {
       one: orElse(one as never, null) as Website<T>['one'],
       many: orElse(many as never, [] as never) as Website<T>['many'],
+      related: orElse(related as never, [] as never) as Website<T>['related'],
       at: orElse(async (path: string) => {
         const found = await at(path);
         // No redirect here: this runs after the page is open already.
@@ -149,7 +156,7 @@ export function createWebsite<const T extends ContentTypes>(config: Config<T>, o
   }
 }
 
-function reader<const T extends ContentTypes>(config: Config<T>, database: Database): Pick<Website<T>, 'one' | 'many' | 'at' | 'addresses'> {
+function reader<const T extends ContentTypes>(config: Config<T>, database: Database): Pick<Website<T>, 'one' | 'many' | 'related' | 'at' | 'addresses'> {
   const main = config.site.language;
   const types = Object.entries(config.types).sort(([, a], [, b]) => a.amount === b.amount ? 0 : a.amount === 'one' ? -1 : 1);
   const read = ({ id, data }: Stored, language: string): Item<T>[] => {
@@ -194,9 +201,15 @@ function reader<const T extends ContentTypes>(config: Config<T>, database: Datab
     return sorted.slice(0, limit);
   }
 
+  async function related(field: readonly Related[], language = main): Promise<Item<T>[]> {
+    const found = await Promise.all(field.map(async ({ type, id }) => ({ type, stored: await findOne(database, type, id) })));
+    return found.flatMap(({ type, stored }) => (stored === null ? [] : read(stored, language).filter((item) => item.type === type)));
+  }
+
   return {
     one: one as unknown as Website<T>['one'],
     many: many as unknown as Website<T>['many'],
+    related: related as unknown as Website<T>['related'],
 
     async at(address) {
       const path = plain(address);

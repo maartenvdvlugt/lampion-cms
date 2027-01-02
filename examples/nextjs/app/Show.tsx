@@ -1,6 +1,6 @@
 /** What each kind of page looks like. This is your design, and Lampion knows nothing about it. */
 import { DAYS, phoneLink, type Item } from '@lampion-cms/core';
-import type { ForMember } from '@lampion-cms/next';
+import type { ForMember, Reader } from '@lampion-cms/next';
 import { Form } from '@lampion-cms/next/form';
 import Link from 'next/link';
 import type config from '../../bike-shop/lampion.config.ts';
@@ -11,8 +11,14 @@ type Types = (typeof config)['types'];
 type Shown = Item<Types>;
 const { FileLink, Photo, RichText, StructuredData } = lampion;
 
-/** `member` is only there for a page that only members may see. */
-export function Show({ item, member }: { item: Shown; member?: ForMember<Types> }) {
+interface ShowProps {
+  item: Shown;
+  /** For reading other content. In a preview, it also has what isn't published yet. */
+  from?: Reader<Types>;
+  /** Only there for a page that only members may see. */
+  member?: ForMember<Types>;
+}
+export function Show({ item, from = lampion, member }: ShowProps) {
   const words = wordsIn(item.language);
   return (
     <>
@@ -33,9 +39,16 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
       {(item.type === 'about' || item.type === 'news' || item.type === 'bikes' || item.type === 'clubRides') && (
         <article>
           <RichText blocks={item.fields.text} />
+          {item.type === 'bikes' && item.fields.extras.length > 0 && (
+            <>
+              <h2>{words.extras}</h2>
+              <ul>{item.fields.extras.map((extra) => <li key={extra}>{words.extra[extra]}</li>)}</ul>
+            </>
+          )}
           {item.type === 'bikes' && <p><FileLink file={item.fields.leaflet} language={item.language} /></p>}
         </article>
       )}
+      {item.type === 'news' && <Related field={item.fields.related} language={item.language} from={from} />}
       {item.type === 'repairs' && item.fields.prices.length > 0 && (
         <>
           <h2>{words.prices}</h2>
@@ -49,6 +62,7 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
           </dl>
         </>
       )}
+      {item.type === 'home' && <Reviews language={item.language} from={from} />}
       {item.type === 'contact' && <Hours item={item} />}
       {item.type === 'contact' && (
         <>
@@ -56,8 +70,8 @@ export function Show({ item, member }: { item: Shown; member?: ForMember<Types> 
           <Form {...lampion.form('contact', item.language)} className="form" />
         </>
       )}
-      {item.type === 'newsPage' && <List type="news" language={item.language} />}
-      {item.type === 'bikesPage' && <List type="bikes" language={item.language} />}
+      {item.type === 'newsPage' && <List type="news" language={item.language} from={from} />}
+      {item.type === 'bikesPage' && <List type="bikes" language={item.language} from={from} />}
       {item.type === 'clubPage' && member && <List type="clubRides" language={item.language} from={member} />}
     </>
   );
@@ -87,9 +101,11 @@ function Fact({ item }: { item: Shown }) {
   return null;
 }
 
-type From = Pick<ForMember<Types>, 'many'>;
-/** `lampion` knows what everyone may see, and `from` what this member may see. */
-async function List({ type, language, from = lampion }: { type: 'news' | 'bikes' | 'clubRides'; language: string; from?: From }) {
+interface FromProps {
+  language: string;
+  from: Reader<Types>;
+}
+async function List({ type, language, from }: FromProps & { type: 'news' | 'bikes' | 'clubRides' }) {
   const items: Shown[] = await from.many(type, { language });
   if (items.length === 0) return <p>{wordsIn(language).nothing}</p>;
   return (
@@ -104,6 +120,36 @@ async function List({ type, language, from = lampion }: { type: 'news' | 'bikes'
   );
 }
 
+/** What an editor chose. Only what visitors may see is in it, so it can be empty. */
+async function Related({ field, language, from }: FromProps & { field: NewsPost['fields']['related'] }) {
+  const items = await from.related(field, language);
+  if (items.length === 0) return null;
+  return (
+    <section>
+      <h2>{wordsIn(language).related}</h2>
+      <ul>{items.map(({ id, title, path }) => <li key={id}><Link href={path ?? '/'}>{title}</Link></li>)}</ul>
+    </section>
+  );
+}
+
+/** Without a page of their own. In a preview, `from` also gives the ones that aren't published yet. */
+async function Reviews({ language, from }: FromProps) {
+  const reviews = await from.many('reviews', { language });
+  if (reviews.length === 0) return null;
+  return (
+    <section>
+      <h2>{wordsIn(language).reviews}</h2>
+      {reviews.map(({ id, title, fields }) => (
+        <figure key={id}>
+          <blockquote>{fields.text}</blockquote>
+          <figcaption>{title}</figcaption>
+        </figure>
+      ))}
+    </section>
+  );
+}
+
+type NewsPost = Extract<Shown, { type: 'news' }>;
 type ContactPage = Extract<Shown, { type: 'contact' }>;
 
 function Contact({ item }: { item: ContactPage }) {

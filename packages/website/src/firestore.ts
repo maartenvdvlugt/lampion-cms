@@ -83,6 +83,16 @@ export async function findPublished(database: Database, question: Question): Pro
   });
 }
 
+/** One published item. Null when there is none, or when this visitor may not see it: the rules don't say which. */
+export async function findOne(database: Database, type: string, id: string): Promise<Stored | null> {
+  // Anything else could make another address of it.
+  if (!/^[\w-]{1,64}$/.test(id)) return null;
+  const answer = await ask(database, type, `/${COLLECTIONS.published}/${id}`, null, [403, 404]);
+  if (!answer.ok) return null;
+  const found: unknown = await answer.json();
+  return isObject(found) ? { id, data: readMap(found.fields) } : null;
+}
+
 /** The order that an editor made by hand, or null. */
 export async function findOrder(database: Database, type: string): Promise<Record<string, unknown> | null> {
   const answer = await ask(database, type, `/${COLLECTIONS.orders}/${type}`, null, [404]);

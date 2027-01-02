@@ -81,13 +81,14 @@ The first owner has nobody to invite them. `npm run setup` makes that one, with 
 
 Members' pages and photos, unfinished work, old versions or the list of visitors.
 
-What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing. Anyone can read a whole published item, so the text of a language that is left out, or not ready, stays in the draft.
+What stops it: every read is checked against the audience of the item. Drafts, the history and the list of files are for the team. The website is made without a login, so it can't put a members' page in its HTML. A page for members comes with the login of the visitor who asks, and nothing on the way keeps it. Whoever loses access doesn't get the next page. Signing up is closed until an owner opens it, and a blocked address can't sign up again, also when someone removes themselves while an owner decides. Putting back an old version never makes anything public, also not right after publishing. Anyone can read a whole published item, so the text of a language that is left out, or not ready, stays in the draft. A field that points to other items holds only their type and id, and the website asks for each of them as this visitor, so what they may not see is left out.
 
 - `firebase/test/content.test.ts`: everyone sees exactly what is meant for them
 - `firebase/test/content.test.ts`: visitors never see drafts or the history
 - `firebase/test/media.test.ts`: photos follow the audience of the page
 - `firebase/test/website.test.ts`: pages for members stay out, whatever the address
 - `firebase/test/website.test.ts`: members read what is for members, and nobody else does
+- `firebase/test/website.test.ts`: related: only what this visitor may see, in this language, in the order of the editor
 - `firebase/test/website.test.ts`: files for members
 - `firebase/test/people.test.ts`: visitors: an owner approves them, and nobody lets themselves in
 - `firebase/test/people.test.ts`: visitors: signing up again does not undo a block
@@ -155,10 +156,12 @@ What stays: the rules can't look inside a file. So someone with the login of an 
 
 Put the admin invisibly inside a page, send a false preview, or catch a draft on its way to the preview.
 
-What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame. Both addresses need https, so nobody on the same network can read a draft on its way.
+What stops it: the admin refuses to open inside another website or on the address of the website. Messages are only accepted from, and sent to, the one address in the config. With Next.js, only the admin can put the website in a frame. Both addresses need https, so nobody on the same network can read a draft on its way. What an editor sends for a preview is only used in the answer to that editor: the website doesn't store it, and it never gets into a page for someone else.
 
 - `examples/test/admin.test.ts`: another website can not show the admin inside itself
 - `examples/test/admin.test.ts`: preview, history and putting an old version back
+- `examples/test-next/next.test.ts`: a review has no page of its own: the preview of the home page shows it, and only to the editor
+- `packages/core/test/together.test.ts`: preview: takes along only what has no page of its own, and nothing for members
 - `packages/core/test/content.test.ts`: config: drafts never go over an address without https
 - `examples/test-next/next.test.ts`: only the admin can show the website inside itself, and only the admin can ask for a refresh
 

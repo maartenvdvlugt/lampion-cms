@@ -234,8 +234,7 @@ We tried these prompts on two real websites: one of a single page, and one of 32
 
 These parts need a choice from you, so look for them in the plan:
 
-- **A question with several answers**, such as "What do you need?". Lampion has no such field. Use a yes or no for each answer.
-- **A list of related pages.** Lampion has no field that points to another page. Use a text field for the address.
+- **Related pages.** Did the old website choose them by itself, such as "the newest three"? Then the new one can too, without work for the editor. Did someone choose them? Then use a [related field](content-model.md#point-to-other-pages-and-items).
 - **One word in another color** in a title. Agree on a sign, such as \*stars\*, and let `app/Show.tsx` make it a color.
 
 ## What you keep doing yourself

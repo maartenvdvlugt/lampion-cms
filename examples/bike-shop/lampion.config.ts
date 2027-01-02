@@ -113,6 +113,7 @@ export default defineConfig({
         text: field.richText({ label: 'Text', required: true }),
         topic: field.choice({ label: 'Topic', options: { workshop: 'Workshop', rides: 'Rides' } }),
         photo,
+        related: field.related({ label: 'Read more', hint: 'Shown below the post.', to: ['news', 'repairs', 'bikes'], max: 3 }),
       },
     },
     bikes: {
@@ -125,9 +126,20 @@ export default defineConfig({
       fields: {
         price: field.price({ label: 'Price', required: true }),
         text: field.richText({ label: 'Description' }),
+        extras: field.choices({ label: 'Comes with', options: { lights: 'Lights', lock: 'Lock', rack: 'Rear rack', basket: 'Basket' } }),
         photo,
         leaflet: field.file({ label: 'Leaflet' }),
       },
+    },
+    reviews: {
+      label: 'Reviews',
+      itemLabel: 'review',
+      about: 'What customers say, on the home page',
+      amount: 'many',
+      titleLabel: 'Name',
+      // Without a path, a review has no page of its own. Preview opens the page that shows it.
+      shownOn: 'home',
+      fields: { text: field.longText({ label: 'What they say', required: true, maxLength: 300 }) },
     },
     clubPage: {
       label: 'Club page',
@@ -159,6 +171,7 @@ export default defineConfig({
         name: field.text({ label: 'Your name', required: true, maxLength: 100 }),
         email: field.email({ label: 'Your email address', hint: 'We only use it to answer you.', required: true }),
         topic: field.choice({ label: 'What is it about?', options: { repair: 'A repair', bike: 'A bike for sale', other: 'Something else' } }),
+        days: field.choices({ label: 'When can you come by?', options: { week: 'On a weekday', saturday: 'On Saturday' } }),
         message: field.longText({ label: 'Your message', required: true, maxLength: 3000 }),
       },
       // Above the field with that name. The fields below it belong together.
@@ -173,6 +186,7 @@ export default defineConfig({
             name: { label: 'Je naam' },
             email: { label: 'Je e-mailadres', hint: 'We gebruiken het alleen om te antwoorden.' },
             topic: { label: 'Waar gaat het over?', options: { repair: 'Een reparatie', bike: 'Een fiets die te koop staat', other: 'Iets anders' } },
+            days: { label: 'Wanneer kun je langskomen?', options: { week: 'Doordeweeks', saturday: 'Op zaterdag' } },
             message: { label: 'Je bericht' },
           },
           headings: { name: 'Over jou', topic: 'Je vraag' },

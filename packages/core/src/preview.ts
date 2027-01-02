@@ -26,6 +26,8 @@ export function safeOrigin(address: string): string {
 export interface Preview {
   id: string;
   data: unknown;
+  /** Drafts of what has no page of its own, for the page that shows them. Read them with `togetherIn`. */
+  together?: unknown;
 }
 export type PreviewContent = Omit<Content, 'schema' | 'sort' | 'files' | 'revision'>;
 
@@ -51,7 +53,7 @@ export function askForPreview(admin: string, patience = 2000): Promise<Preview |
       if (event.origin !== origin || event.source !== window.parent) return;
       const { data } = event;
       if (!isObject(data) || data.kind !== GIVE || typeof data.id !== 'string') return;
-      finish({ id: data.id, data: data.data });
+      finish({ id: data.id, data: data.data, together: data.together });
     };
     const timer = setTimeout(() => finish(null), patience);
     addEventListener('message', listen);
@@ -63,7 +65,7 @@ export function askForPreview(admin: string, patience = 2000): Promise<Preview |
 export function givePreview(
   frame: HTMLIFrameElement,
   website: string,
-  preview: () => { id: string; data: PreviewContent },
+  preview: () => { id: string; data: PreviewContent; together?: readonly { id: string; data: PreviewContent }[] },
   onAsked: () => void,
 ): () => void {
   const origin = safeOrigin(website);

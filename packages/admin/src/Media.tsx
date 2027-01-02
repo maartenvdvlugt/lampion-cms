@@ -1,5 +1,5 @@
 /** All uploaded photos and files, and the photos that come with the website. */
-import type { Config } from '@lampion-cms/core';
+import type { Config, Image } from '@lampion-cms/core';
 import { Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
@@ -14,6 +14,7 @@ export function Media() {
   const { uploads, more } = useUploads();
   const [files, setFiles] = useState<File[]>([]);
   const [open, setOpen] = useState<Upload>();
+  const [large, setLarge] = useState<Image>();
   const [told, tell] = useState('');
   const message = useRef<HTMLParagraphElement>(null);
   const say = (text: string) => {
@@ -36,7 +37,6 @@ export function Media() {
           />
         )}
       </div>
-      <UploadsOff />
       {files[0] && (
         <Describe
           key={files.length}
@@ -55,7 +55,7 @@ export function Media() {
       </p>
       {!uploads ? (
         mayUpload && <Loading />
-      ) : (
+      ) : uploads.length > 0 && (
         <ul className="grid" aria-label={t.media.uploaded}>
           {uploads.map((one) => (
             <li key={one.id}>
@@ -71,15 +71,24 @@ export function Media() {
       {photos.length > 0 && (
         <>
           <h2 className="sub">{t.media.ofWebsite}</h2>
+          <p className="soft">{t.media.ofWebsiteMeans}</p>
           <ul className="grid">
-            {photos.map((photo) => (
-              <li key={photo.address} className="tile">
-                <Tile photo={imageFrom(photo)} />
+            {photos.map(imageFrom).map((photo, i) => (
+              <li key={i}>
+                <Button className="tile" onPress={() => setLarge(photo)}>
+                  <Tile photo={photo} />
+                </Button>
               </li>
             ))}
           </ul>
         </>
       )}
+      <UploadsOff />
+      <ModalOverlay className="over" isOpen={large !== undefined} onOpenChange={() => setLarge(undefined)} isDismissable>
+        <Modal className="modal large">
+          <Dialog>{large && <Large photo={large} onClose={() => setLarge(undefined)} />}</Dialog>
+        </Modal>
+      </ModalOverlay>
       <ModalOverlay className="over" isOpen={open !== undefined} onOpenChange={() => setOpen(undefined)} isDismissable>
         <Modal className="modal">
           <Dialog>
@@ -97,6 +106,26 @@ export function Media() {
           </Dialog>
         </Modal>
       </ModalOverlay>
+    </>
+  );
+}
+
+/** A photo that comes with the website. Only the developer can change it. */
+function Large({ photo, onClose }: { photo: Image; onClose: () => void }) {
+  const { t } = useSetup();
+  return (
+    <>
+      <div className="head">
+        <Heading slot="title">{t.media.photo}</Heading>
+        <Button className="i" aria-label={t.close} onPress={onClose}>
+          <X className="ic" aria-hidden />
+        </Button>
+      </div>
+      <figure className="photo">
+        <PhotoView image={photo} />
+        <figcaption>{photo.alt}</figcaption>
+      </figure>
+      <p className="soft">{t.media.ofMaker}</p>
     </>
   );
 }

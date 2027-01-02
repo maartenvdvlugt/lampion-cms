@@ -52,6 +52,7 @@ Check `item.type` first. Then TypeScript knows the fields.
 | You need | Use |
 | --- | --- |
 | A fixed page | `await lampion.one('contact')`. It is null when it isn't published |
+| Chosen items | `await lampion.related(item.fields.related, item.language)`. See [the content model](content-model.md#point-to-other-pages-and-items) |
 | A list | `await lampion.many('news', { limit: 3 })`, in the order of the config |
 | Rich text | `<RichText blocks={item.fields.text} />` |
 | A photo | `<Photo image={item.fields.photo} />`. Add `first` to the one at the top of the page, so it loads first |
@@ -137,7 +138,7 @@ export const showForMember: ShowForMember = async (token, path) => {
 };
 ```
 
-`member.one` and `member.many` give what is only for members. `lampion.one` and `lampion.many` never do, so a list for everyone can't show a title that is for members.
+`member.one` and `member.many` give what is only for members. `member.related` gives both, so a page for members can point to other pages for members. `lampion.one` and `lampion.many` never do, so a list for everyone can't show a title that is for members.
 
 Put a link to `/account` in your header or footer. The form has no look of its own: everything is inside `.lampion-account`. To change its words, give `accountTexts: { en: { signUp: 'Join the club' } }` to `createLampion`. English and Dutch are there. For another language, give all of them.
 
@@ -176,6 +177,19 @@ Someone on the team can't log in on the website with the same login. Every scrip
 ## Preview
 
 The admin opens your website in a frame and hands over the draft. Nothing is stored, and visitors never see it. `<Preview>` in the layout takes care of it. Put it around the "not found" page too, as in the example, so that a new item can be previewed.
+
+Content without a page of its own, such as reviews, is in the preview of the page that shows it. Name that page in [`shownOn`](content-model.md#types). `lampion.preview` gives `from`, which also has what isn't published yet:
+
+```tsx
+// app/preview.tsx
+export async function show(given: Preview, path: string) {
+  return lampion.preview(given, path, (item, from) => <Show item={item} from={from} />);
+}
+```
+
+In `<Show>`, use `from.one`, `from.many` and `from.related` for other content, with `from = lampion` for visitors, as in the example. `lampion` itself never has drafts, so a page for visitors can't get one.
+
+Your header and footer are around the preview, so they stay as they are online.
 
 ## What to know
 

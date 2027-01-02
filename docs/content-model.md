@@ -13,6 +13,7 @@ A type is one page, or a kind of item you have many of.
 | `amount` | `'one'` for a fixed page such as Contact, `'many'` for a list such as news |
 | `path` | The address: `/contact`, or `/news/:slug` for many. Leave it out for content without its own page, such as reviews |
 | `paths` | The address in other languages. See [Languages and regions](languages.md) |
+| `shownOn` | For a list without a path, such as reviews: the name of the page that shows them. **Preview** opens that page. Without it: the home page |
 | `section` | The part of the website it belongs to. Without it: "pages" for a fixed page, and its own name for a list |
 | `audience` | `'public'` (the default) or `'members'`, for visitors who are logged in. Needs `visitors: { account: '/account' }` in the config. See [Pages for members](nextjs.md#pages-for-members) |
 | `order` | The order of a list on the website. See [Lists](#lists) |
@@ -67,11 +68,28 @@ Every field has a `label`, and can have a `hint`, `required` and `localized`. Th
 | `field.phone` | A phone number, the way the editor wrote it | `string` |
 | `field.address` | A postal address | `{ street, postalCode, city, region, country }` or `null` |
 | `field.choice` | One of a few `options` | The name of the option, or `null` |
+| `field.choices` | Any number of the `options`, such as the services of a project | A list of names of options, in the order of the config |
+| `field.related` | Points to other pages or items, such as related news or the author. Needs `to`. Option: `max` | A list of `{ type, id }`. See [below](#point-to-other-pages-and-items) |
 | `field.link` | A link with its text | `{ label, href }` or `null` |
 | `field.openingHours` | Times per day, with breaks. Closing can be up to 6:00 the next day, so `to` can be earlier than `from` | `{ monday: [{ from, to }], … }` |
 | `field.list` | Rows, such as a price list. Has its own `fields` | A list of rows, each with an `id` |
 
 An empty field is never `undefined`. You get `''`, `[]`, `false` or `null`.
+
+### Point to other pages and items
+
+```ts
+related: field.related({ label: 'Read more', to: ['news', 'repairs'], max: 3 }),
+author: field.related({ label: 'Written by', to: ['team'], max: 1 }),
+```
+
+The editor chooses from the titles of these types, and sees which ones aren't on the website. Only the place is stored, and never a title or address. So ask for the items themselves, with Next.js or [`@lampion-cms/website`](nextjs.md#another-framework):
+
+```ts
+const items = await lampion.related(item.fields.related, item.language);
+```
+
+A changed title or address is right everywhere at once. What isn't published, was deleted, isn't in this language or is only for members is left out. **So the answer can be empty**, also when the field is `required`. Each item is one question to the database, and there are at most 50.
 
 ### Show an address, a phone number or a time
 

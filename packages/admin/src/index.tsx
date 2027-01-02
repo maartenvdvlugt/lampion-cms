@@ -8,7 +8,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './admin.css';
 import { Gate } from './Gate.tsx';
-import { stayClosed, whyClosed } from './closed.ts';
+import { stayClosed, whyClosed, withoutDot } from './closed.ts';
 import { InLanguage, firstLanguage } from './language.tsx';
 import { tellWebsiteAt } from './tell-website.ts';
 import { TEXTS } from './texts.ts';
@@ -33,6 +33,8 @@ export interface AdminOptions {
 }
 
 export function startAdmin(element: HTMLElement, { config, firebase, help, updates = true, refresh = false, local, ...more }: AdminOptions): void {
+  const proper = withoutDot(location);
+  if (proper !== null) return location.replace(proper);
   const website = more.website ?? local?.website ?? config.site.url;
   // Before anything else, so nobody is logged in yet.
   const reason = whyClosed(window, website);

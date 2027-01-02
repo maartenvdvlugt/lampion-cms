@@ -53,6 +53,9 @@ if (mine && website) {
 // Before 1.0.0, a new website kept a made-up address here. Online, the admin could then show no preview.
 const forgotten = existsSync(at('next.config.ts')) && readFileSync(at('next.config.ts'), 'utf8').includes('my-project.web.app');
 
+// Works as before, but leaves out the drafts of what has no page of its own.
+const old = existsSync(at('app/preview.tsx')) && readFileSync(at('app/preview.tsx'), 'utf8').includes('lampion.previewOf(');
+
 console.log(`
   Done. Next, in ${given}:
 
@@ -66,7 +69,14 @@ console.log(`
   your own admin there, Preview doesn't work online. Take the address from project.ts:
 
     import { adminAddress } from './project.ts';
-    export default withLampion({ admin: adminAddress });` : ''}
+    export default withLampion({ admin: adminAddress });` : ''}${old ? `
+
+  New: Preview can also show content without a page of its own, such as reviews, before it is
+  published. In app/preview.tsx, replace the lines inside the function by:
+
+    return lampion.preview(given, path, (item, from) => <Show item={item} from={from} />);
+
+  Then let <Show> read other content with "from", as in "Preview" in docs/nextjs.md.` : ''}
 `);
 
 function stop(why: string): never {

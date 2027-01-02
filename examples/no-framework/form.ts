@@ -1,5 +1,5 @@
 /** A form without a framework. Lampion says which fields there are, and sends what someone typed. */
-import { formIn, groupsOf, languageOfPath, TRAP, type FormInput } from '@lampion-cms/core';
+import { formIn, groupsOf, languageOfPath, TRAP, typedIn, type FormInput } from '@lampion-cms/core';
 import { sendMessage } from '@lampion-cms/website';
 import config from '../bike-shop/lampion.config.ts';
 import { DEMO, LOCAL } from '../local.ts';
@@ -14,7 +14,7 @@ export function showForm(place: Element, name: string): void {
   for (const { heading, inputs } of groupsOf(form)) {
     const group = heading === null ? element : document.createElement('fieldset');
     if (heading !== null) group.append(Object.assign(document.createElement('legend'), { textContent: heading }));
-    for (const input of inputs) group.append(rowOf(input));
+    for (const input of inputs) group.append(input.type === 'checkboxes' ? severalOf(input) : rowOf(input));
     if (group !== element) element.append(group);
   }
 
@@ -32,7 +32,7 @@ export function showForm(place: Element, name: string): void {
     busy = true;
     problem.textContent = '';
     const typed = new FormData(element);
-    if (await sendMessage(target, form, (field) => typed.get(field))) {
+    if (await sendMessage(target, form, typedIn(typed))) {
       const sent = Object.assign(document.createElement('p'), { textContent: form.sent, tabIndex: -1, role: 'status' });
       element.replaceWith(sent);
       sent.focus();
@@ -42,6 +42,28 @@ export function showForm(place: Element, name: string): void {
     busy = false;
   });
   place.append(element);
+}
+
+/** A question with several answers: one checkbox for each. */
+function severalOf(input: FormInput): HTMLElement {
+  const group = document.createElement('fieldset');
+  group.append(Object.assign(document.createElement('legend'), { textContent: input.label }));
+  if (input.hint) {
+    const hint = Object.assign(document.createElement('small'), { textContent: input.hint, id: `form-${input.name}-hint` });
+    group.setAttribute('aria-describedby', hint.id);
+    group.append(hint);
+  }
+  const boxes = input.options.map(({ value }) => Object.assign(document.createElement('input'), { type: 'checkbox', name: input.name, value }));
+  // A browser can't ask for at least one of a group. So each of them is required until one is chosen.
+  const check = () => boxes.forEach((box) => (box.required = input.required && !boxes.some(({ checked }) => checked)));
+  check();
+  group.addEventListener('change', check);
+  boxes.forEach((box, i) => {
+    const label = document.createElement('label');
+    label.append(box, input.options[i]!.label);
+    group.append(label);
+  });
+  return group;
 }
 
 /** One question: its label, maybe a hint, and the field. */

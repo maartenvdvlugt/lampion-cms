@@ -22,6 +22,17 @@ export function whyClosed({ self, top, location }: View, website: string): Reaso
   return new URL(website).origin === location.origin ? 'sameAddress' : null;
 }
 
+/**
+ * "admin.example.com." with a dot is the same website for the internet, but another one for the browser.
+ * The preview doesn't work there, and nobody sees why. Null when the address is fine.
+ */
+export function withoutDot({ href, hostname }: Pick<Location, 'href' | 'hostname'>): string | null {
+  if (!hostname.endsWith('.')) return null;
+  const address = new URL(href);
+  address.hostname = hostname.replace(/\.+$/, '');
+  return address.href;
+}
+
 export function stayClosed(element: HTMLElement, reason: Reason, t: Texts['closed']): void {
   const main = document.createElement('main');
   main.className = 'door';
