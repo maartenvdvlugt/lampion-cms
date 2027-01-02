@@ -10,9 +10,11 @@ npm run typecheck     # TypeScript, no output files
 npm start             # example website and admin, with Firebase's test version
 npm run start:next    # the same, with the website made with Next.js
 npm run test:core     # content model and admin logic, under a second
+npm run setup         # sets up Firebase for a website. Without --yes it only says what it would do
 npm run update        # gives a website made with "npm run new" this version
 npm run newest        # the newest release, for who uses Lampion. Work on Lampion from main
 npm run release       # a new version. Merging it releases it, so only when asked
+npm run test:setup    # that command, with the real Firebase command line and a made-up Google
 npm run docs          # docs.lampion.dev on your own computer
 npm run test:docs     # the docs website in a real browser, and every link in docs
 npm run test:rules    # security rules in the Firebase emulator, needs Java 25
@@ -42,6 +44,7 @@ Tests use Node's own test runner on `.ts` files. Node can't run `.tsx`, so logic
 | `firebase/test-plugins` | Tests for the plug-ins, with a made-up service |
 | `examples/bike-shop` | Example config, content and admin, also used by the tests |
 | `starter` | What a new website starts with. `scripts/new-website.ts` copies it and adds the packages, made by `scripts/packages.ts` |
+| `scripts/setup` | `npm run setup`. `google.ts` is the only file with the developer's Google login, `steps.ts` looks, plans and does |
 | `examples/nextjs` | The same website in Next.js. Its tests are in `examples/test-next` |
 | `examples/no-framework` | Example website in plain HTML |
 | `docs` | Explanations for people. `docs/architecture.md` says where new parts go |

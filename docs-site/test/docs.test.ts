@@ -60,7 +60,7 @@ test('AI tools get every page as text, with full addresses', () => {
   for (const [, file] of list.matchAll(/\(https:\/\/docs\.lampion\.dev\/([^)]+)\)/g)) assert.ok(read(file!).startsWith('# '));
   for (const name of names.slice(1)) assert.ok(list.includes(`/${name}.md)`), name);
   const all = read('llms-full.txt');
-  assert.ok(all.includes('## 4. Make the first owner'));
+  assert.ok(all.includes('## 3. Make the first owner'));
   assert.ok(all.includes('](https://docs.lampion.dev/security-rules.md'));
   assert.doesNotMatch(all.replace(/```[\s\S]*?```/g, ''), /\]\((?!https:\/\/)/);
 });
@@ -89,13 +89,13 @@ test('search with the keyboard', async () => {
   await field.fill('first owner');
   await page.locator('#results a').first().waitFor();
   assert.match(await page.locator('search [role=status]').innerText(), /result/);
-  assert.match(await page.locator('#results a').first().innerText(), /4\. Make the first owner/);
+  assert.match(await page.locator('#results a').first().innerText(), /3\. Make the first owner/);
   await field.press('ArrowDown');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#results').isVisible(), false);
   assert.equal(await field.inputValue(), 'first owner');
   await field.press('Enter');
-  await page.waitForURL(/set-up#4-make-the-first-owner$/);
+  await page.waitForURL(/firebase-by-hand#3-make-the-first-owner$/);
 
   await page.getByLabel('Search the docs').fill('xyzzy');
   await page.locator('#results', { hasText: 'Nothing found' }).waitFor();
